@@ -1,7 +1,20 @@
+import { aircraftById, TRAINER, type FlightMode, type StartPlace } from '@spidi-flight/shared';
+
 /** graphics: 'auto' = low on phones and tablets, medium elsewhere (concept 7.4) */
 export type GraphicsLevel = 'auto' | 'high' | 'medium' | 'low';
 
+export type CameraMode = 'chase' | 'nose';
+
 export interface Prefs {
+  aircraft: string;
+  mode: FlightMode;
+  start: StartPlace;
+  camera: CameraMode;
+  /** no shaking, rolling along or widening */
+  calm: boolean;
+  /** «Pilot»: stick up raises the nose */
+  invert: boolean;
+  units: 'metric' | 'aviation';
   graphics: GraphicsLevel;
   /** gamepad stick dead zone (0..0.5) */
   deadZone: number;
@@ -9,7 +22,9 @@ export interface Prefs {
 
 const KEY = 'spidi-flight-prefs';
 
-export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({ graphics: 'auto', deadZone: 0.15 });
+export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
+  aircraft: TRAINER.id, mode: 'easy', start: 'air', camera: 'chase', calm: false, invert: false, units: 'metric', graphics: 'auto', deadZone: 0.15,
+});
 
 /** Reads stored prefs; unknown or broken values fall back to the defaults. */
 export function parsePrefs(raw: string | null): Prefs {
@@ -18,6 +33,13 @@ export function parsePrefs(raw: string | null): Prefs {
   try {
     const o = JSON.parse(raw) as Partial<Prefs>;
     if (o.graphics && ['auto', 'high', 'medium', 'low'].includes(o.graphics)) p.graphics = o.graphics;
+    if (typeof o.aircraft === 'string' && aircraftById(o.aircraft)) p.aircraft = o.aircraft;
+    if (o.mode === 'easy' || o.mode === 'pilot') p.mode = o.mode;
+    if (o.start === 'air' || o.start === 'runway') p.start = o.start;
+    if (o.camera === 'chase' || o.camera === 'nose') p.camera = o.camera;
+    if (typeof o.calm === 'boolean') p.calm = o.calm;
+    if (typeof o.invert === 'boolean') p.invert = o.invert;
+    if (o.units === 'metric' || o.units === 'aviation') p.units = o.units;
     if (typeof o.deadZone === 'number' && o.deadZone >= 0 && o.deadZone <= 0.5) p.deadZone = o.deadZone;
   } catch {
     /* broken: defaults */

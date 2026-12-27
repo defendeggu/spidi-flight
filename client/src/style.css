@@ -350,3 +350,32 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 /* ------------------------------------------------------------ Spidi Flight */
 .toggle button.on { background: linear-gradient(#ff5a4a, #c92626); border-color: #fff; }
 .help { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 14px; font-size: 13px; background: var(--panel); border-radius: 4px; white-space: nowrap; }
+.toggle span { font-size: 14px; align-self: center; min-width: 76px; text-shadow: 0 1px 3px #0a2040; }
+.toggle button { padding: 6px 12px; font-size: 14px; }
+.shade { text-shadow: 0 1px 3px #0a2040; color: #fff; }
+
+.flight { position: absolute; inset: 0; font-family: Verdana, Arial, sans-serif; text-shadow: 0 1px 4px #04122c; }
+.gauge { position: absolute; bottom: 18px; padding: 8px 16px; background: var(--panel); border-radius: 6px; border-bottom: 4px solid var(--accent); text-align: center; min-width: 118px; }
+.gauge b { display: block; font: italic 38px/1 var(--race); }
+.gauge small { font-size: 12px; color: var(--muted); }
+.gauge.speed { left: 18px; }
+.gauge.height { right: 18px; }
+.minimap { position: absolute; right: 14px; top: 14px; width: 150px; height: 150px; border-radius: 8px; border: 2px solid rgba(255, 255, 255, 0.7); }
+.target { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 5px 14px; background: var(--panel); border-radius: 20px; font-size: 14px; white-space: nowrap; }
+.target i { display: inline-block; font-style: normal; color: var(--gold); margin-right: 8px; }
+.warn { position: absolute; top: 24%; width: 100%; text-align: center; font: italic 26px var(--race); color: #ffdf4d; }
+.msg { position: absolute; top: 33%; width: 100%; text-align: center; font: italic 30px var(--race); color: #fff; }
+.help:empty { display: none; }
+.horizon { position: absolute; left: 160px; bottom: 18px; width: 92px; height: 92px; border-radius: 50%; overflow: hidden; border: 3px solid #dfe7f2; }
+.horizon .ball { position: absolute; left: -60px; right: -60px; top: -120px; bottom: -120px; background: linear-gradient(#3d86d0 0 49.4%, #fff 49.4% 50.6%, #8a5a2c 50.6%); }
+.horizon i { position: absolute; left: 20%; right: 20%; top: calc(50% - 1.5px); height: 3px; background: var(--gold); }
+.panelbar { position: absolute; left: 18px; bottom: 122px; display: grid; gap: 2px; padding: 8px 12px; background: var(--panel); border-radius: 6px; font-size: 13px; }
+.gas { position: absolute; left: 268px; bottom: 18px; width: 20px; height: 92px; background: var(--panel); border: 1px solid #dfe7f2; border-radius: 4px; }
+.gas i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); }
+.gas small { position: absolute; left: 26px; bottom: 0; font-size: 12px; }
+.debug { position: absolute; left: 10px; top: 10px; width: 330px; max-height: 72vh; overflow: auto; padding: 8px; font-size: 11px; background: rgba(4, 12, 30, 0.86); border-radius: 4px; }
+.debug pre { margin: 0 0 6px; font-size: 11px; }
+.debug h4 { margin: 8px 0 2px; }
+.debug label { display: grid; grid-template-columns: 105px 1fr 58px; gap: 6px; align-items: center; }
+.debug button { padding: 3px 8px; }
+@media (max-width: 760px) { .horizon, .gas { display: none; } .help { bottom: 104px; white-space: normal; } }

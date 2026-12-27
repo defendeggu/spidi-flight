@@ -1,0 +1,37 @@
+import { DEG } from '../math';
+import type { AircraftSpec } from './spec';
+
+export * from './spec';
+
+/** High-wing trainer with a nose wheel. */
+export const TRAINER: AircraftSpec = {
+  id: 'trainer', name: 'Schulflugzeug', info: 'Gutmütiger Hochdecker mit Bugrad',
+  mass: 1100, wingArea: 16.2, aspect: 7.4, oswald: 0.75, cd0: 0.032, clMax: 1.6, clMaxFlaps: 2.1, cdFlaps: 0.045,
+  power: 134000, eta: 0.75, thrustMax: 2900,
+  rollRate: 75 * DEG, pitchRate: 40 * DEG, yawRate: 22 * DEG,
+  wheels: [{ x: -1.25, y: -1.3, z: 0.45 }, { x: 1.25, y: -1.3, z: 0.45 }, { x: 0, y: -1.3, z: -1.35 }],
+  hull: [{ x: -5.4, y: 0.75, z: 0 }, { x: 5.4, y: 0.75, z: 0 }, { x: 0, y: -0.75, z: -2.5 }, { x: 0, y: -0.1, z: 5 }],
+};
+
+/** 1940s taildragger, white with a rainbow. */
+export const PIPER: AircraftSpec = {
+  id: 'piper', name: 'Piper L-4 HB-ODH', info: 'Oldtimer mit Spornrad, langsam und leicht',
+  mass: 550, wingArea: 16.6, aspect: 7, oswald: 0.75, cd0: 0.036, clMax: 1.6, clMaxFlaps: 1.6, cdFlaps: 0,
+  power: 63000, eta: 0.7, thrustMax: 1650,
+  rollRate: 65 * DEG, pitchRate: 42 * DEG, yawRate: 26 * DEG,
+  wheels: [{ x: -0.9, y: -1.35, z: -0.55 }, { x: 0.9, y: -1.35, z: -0.55 }, { x: 0, y: -0.38, z: 4.25 }],
+  hull: [{ x: -5.3, y: 0.72, z: 0 }, { x: 5.3, y: 0.72, z: 0 }, { x: 0, y: -0.7, z: -2.1 }],
+};
+
+/** Turboprop taildragger with short take-offs, in the red and white of the display team. */
+export const PORTER: AircraftSpec = {
+  id: 'porter', name: 'PC-6 «Felix»', info: 'Turbo Porter der Schweizer Luftwaffe, startet fast aus dem Stand',
+  mass: 2200, wingArea: 30.15, aspect: 8.35, oswald: 0.75, cd0: 0.052, clMax: 1.7, clMaxFlaps: 2.5, cdFlaps: 0.07,
+  power: 410000, eta: 0.76, thrustMax: 9500,
+  rollRate: 60 * DEG, pitchRate: 38 * DEG, yawRate: 22 * DEG,
+  wheels: [{ x: -1.5, y: -1.75, z: -0.85 }, { x: 1.5, y: -1.75, z: -0.85 }, { x: 0, y: -0.62, z: 5.9 }],
+  hull: [{ x: -7.8, y: 0.95, z: 0 }, { x: 7.8, y: 0.95, z: 0 }, { x: 0, y: -0.7, z: -4.6 }],
+};
+
+export const AIRCRAFT = [TRAINER, PIPER, PORTER] as const;
+export const aircraftById = (id: string) => AIRCRAFT.find((a) => a.id === id);

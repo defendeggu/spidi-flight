@@ -1,0 +1,31 @@
+import type { Vec3 } from '../math';
+
+/** One aircraft: SI units, angles in rad (concept 3.3). Body axes: x right, y up, z back (nose at −z). */
+export interface AircraftSpec {
+  id: string;
+  name: string;
+  info: string;
+  mass: number;
+  wingArea: number;
+  aspect: number;
+  oswald: number;
+  cd0: number;
+  clMax: number;
+  /** maximum lift with full flaps (same as clMax: no flaps) */
+  clMaxFlaps: number;
+  cdFlaps: number;
+  /** shaft power (W), propeller efficiency, static thrust limit (N) */
+  power: number;
+  eta: number;
+  thrustMax: number;
+  /** greatest rates at full stick (rad/s) */
+  rollRate: number;
+  pitchRate: number;
+  yawRate: number;
+  /** ground contact points of the wheels, the free one (nose or tail) last */
+  wheels: [Vec3, Vec3, Vec3];
+  /** points of the body that must not touch the ground */
+  hull: Vec3[];
+}
+
+export const span = (s: AircraftSpec) => Math.sqrt(s.aspect * s.wingArea);

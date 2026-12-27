@@ -1,0 +1,49 @@
+import { DEG } from '../math';
+
+/** All values of the flight feel that do not belong to one aircraft (concept 3). Adjustable in the debug overlay. */
+export const TUNING = {
+  /** angle of incidence of the wing: lift at zero angle of attack */
+  alpha0: 3 * DEG,
+  /** width of the soft drop after the stall, and lift that is left (share of clMax) */
+  stallWidth: 10 * DEG,
+  stallLift: 0.6,
+  stallDrag: 1.1,
+  /** side force per rad of sideslip */
+  sideForce: 0.55,
+  sideDrag: 0.3,
+  /** how fast the engine follows the throttle (1/s) */
+  throttleLag: 2,
+  flapSpeed: 0.4,
+  /** drag of the air brake */
+  airbrakeDrag: 0.07,
+  /** rates follow the stick (1/s); full control from `controlSpeed` × stall speed */
+  rateLag: 6,
+  controlSpeed: 1.25,
+  /** the nose turns into the airflow (1/s per rad) */
+  weathervane: 2.6,
+  /** beyond the stall the nose drops and a wing dips */
+  stallPitch: 2.2,
+  stallRoll: 0.7,
+  /** wheels */
+  strutSag: 0.1,
+  strutDamping: 0.75,
+  rolling: 0.03,
+  braking: 0.42,
+  sideGrip: 4,
+  groundTurn: 0.75,
+  /** easy: limits and gains */
+  easyBank: 45 * DEG,
+  easyClimb: 14 * DEG,
+  easyBankGain: 2.6,
+  easyPathGain: 1.3,
+  easyAlphaGain: 3.2,
+  /** easy: ground clearance (m) and how far it looks ahead (s) */
+  easyClearance: 22,
+  easyLook: 7,
+  /** easy: cruise and slow flight as multiples of the stall speed */
+  easyCruise: 1.75,
+  easySlow: 1.3,
+  /** touchdown harder than this is a crash with «Pilot» (m/s) */
+  crashSink: 4,
+};
+export type Tuning = typeof TUNING;
