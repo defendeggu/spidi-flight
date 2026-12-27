@@ -90,7 +90,7 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
   // look ahead along the path and climb in time
   const v = Math.max(10, Math.hypot(st.vel.x, st.vel.z)), room = landing ? 0 : T.easyClearance;
   for (let t = 0.5; t <= T.easyLook; t += 0.5) {
-    const h = field.heightAt(st.pos.x + st.vel.x * t, st.pos.z + st.vel.z * t) + room * Math.min(1, t / 2) - s.wheels[0].y;
+    const h = field.topAt(st.pos.x + st.vel.x * t, st.pos.z + st.vel.z * t) + room * Math.min(1, t / 2) - s.wheels[0].y;
     if (!landing || t <= 3) climb = Math.max(climb, Math.min(20 * DEG, Math.atan2(h - st.pos.y, v * t)));
   }
   if (landing && height < 80) climb = Math.max(climb, Math.atan2(rise + flareSink(height), v));

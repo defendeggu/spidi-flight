@@ -1,4 +1,5 @@
 import { clamp } from '../math';
+import { CANOPY, LAND, TOWER, towerHalf } from './landuse';
 import { Runway } from './runway';
 import type { Lake, LevelIndex, TerrainIndex, Tile } from './tiles';
 
@@ -9,8 +10,13 @@ export interface Bounds {
   z1: number;
 }
 
+/** What stands in the way, besides the ground. */
+export type Obstacle = 'trees' | 'house' | 'tower';
+
 /** The world is this much larger than the part one may fly in, so that its end stays in the haze (m). */
 export const MARGIN = 20000;
+/** No trees this close to a runway (m). */
+export const CLEAR = 25;
 
 interface Level extends LevelIndex {
   /** local position of the first tile and size of a tile (m) */
@@ -100,15 +106,64 @@ export class HeightField {
 
   /** Is this point on a lake? */
   isWater(x: number, z: number) {
+    const p = this.point(x, z);
+    return !!p && (p.tile.water[p.i >> 3] & (1 << (p.i & 7))) !== 0;
+  }
+
+  /** Land use class (LAND) at a place. */
+  landAt(x: number, z: number): number {
+    const p = this.point(x, z);
+    return p?.tile.cover?.[p.i] ?? LAND.unknown;
+  }
+
+  /** Houses of a tile of the finest level, null while it is loading. */
+  housesIn(tile: number) {
+    return this.levels[0].tiles[tile]?.houses?.houses ?? null;
+  }
+
+  /** Share of road at a place (0..1). */
+  roadAt(x: number, z: number) {
+    const i = this.tileAt(0, x, z), t = i < 0 ? null : this.levels[0].tiles[i], l = this.levels[0];
+    if (!t?.roads?.length) return 0;
+    const w = this.n * 2, fx = (x - l.x) / l.size, fz = (z - l.z) / l.size;
+    const c = Math.round(((fx - Math.floor(fx)) * this.index.cells + 1.25) * 2), r = Math.round(((fz - Math.floor(fz)) * this.index.cells + 1.25) * 2), v = t.roads[r * w + c];
+    return Math.max(v >> 4, v & 15) / 15;
+  }
+
+  inWood(x: number, z: number) {
+    return this.landAt(x, z) === LAND.forest && !this.isWater(x, z) && !this.runways.some((r) => r.contains(x, z, CLEAR));
+  }
+
+  /** Highest roof here above the ground, 0 without a house. */
+  houseTop(x: number, z: number) {
+    const i = this.tileAt(0, x, z);
+    return (i >= 0 && this.levels[0].tiles[i]?.houses?.top(x, z)) || 0;
+  }
+
+  /** Does something stand at this point? */
+  obstacleAt(x: number, y: number, z: number): Obstacle | null {
+    const dx = Math.abs(x - TOWER.x), dz = Math.abs(z - TOWER.z);
+    if (dx < TOWER.foot && dz < TOWER.foot && Math.max(dx, dz) < towerHalf(y - this.heightAt(TOWER.x, TOWER.z))) return 'tower';
+    const h = y - this.heightAt(x, z);
+    if (h > 60) return null;
+    return h < this.houseTop(x, z) ? 'house' : h < CANOPY && this.inWood(x, z) ? 'trees' : null;
+  }
+
+  /** Height a careful pilot keeps clear of: ground, tree tops and roofs. */
+  topAt(x: number, z: number) {
+    return this.heightAt(x, z) + Math.max(this.houseTop(x, z), this.inWood(x, z) ? CANOPY + 4 : 0);
+  }
+
+  /** Nearest point of the finest loaded tile. */
+  private point(x: number, z: number) {
     for (const l of this.levels) {
       const fx = (x - l.x) / l.size, fz = (z - l.z) / l.size, tx = Math.floor(fx), tz = Math.floor(fz);
       if (tx < 0 || tz < 0 || tx >= l.nx || tz >= l.ny) continue;
       const t = l.tiles[tz * l.nx + tx];
       if (!t) continue;
-      const i = Math.round((fz - tz) * this.index.cells + 1) * this.n + Math.round((fx - tx) * this.index.cells + 1);
-      return (t.water[i >> 3] & (1 << (i & 7))) !== 0;
+      return { tile: t, i: Math.round((fz - tz) * this.index.cells + 1) * this.n + Math.round((fx - tx) * this.index.cells + 1) };
     }
-    return false;
+    return null;
   }
 
   /** Distance to the edge of the world (m), negative outside. */

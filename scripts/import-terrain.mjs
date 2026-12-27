@@ -40,7 +40,10 @@ const FADE = 24;
 /** Namen für die automatisch gefundenen Seen: ein Punkt darin */
 const LAKE_NAMES = { Hallwilersee: [2658757, 1237270], Baldeggersee: [2662290, 1227966], Sempachersee: [2654500, 1221500], Zugersee: [2679000, 1218000], Vierwaldstättersee: [2671000, 1208500], Ägerisee: [2690500, 1218500], Zürichsee: [2688000, 1236000], Sarnersee: [2658500, 1191500], Lauerzersee: [2688000, 1210000] };
 /** Enden der Graspisten aus OpenStreetMap (WGS84), Länge wie publiziert */
-const RUNWAYS = [{ id: 'buttwil', name: 'Flugplatz Buttwil', a: [47.2679333, 8.3008729], b: [47.2617204, 8.304146], length: 675, width: 40 }];
+const RUNWAYS = [
+  { id: 'buttwil', name: 'Flugplatz Buttwil', a: [47.2679333, 8.3008729], b: [47.2617204, 8.304146], length: 675, width: 40 },
+  { id: 'beromuenster', name: 'Flugplatz Beromünster', a: [47.1921996, 8.2034129], b: [47.1877931, 8.2060656], length: 510, width: 30 },
+];
 
 // ------------------------------------------------------------ GeoTIFF
 

@@ -38,6 +38,8 @@ export class FlightSim {
   throttle = 0;
   controls: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0, flaps: 0, brake: false };
   tick = 0;
+  /** of this flight, up to the crash: ticks and metres */
+  flown = { ticks: 0, metres: 0 };
   /** ticks since the aircraft was turned round at the edge */
   turned = 1e9;
   readonly env: Env;
@@ -53,6 +55,7 @@ export class FlightSim {
     this.prev = this.copy();
     this.throttle = this.place === 'air' ? 0.6 : 0;
     this.turned = 1e9;
+    this.flown = { ticks: 0, metres: 0 };
   }
 
   private copy(): FlightState {
@@ -71,6 +74,10 @@ export class FlightSim {
       this.controls = { roll: input.roll, pitch: input.pitch, yaw: input.yaw, throttle: this.throttle, flaps: input.flaps / 2, brake: input.brake };
     }
     stepFlight(st, this.controls, this.spec, this.env, this.mode === 'easy');
+    if (!st.crashed) {
+      this.flown.ticks++;
+      this.flown.metres += Math.hypot(st.pos.x - this.prev.pos.x, st.pos.y - this.prev.pos.y, st.pos.z - this.prev.pos.z);
+    }
     this.keepInside();
   }
 

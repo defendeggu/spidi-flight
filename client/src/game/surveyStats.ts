@@ -2,6 +2,8 @@
 export class SurveyStats {
   private times: number[] = [];
   private work = 0;
+  /** longest computing time of one picture */
+  peak = 0;
   triangles = 0;
   calls = 0;
   /** most tiles on their way at the same time, and pictures in which the ground below was missing */
@@ -12,6 +14,7 @@ export class SurveyStats {
   add(ms: number, work: number, triangles: number, calls: number, waiting: number, ready: boolean) {
     this.times.push(ms);
     this.work += work;
+    this.peak = Math.max(this.peak, work);
     this.triangles = Math.max(this.triangles, triangles);
     this.calls = Math.max(this.calls, calls);
     this.waiting = Math.max(this.waiting, waiting);

@@ -118,10 +118,15 @@ Beide nutzen **dieselbe Physik**. «Einfach» ist ein Regler davor, kein zweites
 | **PC-6 «Felix»** | Turbo Porter der Schweizer Luftwaffe, kurze Starts, kräftiges Steigen | M1 |
 | **Kunstflugzeug** | wendig, stark, für Ringe und Rennen | M5 |
 | **Segelflugzeug** | ohne Motor, sucht Aufwind an Hängen | M8 |
-| **Rettungshelikopter** | Schweben, Winde | M7 |
+| **Rettungshelikopter** | Schweben, Winde; Modell aus Spidi Ski | M7 |
+| **PC-21** | Trainer der Schweizer Luftwaffe, Turboprop, sehr wendig | M10 |
+| **Air-Race-Flugzeug** | klein, extrem wendig, für die Strecke in Emmen | M10 |
+| **Verkehrsflugzeug** | Jet aus Spidi Race, schwer und träge; Start nur in Emmen und Buochs | M10 |
+| **F/A-18** | Jet der Schweizer Luftwaffe, ohne Waffen; Start nur in Emmen und Buochs | M10 |
+| **A400M** | Transporter der deutschen Luftwaffe, vier Propeller; Start nur in Emmen und Buochs | M10 |
 | **FPV-Drohne** | klein, direkt, Bodennähe | Ausbau |
 
-Eigene Fantasienamen, keine Hersteller und keine echten Kennzeichen. **Ausnahmen auf Wunsch**: Piper L-4 HB-ODH und PC-6 «Felix». Alle Modelle sind selbst gebaut, Fotos dienen nur als Vorlage. Bevor das Repo öffentlich wird, Namen und Kennzeichen nochmals prüfen.
+Eigene Fantasienamen, keine Hersteller und keine echten Kennzeichen. **Ausnahmen auf Wunsch**: Piper L-4 HB-ODH, PC-6 «Felix», ab M10 auch PC-21, F/A-18 und A400M mit den Farben ihrer Luftwaffen. Das Air-Race-Flugzeug bekommt eine eigene Lackierung im Stil dieser Rennen, ohne Logo und Namen des Sponsors. Alle Modelle sind selbst gebaut, Fotos dienen nur als Vorlage. Bevor das Repo öffentlich wird, Namen und Kennzeichen nochmals prüfen.
 
 **Startwerte**, vorab mit den Formeln aus 3.1 auf Meereshöhe nachgerechnet:
 
@@ -265,12 +270,16 @@ Kein Luftbild, sondern **stilisierte Farben** aus einer Karte der Landnutzung. D
 
 | Ebene | Quelle | Darstellung |
 | --- | --- | --- |
-| Wald, Wiese, Acker, Siedlung, Fels, Wasser | OpenStreetMap | Raster 10 m, eine Klasse pro Zelle, im Shader mit Rauschen gemischt |
+| Wald, Wiese, Acker, Siedlung, Gewerbe | OpenStreetMap | Kern und Ring: eine Klasse pro Höhenpunkt, im Shader mit Rauschen gemischt. Ferne: erfunden, Fels aus der Neigung |
 | Schnee | aus Höhe und Neigung | nach Jahreszeit |
 | Bäume | aus der Waldklasse, fester Zufallswert | Instanzen nahe, Farbfläche fern |
 | Häuser | OpenStreetMap-Grundrisse, vereinfacht zu Quadern mit Dach | Instanzen, nur im Kern |
-| Hauptstrassen, Bahn | OpenStreetMap | Bänder im Bodenshader |
-| Seen | OpenStreetMap | ebene Fläche mit Wellen und Spiegelung des Himmels |
+| Strassen, Bahn | OpenStreetMap | Bänder im Bodenshader, Raster 5 m, nur im Kern |
+| Seen | aus den Höhendaten | ebene Fläche mit Wellen und Spiegelung des Himmels |
+
+**Gemessen in M3**: 91 877 Häuser, 19 828 Strassen- und Gleisabschnitte, 20 395 Flächen, zusammen 3,6 MB. Die Hausform ist aus Grundriss, Art und Lage geschätzt, Höhen stehen nur selten in den Daten.
+
+**Hindernisse**: Bei «Pilot» zählen Häuser, Wald (bis 11 m über Boden) und der Sendeturm als Hindernis. «Einfach» fliegt über Dächer und Baumkronen und wird um den Turm herumgeführt.
 
 ### 5.5 Ausbau: ganze Innerschweiz (M9)
 
@@ -434,6 +443,8 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 
 **Messflug**: `?messflug=1` (oder über die Einstellungen) fliegt in rund vier Minuten eine feste Strecke von Buttwil über die Seen und Luzern zum Pilatus, dreimal so schnell wie ein echtes Flugzeug und ohne dynamische Auflösung. Er schreibt Bildrate, längste Bildzeit, Dreiecke und Speicher ins Overlay. Die Bildrate muss auf echten Geräten gemessen werden. Der Headless-Browser rechnet ohne Grafikkarte und taugt dafür nicht.
 
+**Gemessen am 27.12.2026** (Version 0.3.0, Laptop, Grafik Mittel, 1536 × 701): 53,6 Bilder/s, langsamstes 1 % 25,6, längstes Bild 117 ms, 18 von 14 614 Bildern über 50 ms, 690 000 Dreiecke. Das Ziel aus M2 war damit knapp verfehlt, die Verbesserungen dazu stecken in 0.4.0. Handy noch offen.
+
 ---
 
 ## 10. Docker und Betrieb
@@ -466,6 +477,7 @@ Jeder Meilenstein ist ein eigener Pull Request mit Tests und Eintrag im `CHANGEL
 | M7 | 1.1.0 | Rettungshelikopter |
 | M8 | 1.2.0 | Segelflug, Rundflug, Wetter |
 | M9 | 1.3.0 | Innerschweiz: sechs Kantone mit allen Flugplätzen |
+| M10 | 1.4.0 | Grosse Flotte: Jets, A400M, PC-21, Air Race in Emmen, Fallschirmspringer |
 
 ### M0 – Gerüst und Geländeprobe (0.1.0)
 Struktur aus Spidi Ski kopiert und umbenannt. Netzwerk, Rangliste, Profile und Apps kommen erst in M5/M6 dazu. `import-terrain.mjs` für ein Gebiet von 15 × 15 km (LV95 E 2657,0–2672,4, N 1225,9–1241,2). Darin liegen Buttwil, Beromünster, der Hallwilersee und fast der ganze Baldeggersee. Einfache Ansicht mit freier Kamera.
@@ -484,7 +496,7 @@ Alle drei Zonen, Quadtree, Nachladen, weite Sicht, Dunst, Wasser, Messflug.
 > **Entscheidungspunkt.** Wird das Ziel verfehlt, schrumpft zuerst der Kern (ohne Luzern und Pilatus), nicht die Bildrate.
 
 ### M3 – Landschaft und Ton (0.4.0)
-Landnutzung, Bäume, Häuser, Strassen, beide Flugplätze, Landessender Beromünster, Himmel und Tageszeiten, Motor und Wind.
+Landnutzung, Bäume, Strassen und Bahn wie in Wirklichkeit, Dörfer, Häuser, Industrie und Kirchen an den echten Standorten, beide Flugplätze, Landessender Beromünster, Himmel und Tageszeiten, Motor und Wind.
 
 **Absturz und «Game Over»**: Wer bei «Pilot» in Boden, Wasser, Bäume, Häuser oder den Sendeturm fliegt oder zu hart aufsetzt, stürzt ab. Das Flugzeug verschwindet in einer Staubwolke, die Kamera bleibt kurz stehen, dann erscheint «Game Over» mit Ursache, Flugzeit und Strecke sowie «Nochmals» und «Hauptmenü». Der heutige automatische Neustart nach gut zwei Sekunden entfällt. In der Flugschule und den Aufgaben (M4) beendet ein Absturz den Versuch.
 
@@ -492,6 +504,7 @@ Landnutzung, Bäume, Häuser, Strassen, beide Flugplätze, Landessender Beromün
 
 ### M4 – Flugschule, Ringe, Landewertung (0.5.0)
 Acht Lektionen, drei Parcours, Landewertung auf beiden Plätzen, Geist der Bestzeit.
+**Landeklappen**: heute bei «Pilot» in drei Stufen (K oder □), bei «Einfach» automatisch. Neu mit eigenen Tasten für ein- und ausfahren, deutlicher Anzeige, Geräusch und auf Wunsch auch bei «Einfach» von Hand.
 **Abnahme**: Bot schafft alle Aufgaben. Jede Lektion ist mit «Einfach» in unter drei Minuten lösbar, ausser der achten.
 
 ### M5 – Splitscreen und Kunstflugzeug (0.6.0)
@@ -502,16 +515,26 @@ Zwei Ansichten, Lobby mit Gerätezuweisung, Rennen, Cockpitansicht, Touch.
 **Abnahme**: Rennen mit drei Geräten im Heimnetz. Manipulierte Bestzeit wird abgewiesen. Windows- und Android-App starten.
 
 ### M7 – Rettungshelikopter (1.1.0)
-Eigenes Flugmodell mit Schweben, bei «Einfach» mit gehaltener Höhe. Winde, fünf Einsätze an Pilatus und Lindenberg.
+Der Helikopter aus Spidi Ski (`render/helicopter.ts`) wird steuerbar. Eigenes Flugmodell mit Schweben, bei «Einfach» mit gehaltener Höhe. Winde, fünf Einsätze an Pilatus und Lindenberg.
 **Abnahme**: Ein Einsatz ist mit «Einfach» in unter fünf Minuten zu schaffen.
 
 ### M8 – Segelflug, Rundflug, Wetter (1.2.0)
 Segelflugzeug mit Schleppstart, Hangaufwind, Fotoaufgaben, Föhn und Hochnebel.
+**Sehenswürdigkeiten in Luzern**, als eigene Modelle am echten Ort: Kapellbrücke mit Wasserturm und Museggmauer mit ihren Türmen. Auf dem Vierwaldstättersee fährt ein Raddampfer nach Art der SGV auf einer festen Route.
 **Abnahme**: Bei Wind lässt sich am Pilatus ohne Motor Höhe gewinnen.
 
 ### M9 – Innerschweiz (1.3.0)
 Welt auf die Kantone LU, SZ, UR, NW, OW und ZG erweitern, mit allen Flugplätzen und Heliports aus 5.5, Platzwahl im Menü und Karte mit allen Plätzen.
 **Abnahme**: Der Bot startet und landet auf jedem Platz mit einem passenden Flugzeug. Der Messflug erreicht auch auf einer zweiten Strecke durch das Urner Reusstal die Werte aus M2.
+
+### M10 – Grosse Flotte (1.4.0)
+Baut auf M9 auf, weil Emmen und Buochs dort erst als Flugplätze dazukommen.
+- **Flugzeuge**: Verkehrsflugzeug (Modell aus Spidi Race), F/A-18, PC-21, A400M und Air-Race-Flugzeug. Fotos sucht Claude Code selbst, sie dienen nur als Vorlage und kommen nicht ins Repo.
+- **Startplätze**: Verkehrsflugzeug, F/A-18 und A400M starten nur in Emmen und Buochs. Im Menü sind für sie nur diese Plätze wählbar, dazu der Start in der Luft. PC-21 und Air-Race-Flugzeug haben keine Einschränkung, solange die Piste reicht.
+- **Physik**: Schub von Strahltriebwerken, einziehbares Fahrwerk, Nachbrenner beim F/A-18. Keine Waffen.
+- **Air Race**: Strecke mit aufblasbaren Pylonen auf dem Flugplatz Emmen, Zeitmessung mit Strafsekunden, Geist der Bestzeit, Rangliste.
+- **Fallschirmspringer**: springen auf Knopfdruck aus PC-6 oder A400M, fallen, öffnen den Schirm und landen. Punkte für die Nähe zum Ziel.
+**Abnahme**: Der Bot startet und landet mit jedem Flugzeug auf den erlaubten Plätzen und fliegt die Air-Race-Strecke fehlerfrei. Bei der Höchstgeschwindigkeit der Jets fehlt nie Gelände: Der Messflug wird dafür auf ihr Tempo erhöht oder das Tempo begrenzt.
 
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Wasserflugzeug auf dem Hallwilersee, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.

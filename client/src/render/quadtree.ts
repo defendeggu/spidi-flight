@@ -14,7 +14,7 @@ const DEPTH = 6;
  * beyond the reach of its parts. There the parts have to be fully in the coarser grid, and the coarser neighbours
  * must not have started their own morph: 2 · MORPH · REACH > REACH + diagonal of a piece of 320 m.
  */
-const REACH = graphics === 'high' ? 1400 : lowGraphics ? 760 : 860;
+const REACH = graphics === 'high' ? 1400 : lowGraphics ? 760 : 800;
 export const MORPH = 0.8;
 const MAX = 2000;
 
@@ -45,6 +45,8 @@ export class Quadtree {
   private frustum = new THREE.Frustum();
   private box = new THREE.Box3();
   private camera = new THREE.Vector3();
+  /** pieces to draw, near ones first: what they hide costs nothing */
+  private list: { x: number; z: number; d: number; src: Source; above: Above | null; dist: number }[] = [];
   /** first tile level for a piece: its spacing may be twice the cell */
   private dataLevel: number[];
 
@@ -91,10 +93,13 @@ export class Quadtree {
     this.camera.setFromMatrixPosition(camera.matrixWorld);
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices((camera as THREE.PerspectiveCamera).projectionMatrix, camera.matrixWorldInverse));
     this.origin.set(Math.round(this.camera.x), 0, Math.round(this.camera.z));
-    this.count = 0;
+    this.list.length = 0;
     const { index } = this.field, far = index.levels[index.levels.length - 1], size = SMALL * 2 ** (DEPTH - 1), tile = far.cell * index.cells, per = tile / size;
     const x0 = index.raster.x + far.x0 * tile, z0 = index.raster.z + far.y0 * tile;
     for (let j = 0; j < far.ny * per; j++) for (let i = 0; i < far.nx * per; i++) this.visit(x0 + i * size, z0 + j * size, DEPTH - 1, null, true);
+    this.list.sort((a, b) => a.dist - b.dist);
+    this.count = 0;
+    for (const p of this.list) if (this.count < MAX) this.add(p.x, p.z, p.d, p.src, p.above);
     this.geometry.instanceCount = this.count;
     for (const a of [this.node, this.own, this.parent]) {
       a.clearUpdateRanges();
@@ -144,7 +149,7 @@ export class Quadtree {
         return true;
       }
     }
-    if (seen && this.count < MAX) this.add(x, z, d, src, above);
+    if (seen) this.list.push({ x, z, d, src, above, dist });
     return true;
   }
 
