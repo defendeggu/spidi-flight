@@ -8,7 +8,8 @@ import type { Runway } from '../terrain/runway';
 
 /** «Einfach» or «Pilot» (concept 3.2) */
 export type FlightMode = 'easy' | 'pilot';
-export type StartPlace = 'air' | 'runway';
+/** over the lake, on the runway, or anywhere in the air */
+export type StartPlace = 'air' | 'runway' | (Vec3 & { heading: number });
 
 /** inside this distance to the edge of the world the game warns, at TURN it turns the aircraft round */
 export const EDGE_WARN = 700;
@@ -16,10 +17,10 @@ const EDGE_TURN = 120;
 
 export function startState(s: AircraftSpec, place: StartPlace, field: HeightField, runway: Runway): FlightState {
   const base = { rate: vec3(), flaps: 0, crashed: false, touchdown: -1, airTicks: 0 };
-  if (place === 'air') {
+  if (place !== 'runway') {
     // over the northern end of the lake, looking south along it
-    const heading = 2.75, y = 850, v = stallSpeed(s, density(y)) * T.easyCruise;
-    return { ...base, pos: vec3(-3650, y, -18600), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: 0.5, onGround: false };
+    const { x, y, z, heading } = place === 'air' ? { x: -3650, y: 850, z: -18600, heading: 2.75 } : place, v = stallSpeed(s, density(y)) * T.easyCruise;
+    return { ...base, pos: vec3(x, y, z), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: 0.5, onGround: false };
   }
   const p = runway.world(-runway.spec.length / 2 + 25), ahead = runway.world(-runway.spec.length / 2 + 35);
   const y = field.heightAt(p.x, p.z), slope = Math.atan2(field.heightAt(ahead.x, ahead.z) - y, 10);
@@ -53,7 +54,7 @@ export class FlightSim {
   restart() {
     this.state = startState(this.spec, this.place, this.field, this.runway);
     this.prev = this.copy();
-    this.throttle = this.place === 'air' ? 0.6 : 0;
+    this.throttle = this.place === 'runway' ? 0 : 0.6;
     this.turned = 1e9;
     this.flown = { ticks: 0, metres: 0 };
   }
@@ -64,15 +65,20 @@ export class FlightSim {
   }
 
   step(input: PlayerInput) {
+    if (this.mode === 'easy') this.fly(assist(this.state, this.spec, this.env, input));
+    else {
+      this.throttle = input.boost ? 1 : clamp(this.throttle + input.gas * 0.6 / 60, 0, 1);
+      this.fly({ roll: input.roll, pitch: input.pitch, yaw: input.yaw, throttle: this.throttle, flaps: input.flaps / 2, brake: input.brake });
+    }
+  }
+
+  /** One tick with these rudders (players come through `step`). */
+  fly(controls: Controls) {
     this.prev = this.copy();
     this.tick++;
     this.turned++;
+    this.controls = controls;
     const st = this.state;
-    if (this.mode === 'easy') this.controls = assist(st, this.spec, this.env, input);
-    else {
-      this.throttle = input.boost ? 1 : clamp(this.throttle + input.gas * 0.6 / 60, 0, 1);
-      this.controls = { roll: input.roll, pitch: input.pitch, yaw: input.yaw, throttle: this.throttle, flaps: input.flaps / 2, brake: input.brake };
-    }
     stepFlight(st, this.controls, this.spec, this.env, this.mode === 'easy');
     if (!st.crashed) {
       this.flown.ticks++;

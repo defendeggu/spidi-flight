@@ -1,21 +1,23 @@
 import * as THREE from 'three';
-import { AIRCRAFT, startState, type CrashCause, type FlightMode } from '@spidi-flight/shared';
+import { AIRCRAFT, createTasks, startState, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FreeCamera } from '../camera/freeCamera';
-import { Flight, type Crash } from '../game/flight';
+import { Flight, type Crash, type Outcome } from '../game/flight';
+import { Results } from '../game/results';
 import { Survey } from '../game/survey';
 import { AircraftModel } from '../render/aircraftModel';
 import { RenderScale } from '../render/renderScale';
 import { World } from '../render/world';
 import { renderViewports, setRenderScale, targetFps, viewAspect } from '../renderer';
 import { html, setHtml, type SafeHtml } from './html';
+import { clock, units } from './hud';
 import { MenuNav } from './menuNav';
 import { MiniMap } from './minimap';
 import { loadPrefs, savePrefs, type DayTime, type GraphicsLevel, type Start } from './prefs';
 
 const GRAPHICS: [GraphicsLevel, string][] = [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']];
 
-type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'over' | 'none';
+type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'none';
 
 const MODES: [FlightMode, string, string][] = [['easy', 'Einfach', 'Hält sich selbst in der Luft'], ['pilot', 'Pilot', 'Du steuerst alles selbst']];
 const STARTS: [Start, string][] = [['air', 'In der Luft, über dem Hallwilersee'], ['buttwil', 'Piste Buttwil'], ['beromuenster', 'Piste Beromünster']];
@@ -25,6 +27,10 @@ const CAUSES: Record<CrashCause, string> = {
   ground: 'Du bist in den Boden geflogen.', water: 'Du bist im Wasser gelandet.', hard: 'Die Landung war zu hart.',
   trees: 'Die Bäume waren höher als du.', house: 'Da stand ein Haus im Weg.', tower: 'Der Sendeturm stand im Weg.',
 };
+
+const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe auf Zeit'], ['landing', 'Landewertung']];
+const PARTS: [LandingPart, string, number][] = [['sink', 'Sinkrate', 40], ['centre', 'Mittellinie', 20], ['point', 'Aufsetzpunkt', 20], ['straight', 'Schräglage und Schieben', 10], ['bounces', 'Hüpfer', 10]];
+const stars = (n: number) => html`<span class="stars">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
 
 /** Menus and the main loop. */
 export class App {
@@ -37,6 +43,10 @@ export class App {
   private flight: Flight | null = null;
   private survey: Survey | null = null;
   private report = '';
+  private results = new Results();
+  private tasks: Task[] = [];
+  /** what is being flown; null: free flight */
+  private task: Task | null = null;
   /** computing time of the last picture (ms) */
   private work = 0;
   /** the chosen aircraft, parked on the runway behind the menu */
@@ -61,6 +71,7 @@ export class App {
       if (el) el.textContent = `Gelände wird geladen … ${Math.round(s * 100)} %`;
     }).then((w) => {
       this.world = w;
+      this.tasks = createTasks(w.terrain.runways);
       w.setTime(this.prefs.time);
       audio.setVolume(this.prefs.volume);
       this.map = new MiniMap(w.terrain.field);
@@ -104,9 +115,10 @@ export class App {
       <h1 class="logo">Spidi<span>Flight</span></h1>
       <div class="tagline">Über den Lindenberg und das Seetal</div>
       <button class="big" data-a="fly" autofocus>Losfliegen<small>${this.plane().name} · ${MODES.find(([m]) => m === this.prefs.mode)![1]}</small></button>
-      <div class="toggle"><span>Flugzeug</span>${AIRCRAFT.map((a) => html`<button data-a="aircraft" data-id="${a.id}" class="${a.id === this.prefs.aircraft ? 'on' : ''}">${a.name}</button>`)}</div>
+      <button class="big" data-a="tasks">Aufgaben<small>Flugschule, Ringe auf Zeit, Landewertung</small></button>
+      ${this.planes()}
       <div class="hint shade">${this.plane().info}</div>
-      <div class="toggle"><span>Steuerung</span>${MODES.map(([id, name, info]) => html`<button data-a="mode" data-id="${id}" title="${info}" class="${id === this.prefs.mode ? 'on' : ''}">${name}</button>`)}</div>
+      ${this.modes()}
       <div class="toggle"><span>Start</span>${STARTS.map(([id, name]) => html`<button data-a="start" data-id="${id}" class="${id === this.prefs.start ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Tageszeit</span>${TIMES.map(([id, name]) => html`<button data-a="time" data-id="${id}" class="${id === this.prefs.time ? 'on' : ''}">${name}</button>`)}</div>
       <button class="big secondary" data-a="settings">Einstellungen</button>
@@ -114,6 +126,46 @@ export class App {
       <button class="big secondary" data-a="credits">Credits</button>
       <div class="hint shade">Version ${__APP_VERSION__}</div>
     </div>`);
+  }
+
+  private planes() {
+    return html`<div class="toggle"><span>Flugzeug</span>${AIRCRAFT.map((a) => html`<button data-a="aircraft" data-id="${a.id}" class="${a.id === this.prefs.aircraft ? 'on' : ''}">${a.name}</button>`)}</div>`;
+  }
+
+  private modes() {
+    return html`<div class="toggle"><span>Steuerung</span>${MODES.map(([id, name, info]) => html`<button data-a="mode" data-id="${id}" title="${info}" class="${id === this.prefs.mode ? 'on' : ''}">${name}</button>`)}</div>`;
+  }
+
+  private taskList() {
+    this.menu();
+    const { mode, aircraft } = this.prefs;
+    const card = (t: Task) => {
+      const best = this.results.best(t.id, mode, aircraft), ok = t.modes.includes(mode);
+      const note = !ok ? 'nur mit «Pilot»' : t.kind === 'lesson' || !best ? t.info : t.kind === 'rings' ? `Bestzeit ${clock(best.ticks)}` : `Bestwert ${best.points} Punkte`;
+      return html`<button class="card" data-a="task" data-id="${t.id}" ${!ok && 'disabled'}><b>${t.name}</b>${stars(this.results.stars(t.id, mode))}<small>${note}</small></button>`;
+    };
+    this.show('tasks', html`<div class="panel wide tasks"><h2>Aufgaben</h2>${this.modes()}${this.planes()}
+      ${KINDS.map(([kind, name]) => html`<h3>${name}</h3><div class="cards">${this.tasks.filter((t) => t.kind === kind).map(card)}</div>`)}
+      <div class="row"><button data-a="back">Zurück</button></div></div>`);
+  }
+
+  private finished(o: Outcome) {
+    const { task, result: r, before } = o, i = this.tasks.indexOf(task), next = this.tasks[i + 1], follows = task.kind === 'lesson' && next?.kind === 'lesson' && next.modes.includes(this.prefs.mode);
+    const praise = ['Noch nicht geschafft', 'Geschafft', 'Gut gemacht', 'Perfekt'][r.stars];
+    this.ui.classList.add('dim');
+    this.show('result', html`<div class="menu"><div class="panel over"><h2>${praise}</h2><div class="result-stars">${stars(r.stars)}</div>
+      <p><b>${task.name}</b>${o.record && before ? ' · neue Bestleistung' : ''}</p>
+      ${r.landing ? this.landing(r.landing) : html`<p class="hint">${r.missed ? `${r.missed} Ringe verfehlt` : 'Alle Ringe getroffen'}${task.kind === 'rings' ? ` · Zeit ${clock(r.ticks)}` : ''}</p>`}
+      ${task.kind === 'rings' && before && html`<p class="hint">Bisher ${clock(before.ticks)}</p>`}
+      <div class="menu">${follows && r.stars > 0 && html`<button class="big" data-a="task" data-id="${next.id}" autofocus>Weiter: ${next.name}</button>`}
+        <button class="big ${follows && r.stars > 0 ? 'secondary' : ''}" data-a="fly">Nochmals</button><button class="big secondary" data-a="tasks">Aufgaben</button></div></div></div>`);
+  }
+
+  private landing(l: LandingScore) {
+    const v = l.values, u = units(this.prefs.units), len = (m: number) => `${u.height(m)} ${u.heightUnit}`;
+    const text: Record<LandingPart, string> = { sink: `${u.climb(v.sink)} ${u.climbUnit}`, centre: len(v.centre), point: len(v.point), straight: `${Math.round((v.straight * 180) / Math.PI)}°`, bounces: String(v.bounces) };
+    return html`<table class="score">${PARTS.map(([k, name, max]) => html`<tr><td>${name}</td><td>${text[k]}</td><td>${Math.round(l.points[k])} / ${max}</td></tr>`)}
+      <tr class="sum"><td>Total</td><td></td><td>${l.total} / 100</td></tr></table>${!l.onRunway && html`<p class="hint">Neben der Piste zählt die Landung nicht.</p>`}`;
   }
 
   private park() {
@@ -144,11 +196,13 @@ export class App {
   }
 
   private settings() {
-    const p = this.prefs, onOff = (key: 'calm' | 'invert') => [[true, 'Ein'], [false, 'Aus']].map(([v, name]) => html`<button data-a="set-${key}" data-id="${String(v)}" class="${p[key] === v ? 'on' : ''}">${name}</button>`);
+    const p = this.prefs, onOff = (key: 'calm' | 'invert' | 'guide') => [[true, 'Ein'], [false, 'Aus']].map(([v, name]) => html`<button data-a="set-${key}" data-id="${String(v)}" class="${p[key] === v ? 'on' : ''}">${name}</button>`);
     this.show('settings', html`<div class="panel"><h2>Einstellungen</h2>
       <div class="toggle"><span>Grafik (lädt neu)</span>${GRAPHICS.map(([id, name]) => html`<button data-a="graphics" data-id="${id}" class="${p.graphics === id ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Ruhige Kamera</span>${onOff('calm')}</div>
       <div class="toggle"><span>Pilot: Stick hoch = steigen</span>${onOff('invert')}</div>
+      <div class="toggle"><span>Einfach: Landehilfe</span>${onOff('guide')}</div>
+      <div class="toggle"><span>Einfach: Klappen</span>${([['auto', 'Automatisch'], ['hand', 'Von Hand']] as const).map(([v, name]) => html`<button data-a="flaps" data-id="${v}" class="${p.flaps === v ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Ton</span>${VOLUMES.map(([v, name]) => html`<button data-a="volume" data-id="${String(v)}" class="${p.volume === v ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Einheiten</span><button data-a="units" data-id="metric" class="${p.units === 'metric' ? 'on' : ''}">km/h, Meter</button><button data-a="units" data-id="aviation" class="${p.units === 'aviation' ? 'on' : ''}">Knoten, Fuss</button></div>
       <div class="row"><button data-a="back">Zurück</button><button data-a="measure">Messflug (rund 4 Minuten)</button></div></div>`);
@@ -159,7 +213,7 @@ export class App {
     this.unpark();
     this.show('none', html``);
     this.ui.classList.remove('dim');
-    this.flight = new Flight(this.world!, this.camera, this.prefs, this.map!, this.hud, () => this.pause(), (c) => this.over(c));
+    this.flight = new Flight(this.world!, this.camera, this.prefs, this.map!, this.hud, this.task, this.results, { pause: () => this.pause(), crash: (c) => this.over(c), done: (o) => this.finished(o) });
   }
 
   private over(c: Crash) {
@@ -168,7 +222,7 @@ export class App {
     this.show('over', html`<div class="menu"><div class="panel over"><h2>Game Over</h2>
       <p>${CAUSES[c.cause]}</p>
       <p class="hint">Flugzeit <b>${min}:${String(sec).padStart(2, '0')}</b> · Strecke <b>${(aviation ? km / 1.852 : km).toFixed(1)} ${aviation ? 'NM' : 'km'}</b></p>
-      <div class="menu"><button class="big" data-a="fly" autofocus>Nochmals</button><button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
+      ${this.task && html`<p class="hint">Der Versuch «${this.task.name}» ist beendet.</p>`}<div class="menu"><button class="big" data-a="fly" autofocus>Nochmals</button>${this.task && html`<button class="big secondary" data-a="tasks">Aufgaben</button>`}<button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
   }
 
   private measure() {
@@ -192,7 +246,7 @@ export class App {
     this.ui.classList.add('dim');
     this.show('pause', html`<div class="menu"><div class="panel"><h2>Pause</h2>
       <p class="hint">Kamera: , oder △ (Y) · Neustart: Rücktaste oder Select · Werte einstellen: F3</p>
-      <div class="menu"><button class="big" data-a="resume" autofocus>Weiter</button><button class="big secondary" data-a="fly">Neu starten</button><button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
+      <div class="menu"><button class="big" data-a="resume" autofocus>Weiter</button><button class="big secondary" data-a="fly">Neu starten</button>${this.task && html`<button class="big secondary" data-a="tasks">Aufgaben</button>`}<button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
   }
 
   private action(a: string, id: string) {
@@ -201,14 +255,23 @@ export class App {
       savePrefs(this.prefs);
       again();
     };
+    // aircraft and controls are chosen in two places
+    const here = () => (this.screen === 'tasks' ? this.taskList() : this.menu());
     if (a === 'back' || a === 'menu') this.menu();
-    else if (a === 'fly') this.fly();
+    else if (a === 'tasks') this.taskList();
+    else if (a === 'task') {
+      this.task = this.tasks.find((t) => t.id === id) ?? null;
+      this.fly();
+    } else if (a === 'fly') {
+      if (this.screen === 'main') this.task = null;
+      this.fly();
+    }
     else if (a === 'resume') {
       this.show('none', html``);
       this.ui.classList.remove('dim');
       this.flight!.resume();
-    } else if (a === 'aircraft') change({ aircraft: id }, () => this.menu());
-    else if (a === 'mode') change({ mode: id as FlightMode }, () => this.menu());
+    } else if (a === 'aircraft') change({ aircraft: id }, here);
+    else if (a === 'mode') change({ mode: id as FlightMode }, here);
     else if (a === 'start') change({ start: id as Start }, () => this.menu());
     else if (a === 'time') change({ time: id as DayTime }, () => {
       this.world!.setTime(this.prefs.time);
@@ -228,6 +291,8 @@ export class App {
     }
     else if (a === 'set-calm') change({ calm: id === 'true' }, () => this.settings());
     else if (a === 'set-invert') change({ invert: id === 'true' }, () => this.settings());
+    else if (a === 'flaps') change({ flaps: id === 'hand' ? 'hand' : 'auto' }, () => this.settings());
+    else if (a === 'set-guide') change({ guide: id === 'true' }, () => this.settings());
     else if (a === 'units') change({ units: id === 'metric' ? 'metric' : 'aviation' }, () => this.settings());
     else if (a === 'graphics') {
       this.prefs.graphics = id as GraphicsLevel;
