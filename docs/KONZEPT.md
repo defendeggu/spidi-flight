@@ -173,7 +173,7 @@ Ab 90 Punkten drei Sterne, ab 70 zwei, ab 40 einer. Über 4 m/s Sinkrate gilt di
 | Rollen, Nicken | linker Stick | Pfeiltasten | `W` `A` `S` `D` |
 | Gas mehr / weniger | R2 / L2 (RT / LT) | `.` / `-` | `R` / `F` |
 | Seitenruder | L1 / R1 (LB / RB) | `N` / `M` | `Q` / `E` |
-| Klappen | □ (X), Steuerkreuz ↑ ↓ | `K` | `X` |
+| Klappen aus / ein | □ (X) reihum, Steuerkreuz ↓ ↑ | `K` / `J` | `X` / `Y` |
 | Radbremse, in der Luft Luftbremse | ○ (B) | Leertaste | `C` |
 | Boost bei «Einfach», Winde beim Helikopter | ✕ (A) | Enter | Tab |
 | Kamera wechseln | △ (Y) | `,` | `V` |
@@ -443,7 +443,9 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 
 **Messflug**: `?messflug=1` (oder über die Einstellungen) fliegt in rund vier Minuten eine feste Strecke von Buttwil über die Seen und Luzern zum Pilatus, dreimal so schnell wie ein echtes Flugzeug und ohne dynamische Auflösung. Er schreibt Bildrate, längste Bildzeit, Dreiecke und Speicher ins Overlay. Die Bildrate muss auf echten Geräten gemessen werden. Der Headless-Browser rechnet ohne Grafikkarte und taugt dafür nicht.
 
-**Gemessen am 27.12.2026** (Version 0.3.0, Laptop, Grafik Mittel, 1536 × 701): 53,6 Bilder/s, langsamstes 1 % 25,6, längstes Bild 117 ms, 18 von 14 614 Bildern über 50 ms, 690 000 Dreiecke. Das Ziel aus M2 war damit knapp verfehlt, die Verbesserungen dazu stecken in 0.4.0. Handy noch offen.
+**Gemessen am 27.12.2026** (Version 0.3.0, Laptop, Grafik Mittel, 1536 × 701): 53,6 Bilder/s, langsamstes 1 % 25,6, längstes Bild 117 ms, 18 von 14 614 Bildern über 50 ms, 690 000 Dreiecke. Das Ziel aus M2 war damit knapp verfehlt.
+
+**Mit 0.4.0** auf demselben Laptop: 59,8 Bilder/s, langsamstes 1 % 47,0, längstes Bild 50 ms, 1 von 16 324 Bildern über 50 ms, 529 000 Dreiecke, 198 Zeichenaufrufe, 113 MB. Die Bildrate stimmt, die Dreiecke liegen noch über dem Budget aus 7.4. Handy noch offen.
 
 ---
 
@@ -505,6 +507,7 @@ Landnutzung, Bäume, Strassen und Bahn wie in Wirklichkeit, Dörfer, Häuser, In
 ### M4 – Flugschule, Ringe, Landewertung (0.5.0)
 Acht Lektionen, drei Parcours, Landewertung auf beiden Plätzen, Geist der Bestzeit.
 **Landeklappen**: heute bei «Pilot» in drei Stufen (K oder □), bei «Einfach» automatisch. Neu mit eigenen Tasten für ein- und ausfahren, deutlicher Anzeige, Geräusch und auf Wunsch auch bei «Einfach» von Hand.
+**Sterne**: In den Lektionen zählen die Ringe, bei den Parcours die Zeit (ein verfehlter Ring kostet 5 Sekunden), bei Landungen die Punkte. Der Aufsetzpunkt liegt 160 m hinter dem Pistenanfang.
 **Abnahme**: Bot schafft alle Aufgaben. Jede Lektion ist mit «Einfach» in unter drei Minuten lösbar, ausser der achten.
 
 ### M5 – Splitscreen und Kunstflugzeug (0.6.0)

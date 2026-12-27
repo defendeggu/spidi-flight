@@ -12,7 +12,7 @@ export const KEYS = {
   boost: ['Enter', 'NumpadEnter', 'Tab'], brake: ['Space', 'KeyC'],
 } as const;
 /** single presses */
-export const ACTIONS = { flaps: ['KeyK', 'KeyX'], camera: ['Comma', 'KeyV'], restart: ['Backspace', 'Digit1'], pause: ['Escape', 'KeyP'], debug: ['F3'] } as const;
+export const ACTIONS = { flapsOut: ['KeyK', 'KeyX'], flapsIn: ['KeyJ', 'KeyZ'], camera: ['Comma', 'KeyV'], restart: ['Backspace', 'Digit1'], pause: ['Escape', 'KeyP'], debug: ['F3'] } as const;
 export type Action = keyof typeof ACTIONS;
 
 /** fine around the middle, full at the end */
@@ -22,6 +22,8 @@ export class FlightInput {
   /** camera look from the right stick or the mouse */
   look = { x: 0, y: 0 };
   flaps = 0;
+  /** «slower» is held */
+  slow = false;
   /** off while a menu is open */
   enabled = true;
   /** last used device, for the hints */
@@ -76,14 +78,14 @@ export class FlightInput {
 
   private press(p: PadState) {
     const map: [string, boolean, Action | null, number?][] = [
-      ['west', p.west, 'flaps'], ['north', p.camera, 'camera'], ['select', p.select, 'restart'], ['start', p.pause, 'pause'],
+      ['west', p.west, null, 3], ['north', p.camera, 'camera'], ['select', p.select, 'restart'], ['start', p.pause, 'pause'],
       ['up', p.dpadY > 0, null, -1], ['down', p.dpadY < 0, null, 1],
     ];
     for (const [name, now, action, step] of map) {
       const key = `${p.index}:${name}`;
       if (now && !this.held.has(key)) {
         if (action) this.fired.add(action);
-        else this.flaps = clamp(this.flaps + step!, 0, 2);
+        else this.flaps = step === 3 ? (this.flaps + 1) % 3 : clamp(this.flaps + step!, 0, 2);
       }
       if (now) this.held.add(key);
       else this.held.delete(key);
@@ -112,11 +114,13 @@ export class FlightInput {
       if (p.camX || p.camY) this.look = { x: p.camX, y: p.camY };
       else if (this.device === 'pad') this.look = { x: 0, y: 0 };
     }
-    if (this.fired.delete('flaps')) this.flaps = (this.flaps + 1) % 3;
+    if (this.fired.delete('flapsOut')) this.flaps = Math.min(2, this.flaps + 1);
+    if (this.fired.delete('flapsIn')) this.flaps = Math.max(0, this.flaps - 1);
     // «Pilot»: pulling the stick (down) raises the nose, unless reversed in the settings
     if (pilot && !this.prefs.invert) pitch = -pitch;
     const c = (v: number) => clamp(v, -1, 1);
-    return { roll: c(roll), pitch: c(pitch), yaw: c(yaw), gas: c(gas), boost, brake, flaps: this.flaps };
+    this.slow = gas < -0.3 || brake;
+    return { roll: c(roll), pitch: c(pitch), yaw: c(yaw), gas: c(gas), boost, brake, flaps: this.flaps, manual: this.prefs.flaps === 'hand', guide: this.prefs.guide };
   }
 
   dispose() {

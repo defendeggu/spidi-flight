@@ -23,6 +23,10 @@ export interface Prefs {
   calm: boolean;
   /** «Pilot»: stick up raises the nose */
   invert: boolean;
+  /** «Einfach»: flaps automatically or by hand */
+  flaps: 'auto' | 'hand';
+  /** «Einfach»: led to the runway while flying slowly towards it */
+  guide: boolean;
   units: 'metric' | 'aviation';
   graphics: GraphicsLevel;
   /** gamepad stick dead zone (0..0.5) */
@@ -32,7 +36,7 @@ export interface Prefs {
 const KEY = 'spidi-flight-prefs';
 
 export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
-  aircraft: TRAINER.id, mode: 'easy', start: 'air', time: 'noon', volume: 0.6, camera: 'chase', calm: false, invert: false, units: 'metric', graphics: 'auto', deadZone: 0.15,
+  aircraft: TRAINER.id, mode: 'easy', start: 'air', time: 'noon', volume: 0.6, camera: 'chase', calm: false, invert: false, flaps: 'auto', guide: true, units: 'metric', graphics: 'auto', deadZone: 0.15,
 });
 
 /** Reads stored prefs; unknown or broken values fall back to the defaults. */
@@ -52,6 +56,8 @@ export function parsePrefs(raw: string | null): Prefs {
     if (o.camera === 'chase' || o.camera === 'nose') p.camera = o.camera;
     if (typeof o.calm === 'boolean') p.calm = o.calm;
     if (typeof o.invert === 'boolean') p.invert = o.invert;
+    if (o.flaps === 'auto' || o.flaps === 'hand') p.flaps = o.flaps;
+    if (typeof o.guide === 'boolean') p.guide = o.guide;
     if (o.units === 'metric' || o.units === 'aviation') p.units = o.units;
     if (typeof o.deadZone === 'number' && o.deadZone >= 0 && o.deadZone <= 0.5) p.deadZone = o.deadZone;
   } catch {

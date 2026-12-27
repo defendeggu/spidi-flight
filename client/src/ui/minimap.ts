@@ -1,8 +1,9 @@
-import { TOWER, type HeightField } from '@spidi-flight/shared';
+import { TOWER, type HeightField, type TaskRun } from '@spidi-flight/shared';
 
 const SIZE = 150;
-/** width of the shown part, and size of a point of the relief (m) */
+/** width of the shown part, in a task, and size of a point of the relief (m) */
 const VIEW = 22000;
+const NEAR = 9000;
 const POINT = 110;
 
 /** Small map: shaded relief with lakes and airfield, moves along with the aircraft; north is up. */
@@ -34,11 +35,11 @@ export class MiniMap {
     g.putImageData(img, 0, 0);
   }
 
-  draw(x: number, z: number, heading: number) {
-    const g = this.canvas.getContext('2d')!, S = SIZE * 2, k = S / VIEW, half = VIEW / 2, at = (px: number, pz: number): [number, number] => [(px - x + half) * k, (pz - z + half) * k];
+  draw(x: number, z: number, heading: number, run: TaskRun | null = null) {
+    const g = this.canvas.getContext('2d')!, S = SIZE * 2, view = run ? NEAR : VIEW, k = S / view, half = view / 2, at = (px: number, pz: number): [number, number] => [(px - x + half) * k, (pz - z + half) * k];
     g.fillStyle = '#c3d9ea';
     g.fillRect(0, 0, S, S);
-    g.drawImage(this.back, (x - half - this.x0) / POINT, (z - half - this.z0) / POINT, VIEW / POINT, VIEW / POINT, 0, 0, S, S);
+    g.drawImage(this.back, (x - half - this.x0) / POINT, (z - half - this.z0) / POINT, view / POINT, view / POINT, 0, 0, S, S);
     g.lineCap = 'round';
     for (const runway of this.field.runways) for (const [w, c] of [[9, '#1b3f86'], [5, '#fff']] as const) {
       const a = runway.world(-600), b = runway.world(600);
@@ -49,6 +50,16 @@ export class MiniMap {
       g.lineTo(...at(b.x, b.z));
       g.stroke();
     }
+    run?.task.rings.forEach((r, i) => {
+      if (i < run.next) return;
+      g.fillStyle = i === run.next ? '#ffc21a' : '#fff';
+      g.strokeStyle = '#12305f';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(...at(r.x, r.z), i === run.next ? 8 : 5, 0, 7);
+      g.fill();
+      g.stroke();
+    });
     const [tx, tz] = at(TOWER.x, TOWER.z);
     g.fillStyle = '#c23127';
     g.strokeStyle = '#fff';

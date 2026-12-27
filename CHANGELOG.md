@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 – 27.12.2026 (M4, Flugschule, Ringe, Landewertung)
+
+- Flugschule mit acht Lektionen, von «Geradeaus» bis «Landen bei Seitenwind» (nur «Pilot»)
+- Drei Parcours auf Zeit: Hallwilersee, Lindenberg und Landessender, mit Sternen, Zwischenzeiten und dem Geist der Bestzeit
+- Landewertung in Buttwil und Beromünster: Sinkrate, Mittellinie, Aufsetzpunkt, Schräglage und Hüpfer, höchstens 100 Punkte
+- Lichter für den Gleitweg, Pfeil zum nächsten Ring, Ringe auf der Karte, weisse Marke am Aufsetzpunkt
+- Landehilfe bei «Einfach»: Wer langsamer hält, wird zur Piste geführt (abschaltbar)
+- Landeklappen mit eigenen Tasten (K oder X ausfahren, J oder Y einfahren), Anzeige und Motorgeräusch; auf Wunsch auch bei «Einfach» von Hand
+- Bäume in der Nähe nach den Modellen aus Spidi Race, Kirchen mit Turmuhr und hohen Fenstern, Kamine auf den Häusern
+- Weniger Dreiecke: nur noch die nächsten Bäume sind fein gezeichnet
+
 ## 0.4.0 – 27.12.2026 (M3, Landschaft und Ton)
 
 - Wald, Äcker, Dörfer, Industrie, Strassen und Bahnlinien am echten Ort, dazu rund 92 000 Häuser, Hallen und Kirchen (OpenStreetMap)

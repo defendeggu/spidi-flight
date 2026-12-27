@@ -1,5 +1,5 @@
 import type { AircraftSpec } from '../aircraft/spec';
-import { flareSink, follow, groundBelow, rotatePitch } from '../flight/assist';
+import { flareSink, follow, glidePath, groundBelow, rotatePitch } from '../flight/assist';
 import { airData, density, stallSpeed, type Controls, type Env, type FlightState } from '../flight/model';
 import { angleDiff, attitude, clamp, DEG } from '../math';
 import type { Runway } from '../terrain/runway';
@@ -44,11 +44,15 @@ export class CircuitBot {
         return follow(st, s, env, { climb: hold(top - 40), bank: turnTo(rw - (side * Math.PI) / 2), speed: vs * 1.45, flaps: 0.5 });
       case 'final': {
         if (st.onGround) this.phase = 'rollout';
-        const aim = -half + 70, path = runway.surface(aim) + Math.max(0, aim - along) * Math.tan(4 * DEG) - s.wheels[0].y;
-        let climb = clamp(-4 * DEG + (path - st.pos.y) * 0.012, -9 * DEG, 3 * DEG);
+        const g = glidePath(st, s, runway);
+        let { climb } = g;
         if (height < 40) climb = Math.max(climb, Math.atan2(rise + flareSink(height), speed));
-        const c = follow(st, s, env, { climb, bank: turnTo(rw - clamp(across * 0.006, -0.7, 0.7), height < 15 ? 8 * DEG : 30 * DEG), speed: vs * 1.25, flaps: 1 });
-        if (height < 4) c.throttle = 0;
+        const c = follow(st, s, env, { climb, bank: g.bank, speed: vs * 1.25, flaps: 1 });
+        if (height < 4) {
+          // straight along the runway, even if the wind comes from the side
+          c.throttle = 0;
+          c.yaw = clamp(c.yaw + angleDiff(heading, rw) * 4, -1, 1);
+        }
         return c;
       }
       default:

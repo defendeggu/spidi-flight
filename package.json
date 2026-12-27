@@ -1,6 +1,6 @@
 {
   "name": "spidi-flight",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Arcade-Flugspiel im Browser – Schwesterprojekt von Spidi Race, Spidi Run und Spidi Ski",
   "author": "Adrian S.",

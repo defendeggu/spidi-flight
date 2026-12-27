@@ -15,6 +15,8 @@ class Audio {
   private wind!: Voice;
   private roll!: Voice;
   private horn!: Voice;
+  private motor!: Voice;
+  private flaps = 0;
   private volume = 0.6;
   private nextBell = 0;
 
@@ -76,6 +78,8 @@ class Audio {
     hiss(this.wind.filter, 1);
     this.roll = voice('lowpass', 160);
     hiss(this.roll.filter, 1);
+    this.motor = voice('bandpass', 700, 2);
+    osc('sawtooth', this.motor.filter, 0.6)[0].frequency.value = 176;
     this.horn = voice('lowpass', 1600);
     osc('square', this.horn.filter, 0.5)[0].frequency.value = 415;
   }
@@ -99,6 +103,9 @@ class Audio {
     to(this.roll.gain.gain, st.onGround ? Math.min(0.7, Math.hypot(st.vel.x, st.vel.z) * 0.03) : 0, 0.04);
     const vs = stallSpeed(sim.spec, density(st.pos.y), st.flaps);
     to(this.horn.gain.gain, sim.mode === 'pilot' && !st.onGround && speed < vs * 1.08 ? 0.12 : 0, 0.02);
+    // electric motor of the flaps
+    to(this.motor.gain.gain, Math.abs(st.flaps - this.flaps) > 1e-4 && sim.spec.cdFlaps ? 0.16 : 0, 0.03);
+    this.flaps = st.flaps;
     // cows on the meadows, only heard low and not too fast
     const height = st.pos.y - sim.field.heightAt(st.pos.x, st.pos.z);
     if (t > this.nextBell && height < 160) {
@@ -111,7 +118,7 @@ class Audio {
   /** Fades all lasting sounds (pause, menu, crash). */
   quiet() {
     if (!this.ctx) return;
-    for (const v of [this.engine, this.wind, this.roll, this.horn]) v.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+    for (const v of [this.engine, this.wind, this.roll, this.horn, this.motor]) v.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
   }
 
   private bell(level: number) {
@@ -142,6 +149,36 @@ class Audio {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f).connect(g).connect(this.master);
     s.start(t, Math.random(), dur);
+  }
+
+  private notes(list: [f: number, at: number, dur: number][], type: OscillatorType, level: number) {
+    const c = this.ctx;
+    if (!c || !this.volume) return;
+    for (const [f, at, dur] of list) {
+      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
+      o.type = type;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(level, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(this.master);
+      o.start(t);
+      o.stop(t + dur);
+    }
+  }
+
+  /** a ring: rising the more there have been */
+  ring(nr: number) {
+    const f = 659 * 2 ** (Math.min(nr, 12) / 12);
+    this.notes([[f, 0, 0.35], [f * 1.5, 0.08, 0.5]], 'triangle', 0.3);
+  }
+
+  miss() {
+    this.notes([[196, 0, 0.25], [147, 0.16, 0.4]], 'square', 0.12);
+  }
+
+  done(stars: number) {
+    this.notes([523, 659, 784, 1047].slice(0, stars + 1).map((f, i): [number, number, number] => [f, i * 0.14, i === stars ? 0.9 : 0.3]), 'triangle', 0.35);
   }
 
   /** `sink` (m/s): the harder, the louder; grass swishes instead of squealing */

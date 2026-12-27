@@ -1,5 +1,6 @@
 import type { AircraftSpec } from '../aircraft/spec';
-import { attitude, clamp, DEG } from '../math';
+import { angleDiff, attitude, clamp, DEG } from '../math';
+import type { Runway } from '../terrain/runway';
 import { airData, clMaxAt, density, dragCoefficient, G, liftSlope, stallAngle, stallSpeed, thrust, type Controls, type Env, type FlightState } from './model';
 import { TUNING as T } from './tuning';
 
@@ -67,26 +68,67 @@ export interface PlayerInput {
   gas: number;
   boost: boolean;
   brake: boolean;
-  /** flap steps 0..2 («Pilot») */
+  /** flap steps 0..2 («Pilot», or with `manual`) */
   flaps: number;
+  /** «Einfach»: flaps by hand */
+  manual?: boolean;
+  /** «Einfach»: led to the runway ahead while flying slowly */
+  guide?: boolean;
 }
 export const NO_INPUT: Readonly<PlayerInput> = Object.freeze({ roll: 0, pitch: 0, yaw: 0, gas: 0, boost: false, brake: false, flaps: 0 });
+
+/** slope of the approach, and where on the runway it ends (m from its beginning); the flare carries the aircraft further */
+export const GLIDE = 4 * DEG;
+export const GLIDE_END = 70;
+
+/** Path to a landing: climb angle and bank towards the centre line and the slope, `yaw` along the runway once rolling. */
+export function glidePath(st: FlightState, s: AircraftSpec, runway: Runway) {
+  const { length, heading: rw } = runway.spec, { along, across } = runway.local(st.pos.x, st.pos.z), aim = -length / 2 + GLIDE_END;
+  const path = runway.surface(aim) + Math.max(0, aim - along) * Math.tan(GLIDE) - s.wheels[0].y, height = st.pos.y + s.wheels[0].y - runway.surface(along);
+  const heading = attitude(st.q).heading, track = Math.hypot(st.vel.x, st.vel.z) > 3 ? Math.atan2(st.vel.x, -st.vel.z) : heading;
+  const max = height < 15 ? 8 * DEG : 30 * DEG;
+  return {
+    climb: clamp(-GLIDE + (path - st.pos.y) * 0.012, -9 * DEG, 3 * DEG),
+    bank: clamp(1.6 * angleDiff(track, rw - clamp(across * 0.006, -0.7, 0.7)), -max, max),
+    yaw: clamp(angleDiff(heading, rw) * 2 - across * 0.03, -0.6, 0.6),
+  };
+}
+
+/** The runway the aircraft is lined up with, roughly (landing aid). */
+export function runwayAhead(st: FlightState, runways: readonly Runway[]) {
+  return runways.find((r) => {
+    const { along, across } = r.local(st.pos.x, st.pos.z), half = r.spec.length / 2, far = -half - along;
+    return far < 4000 && along < half && Math.abs(across) < 50 + Math.max(0, far) * 0.3 && Math.abs(angleDiff(Math.atan2(st.vel.x, -st.vel.z), r.spec.heading)) < 55 * DEG;
+  });
+}
+
+export const assistLimits = () => ({ bank: T.easyBank, climb: T.easyClimb });
 
 /** «Einfach»: the sticks set bank and climb, everything else is automatic. */
 export function assist(st: FlightState, s: AircraftSpec, env: Env, input: PlayerInput): Controls {
   const { speed } = airData(st, env.wind), vs = stallSpeed(s, density(st.pos.y)), { field } = env;
+  const byHand = input.manual ? input.flaps / 2 : null;
   const slow = clamp(Math.max(-input.gas, input.brake ? 1 : 0), 0, 1), fast = input.boost || input.gas > 0.1;
 
   if (st.onGround) {
     // stays put until the player opens the throttle, then takes off by itself
     const c = follow(st, s, env, { climb: 7 * DEG, bank: 0, speed: vs * T.easyCruise, flaps: 0.5, boost: true });
     const lift = fast && speed > vs * 1.02;
-    return { ...c, roll: 0, pitch: lift ? rotatePitch(st, c.pitch) : 0, yaw: clamp(input.roll + input.yaw, -1, 1), throttle: fast ? 1 : 0, flaps: 0.5, brake: slow > 0.3 };
+    const ahead = input.guide && slow > 0.3 && speed > 3 ? runwayAhead(st, field.runways) : undefined;
+    const yaw = ahead ? glidePath(st, s, ahead).yaw : 0;
+    return { ...c, roll: 0, pitch: lift ? rotatePitch(st, c.pitch) : 0, yaw: clamp(input.roll + input.yaw + yaw, -1, 1), throttle: fast ? 1 : 0, flaps: byHand ?? 0.5, brake: slow > 0.3 };
   }
 
   const { height, rise } = groundBelow(st, s, env), overWater = field.isWater(st.pos.x, st.pos.z);
   const landing = slow > 0.3 && !overWater;
-  let climb = input.pitch * T.easyClimb;
+  let climb = input.pitch * T.easyClimb, stick = input.roll;
+  const ahead = landing && input.guide ? runwayAhead(st, field.runways) : undefined;
+  if (ahead) {
+    // the sticks still count, on top of the way to the runway
+    const g = glidePath(st, s, ahead);
+    climb = g.climb + climb * 0.5;
+    stick += g.bank / T.easyBank;
+  }
   // look ahead along the path and climb in time
   const v = Math.max(10, Math.hypot(st.vel.x, st.vel.z)), room = landing ? 0 : T.easyClearance;
   for (let t = 0.5; t <= T.easyLook; t += 0.5) {
@@ -97,9 +139,9 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
   // never slower than the wing allows
   climb = Math.min(climb, Math.max(-12 * DEG, (speed / vs - 1.12) * 1.1));
   // close to the ground the wings stay level enough
-  const bank = clamp(input.roll, -1, 1) * T.easyBank * clamp(height / 25, 0.12, 1);
+  const bank = clamp(stick, -1, 1) * T.easyBank * clamp(height / 25, 0.12, 1);
   const cruise = vs * (T.easyCruise + (T.easySlow - T.easyCruise) * slow);
-  const c = follow(st, s, env, { climb, bank, speed: cruise, flaps: slow > 0.3 ? (height < 150 ? 1 : 0.5) : speed < vs * 1.35 ? 0.5 : 0, boost: fast });
+  const c = follow(st, s, env, { climb, bank, speed: cruise, flaps: byHand ?? (slow > 0.3 ? (height < 150 ? 1 : 0.5) : speed < vs * 1.35 ? 0.5 : 0), boost: fast });
   if (landing && height < 4) c.throttle = 0;
   c.brake = slow > 0.3 && speed > vs * 1.6;
   c.yaw = clamp(c.yaw + input.yaw * 0.5, -1, 1);

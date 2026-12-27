@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { LAND, type HeightField } from '@spidi-flight/shared';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { graphics, lowGraphics } from '../renderer';
 import { hash } from './noise';
 import { isForest } from './terrainMaterial';
@@ -8,7 +7,8 @@ import { isForest } from './terrainMaterial';
 /** Patches of trees around the camera; built once per patch and forgotten when far away. */
 const PATCH = 160;
 const STEP = 15;
-const NEAR = 2;
+/** patches with the detailed trees */
+const NEAR = 1;
 const FAR = graphics === 'high' ? 14 : lowGraphics ? 8 : 12;
 
 /** wide enough for the picture plus the turn until the next choice */
@@ -33,37 +33,73 @@ function shade(g: THREE.BufferGeometry, low: number, high: number) {
   return g;
 }
 
-function lumpy(r: number, detail: number, seed: number) {
-  const g = new THREE.IcosahedronGeometry(r, detail), p = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    // same place, same bump: the faces stay closed
-    const k = 0.86 + 0.28 * hash(Math.round(v.x * 50) + seed, Math.round(v.y * 50) * 31 + Math.round(v.z * 50));
-    p.setXYZ(i, v.x * k, v.y * k, v.z * k);
+type V = [number, number, number];
+
+/**
+ * Trees for close up, after the models of Spidi Race (`nature.ts`): storeys of jagged branches, crowns of several lumps.
+ * One brightness per face; the colour comes from the instance.
+ */
+class Model {
+  private pos: number[] = [];
+  private col: number[] = [];
+  private n = 0;
+
+  private tri(a: V, b: V, c: V, shade: V) {
+    this.pos.push(...a, ...b, ...c);
+    const k = 0.93 + 0.14 * hash(this.n++, 5);
+    for (let i = 0; i < 3; i++) this.col.push(shade[0] * k, shade[1] * k, shade[2] * k);
   }
-  // round shading instead of facets
-  const n = g.attributes.normal;
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    n.setXYZ(i, v.x, v.y, v.z);
+
+  trunk(h: number, r: number) {
+    for (let i = 0; i < 5; i++) {
+      const p = (k: number, y: number, q: number): V => [Math.sin((k / 5) * 6.2832) * q, y, Math.cos((k / 5) * 6.2832) * q];
+      this.tri(p(i, 0, r), p(i + 1, 0, r), p(i + 1, h, r * 0.7), [0.8, 0.45, 0.33]);
+      this.tri(p(i, 0, r), p(i + 1, h, r * 0.7), p(i, h, r * 0.7), [0.8, 0.45, 0.33]);
+    }
+    return this;
   }
-  return g;
+
+  /** one storey of a conifer, closed below */
+  skirt(y: number, r: number, top: number, shade: number, turn: number) {
+    const n = 10, ring = Array.from({ length: n }, (_, i): V => {
+      const a = turn + (i / n) * Math.PI * 2, out = r * (i % 2 ? 0.7 : 0.94 + hash(i, y * 7) * 0.12);
+      return [Math.sin(a) * out, y + (i % 2 ? r * 0.16 : 0), Math.cos(a) * out];
+    });
+    for (let i = 0; i < n; i++) this.tri(ring[i], ring[(i + 1) % n], [0, top, 0], [shade, shade * (i % 4 < 2 ? 1 : 1.12), shade]);
+    for (let i = 0; i < n; i += 2) this.tri(ring[(i + 2) % n], ring[i], [0, y + r * 0.34, 0], [shade * 0.5, shade * 0.5, shade * 0.5]);
+    return this;
+  }
+
+  /** a lump of leaves, light on top */
+  blob(x: number, y: number, z: number, r: number, h: number) {
+    const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position;
+    const at = (i: number): V => {
+      const k = 0.86 + 0.28 * hash(Math.round(p.getX(i) * 50 + x * 9), Math.round(p.getY(i) * 50) * 31 + Math.round(p.getZ(i) * 50));
+      return [x + p.getX(i) * r * k, y + p.getY(i) * h * k, z + p.getZ(i) * r * k];
+    };
+    for (let i = 0; i < p.count; i += 3) {
+      const [a, b, c] = [at(i), at(i + 1), at(i + 2)], t = 0.62 + 0.62 * Math.max(0, Math.min(1, ((a[1] + b[1] + c[1]) / 3 - 4) / 9));
+      this.tri(a, b, c, [t * 0.96, t, t * 0.9]);
+    }
+    return this;
+  }
+
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeVertexNormals();
+    return g;
+  }
 }
 
 function shapes() {
-  const trunk = (h: number) => {
-    const g = new THREE.CylinderGeometry(0.25, 0.4, h, 5, 1, true).translate(0, h / 2, 0).toNonIndexed(), c = new Float32Array(g.attributes.position.count * 3);
-    for (let i = 0; i < c.length; i += 3) c.set([0.75, 0.42, 0.3], i);
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    g.deleteAttribute('uv');
-    return g;
-  };
   const cone = (r: number, h: number, y: number, n: number, lo: number, hi: number) => shade(new THREE.ConeGeometry(r, h, n, 1, true).translate(0, y + h / 2, 0).toNonIndexed(), lo, hi);
-  const spruceNear = mergeGeometries([trunk(3), cone(3.5, 6, 2, 8, 0.45, 0.95), cone(2.8, 5.6, 5.6, 8, 0.5, 1.05), cone(1.9, 5.6, 9.2, 8, 0.6, 1.25)]);
+  const spruce = new Model().trunk(2.6, 0.42), leaf = new Model().trunk(5, 0.45);
+  for (let k = 0; k < 5; k++) spruce.skirt(1.6 + k * 2.35, 3.5 * (1 - k / 5) ** 0.85, Math.min(15, 1.6 + k * 2.35 + 4.5), 0.62 + 0.13 * k, k * 1.3);
+  leaf.blob(0, 8.6, 0, 3.6, 3.6).blob(2.3, 6.7, 0.8, 2.3, 2.1).blob(-2, 7, 1.5, 2.4, 2.2).blob(-0.6, 6.6, -2.3, 2.3, 2).blob(0.6, 11, -0.4, 2.1, 1.9);
   const spruceFar = cone(3.1, 13.5, 1.2, 5, 0.5, 1.15);
-  const crown = (detail: number) => shade(lumpy(4.2, detail, 7).scale(1, 1.05, 1).translate(0, 8, 0), 0.45, 1.2);
-  const beechNear = mergeGeometries([trunk(5), crown(1)]);
-  return { spruceNear, spruceFar, beechNear, beechFar: shade(new THREE.OctahedronGeometry(4.6, 0).rotateY(0.6).scale(1, 1.05, 1).translate(0, 8, 0), 0.45, 1.2) };
+  return { spruceNear: spruce.build(), spruceFar, beechNear: leaf.build(), beechFar: shade(new THREE.OctahedronGeometry(4.6, 0).rotateY(0.6).scale(1, 1.05, 1).translate(0, 8, 0), 0.45, 1.2) };
 }
 
 export class Trees {
@@ -86,7 +122,7 @@ export class Trees {
       this.group.add(m);
       return m;
     };
-    const near = 4500, far = lowGraphics ? 9000 : graphics === 'high' ? 26000 : 16000, shadow = graphics === 'high';
+    const near = 1600, far = lowGraphics ? 9000 : graphics === 'high' ? 26000 : 16000, shadow = graphics === 'high';
     this.meshes = { spruceNear: mk(g.spruceNear, near, shadow), beechNear: mk(g.beechNear, near, shadow), spruceFar: mk(g.spruceFar, far, false), beechFar: mk(g.beechFar, far, false) };
   }
 
@@ -105,7 +141,7 @@ export class Trees {
         const spruce = wood ? hash(gx, gz + 31) < 0.35 + 0.5 * hash(Math.floor(gx / 14), Math.floor(gz / 14)) : false;
         const s = (wood ? 1 : land === LAND.orchard ? 0.5 : land === LAND.built ? 0.6 : 0.8) * (0.75 + 0.6 * hash(gx + 5, gz));
         const m = new THREE.Matrix4().compose(new THREE.Vector3(x, field.heightAt(x, z) - 0.4, z), q.setFromAxisAngle(up, hash(gx, gz + 3) * 6.28), new THREE.Vector3(s, s * (0.9 + 0.35 * hash(gx + 9, gz)), s));
-        const c = new THREE.Color().setHSL(spruce ? 0.38 + 0.03 * r : 0.25 + 0.06 * hash(gx + 2, gz), spruce ? 0.38 : 0.45, (spruce ? 0.16 : 0.25) + 0.07 * hash(gx, gz + 4));
+        const c = new THREE.Color().setHSL(spruce ? 0.35 + 0.03 * r : 0.25 + 0.06 * hash(gx + 2, gz), spruce ? 0.38 : 0.45, (spruce ? 0.16 : 0.25) + 0.07 * hash(gx, gz + 4));
         const list = out[spruce ? 'spruce' : 'beech'];
         list.m.push(...m.elements);
         list.c.push(c.r, c.g, c.b);
@@ -152,7 +188,7 @@ export class Trees {
     const n = { spruceNear: 0, spruceFar: 0, beechNear: 0, beechFar: 0 };
     for (const [k, p] of this.patches) {
       const [x, z] = k.split('_').map(Number), dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
-      if (d > FAR + 0.5 || (!steep && d > 3 && (dx * f.x + dz * f.y) / d < VIEW)) continue;
+      if (d > FAR + 0.5 || (!steep && d > 2 && (dx * f.x + dz * f.y) / d < VIEW)) continue;
       const kind = Math.max(Math.abs(dx), Math.abs(dz)) <= NEAR ? 'Near' : 'Far';
       for (const s of ['spruce', 'beech'] as const) {
         const name = `${s}${kind}` as const, mesh = this.meshes[name], fit = Math.min(p[s].c.length / 3, mesh.instanceMatrix.count - n[name]);
