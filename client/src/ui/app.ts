@@ -194,7 +194,7 @@ export class App {
     const scale = this.flight && !this.flight.paused ? this.scale.frame(dt) : null;
     if (scale !== null) setRenderScale(scale);
     const p = this.camera.position;
-    renderViewports(w.scene, [{ camera: this.camera, rect: [0, 0, 1, 1], before: () => w.update(p, this.flight?.focus ?? this.parked?.model.root.position ?? p) }]);
+    renderViewports(w.scene, [{ camera: this.camera, rect: [0, 0, 1, 1], before: () => w.update(this.camera, this.flight?.focus ?? this.parked?.model.root.position ?? p) }]);
   }
 }
 
