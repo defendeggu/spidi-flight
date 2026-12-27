@@ -415,6 +415,11 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .flaps i:nth-child(3) { transform: rotate(30deg); margin-top: 6px; }
 .flaps small { margin-top: 16px; font-size: 12px; }
 .flaps[data-step='0'] i:nth-child(1), .flaps[data-step='1'] i:nth-child(2), .flaps[data-step='2'] i:nth-child(3) { background: var(--gold); }
+.gas i.burn { background: #ff7a1a; box-shadow: 0 0 12px #ff7a1a; }
+.wheels { position: absolute; left: 268px; bottom: 122px; padding: 6px 10px; background: var(--panel); border-radius: 6px; font-size: 12px; }
+.wheels i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 50%; background: #62e08c; }
+.wheels[data-state=in] i { background: rgba(255, 255, 255, 0.22); }
+.wheels[data-state=moving] i { background: #ff5a4a; }
 .flaps.moving { outline: 2px solid var(--gold); }
 @media (max-height: 520px) { .papi { top: 46px; } .task [data-h=time] { font-size: 20px; } }
 @media (max-width: 760px) { .minimap { width: 110px; height: 110px; } .flaps { bottom: 104px; right: 18px; } }

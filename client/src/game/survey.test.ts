@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
 import { loadTestField } from '../../../shared/src/terrain/testField';
-import { SURVEY_ROUTES, SURVEY_SPEED } from './surveyRoute';
+import { SURVEY_ROUTES } from './surveyRoute';
 import { SurveyStats } from './surveyStats';
 
-it.each(SURVEY_ROUTES)('survey route $name: clear of the ground, four to five minutes', ({ curve }) => {
+it.each(SURVEY_ROUTES)('survey route $name: clear of the ground, between two and a half and five minutes', ({ curve, speed }) => {
   const { field } = loadTestField(), length = curve.getLength();
-  expect(length / SURVEY_SPEED).toBeGreaterThan(150);
-  expect(length / SURVEY_SPEED).toBeLessThan(340);
+  expect(length / speed).toBeGreaterThan(150);
+  expect(length / speed).toBeLessThan(340);
   let low = Infinity, where = '';
   for (let i = 0; i <= 2000; i++) {
     const p = curve.getPointAt(i / 2000), h = p.y - field.heightAt(p.x, p.z);

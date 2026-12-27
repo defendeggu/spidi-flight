@@ -12,6 +12,8 @@ export class RemoteFlight {
   private states = new RemoteAircraft();
   private model: Model;
   private tag: THREE.Sprite;
+  /** wheels: 1 out, 0 in; not sent, but slow ones have them out */
+  private gear = 1;
 
   constructor(readonly slot: NetSlot, readonly colour: string, private scene: THREE.Scene) {
     this.model = createModel(aircraftById(slot.aircraft)!, slot.livery);
@@ -36,7 +38,9 @@ export class RemoteFlight {
     if (!s) return;
     root.position.set(s.pos.x, s.pos.y, s.pos.z);
     root.quaternion.set(s.q.x, s.q.y, s.q.z, s.q.w);
-    this.model.animate({ flaps: s.flaps, crashed: s.crashed, power: s.throttle }, STILL, dt);
+    const out = s.onGround || s.flaps > 0.3 || Math.hypot(s.vel.x, s.vel.y, s.vel.z) < 55;
+    this.gear = Math.min(1, Math.max(0, this.gear + (out ? 1 : -1) * 0.35 * dt));
+    this.model.animate({ flaps: s.flaps, crashed: s.crashed, power: s.throttle, gear: aircraftById(this.slot.aircraft)!.gearDrag === undefined ? undefined : this.gear }, STILL, dt);
     this.model.fade(own.some((p) => p.distanceTo(root.position) < CLOSE));
   }
 

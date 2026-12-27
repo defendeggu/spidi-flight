@@ -59,6 +59,8 @@ export type DropEvent = 'jump' | 'low' | 'landed';
 /** `plan` null: jumping for fun in a free flight. */
 export class DropRun {
   readonly jumpers: Jumper[] = [];
+  /** how far from the target the last one landed (m) */
+  last = 0;
   private wait = 0;
   private held = false;
 
@@ -102,6 +104,7 @@ export class DropRun {
       j.pos.y = ground;
       j.vel = vec3();
       if (this.plan) j.far = Math.hypot(j.pos.x - this.plan.target.x, j.pos.z - this.plan.target.z);
+      this.last = j.far;
       e ??= 'landed';
     }
     return e;

@@ -44,6 +44,8 @@ export interface PadState {
   /** L1 / LB, R1 / RB */
   l1: boolean;
   r1: boolean;
+  /** left stick pressed */
+  l3: boolean;
   pause: boolean;
   /** Select / Back */
   select: boolean;
@@ -110,7 +112,7 @@ export function readPad(p: PadLike, dead = 0.15): PadState {
   const kind: PadKind = isPlayStation(p) ? 'playstation' : 'xbox';
 
   let south: boolean, east: boolean, west: boolean, north: boolean, l1: boolean, r1: boolean, l2: number, r2: number;
-  let start: boolean, select: boolean;
+  let start: boolean, select: boolean, l3 = b(10);
   // left stick x/y, right stick x/y (y down positive, as the browsers report it)
   let axes: [number, number, number, number];
   let dpad: { x: number; y: number };
@@ -123,6 +125,7 @@ export function readPad(p: PadLike, dead = 0.15): PadState {
     // cross, circle, triangle, square, L1, R1, L2, R2, select, start, …, dpad up/down/left/right 13–16
     [south, east, west, north, l1, r1, start, select] = [b(0), b(1), b(3), b(2), b(4), b(5), b(9), b(8)];
     [l2, r2] = [trig(6), trig(7)];
+    l3 = b(11);
     axes = [p.axes[0] ?? 0, p.axes[1] ?? 0, p.axes[3] ?? 0, p.axes[4] ?? 0];
     dpad = { x: (b(16) ? 1 : 0) - (b(15) ? 1 : 0), y: (b(13) ? 1 : 0) - (b(14) ? 1 : 0) };
   } else if (isChillstream(p)) {
@@ -135,6 +138,7 @@ export function readPad(p: PadLike, dead = 0.15): PadState {
     // Xbox evdev order: A B X Y LB RB back start guide LS RS; axes LX LY LT RX RY RT hatX hatY
     [south, east, west, north, l1, r1, start, select] = [b(0), b(1), b(2), b(3), b(4), b(5), b(7), b(6)];
     [l2, r2] = [triggerAxis(p, 2), triggerAxis(p, 5)];
+    l3 = b(9);
     axes = [p.axes[0] ?? 0, p.axes[1] ?? 0, p.axes[3] ?? 0, p.axes[4] ?? 0];
     const hx = p.axes[6] ?? 0, hy = p.axes[7] ?? 0;
     dpad = { x: Math.abs(hx) > 0.5 ? Math.sign(hx) : 0, y: Math.abs(hy) > 0.5 ? -Math.sign(hy) : 0 };
@@ -164,6 +168,7 @@ export function readPad(p: PadLike, dead = 0.15): PadState {
     camera: north,
     l1,
     r1,
+    l3,
     pause: start,
     select,
     dpadX: dpad.x,

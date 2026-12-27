@@ -16,6 +16,8 @@ interface Look {
   tail: { z: number; y: number; span: number; chord: number; finHeight: number; finChord: number; finSweep: number; round: boolean };
   prop: { z: number; r: number; blades: number; spinner: number; y: number };
   strut: { x: number; z: number } | null;
+  /** round canopy of one piece without a roof */
+  bubble?: boolean;
   /** fairings around the main wheels */
   pants?: boolean;
   wheel: number;
@@ -30,7 +32,7 @@ interface Look {
 
 type Materials = Record<'white' | 'dark' | 'metal' | 'glass' | 'tire' | 'red' | 'seat', THREE.Material>;
 
-function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
+export function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
   const el = document.createElement('canvas');
   [el.width, el.height] = [w, h];
   const c = el.getContext('2d')!;
@@ -41,7 +43,7 @@ function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: num
   return t;
 }
 
-const fill = (c: CanvasRenderingContext2D, color: string, pts: [number, number][]) => {
+export const fill = (c: CanvasRenderingContext2D, color: string, pts: [number, number][]) => {
   c.fillStyle = color;
   c.beginPath();
   pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
@@ -50,7 +52,7 @@ const fill = (c: CanvasRenderingContext2D, color: string, pts: [number, number][
 };
 
 /** Swiss cross without the shield, centred. */
-function cross(c: CanvasRenderingContext2D, x: number, y: number, s: number) {
+export function cross(c: CanvasRenderingContext2D, x: number, y: number, s: number) {
   c.fillStyle = '#fff';
   c.fillRect(x - s / 2, y - s / 6, s, s / 3);
   c.fillRect(x - s / 6, y - s / 2, s / 3, s);
@@ -292,6 +294,94 @@ LOOKS.glider = {
   },
 };
 
+LOOKS.racer = {
+  box: 2.5,
+  body: [
+    { z: -2.1, w: 0.32, top: 0.1, bottom: -0.38 }, { z: -1.85, w: 0.41, top: 0.19, bottom: -0.48 }, { z: -1.35, w: 0.43, top: 0.25, bottom: -0.53 }, { z: -0.7, w: 0.41, top: 0.28, bottom: -0.52 },
+    { z: 0.8, w: 0.36, top: 0.28, bottom: -0.44 }, { z: 2.2, w: 0.2, top: 0.22, bottom: -0.24 }, { z: 3.95, w: 0.05, top: 0.12, bottom: -0.06 },
+  ],
+  glass: { z0: -0.6, z1: 1.35, y0: 0.24, y1: 0.68, w: 0.31, wBack: 0.2, front: 0.7 },
+  wing: { z: -0.7, y: -0.1, chord: 1.55, span: 7.1, tip: 0.5, round: false, dihedral: 0 },
+  tail: { z: 3.3, y: 0.1, span: 2.5, chord: 0.9, finHeight: 1.2, finChord: 1.05, finSweep: 0.55, round: false },
+  prop: { z: -2.25, r: 0.95, blades: 3, spinner: 0.26, y: -0.12 },
+  strut: null, pants: true, bubble: true,
+  wheel: 0.19, freeWheel: 0.08,
+  tailColor: '#12161f',
+  wingUnder: '#ff7a1a',
+  paint(c, w, h) {
+    c.fillStyle = '#12161f';
+    c.fillRect(0, 0, w, h);
+    fill(c, '#ff7a1a', [[0, h * 0.3], [w * 0.3, h * 0.55], [w, h * 0.42], [w, h * 0.7], [w * 0.4, h], [0, h]]);
+    fill(c, '#25d0c8', [[0, h * 0.2], [w * 0.3, h * 0.46], [w, h * 0.33], [w, h * 0.42], [w * 0.3, h * 0.55], [0, h * 0.3]]);
+    c.fillStyle = '#ffffff';
+    c.font = `italic 900 ${h * 0.26}px Arial Black, Arial, sans-serif`;
+    c.fillText('SPIDI', w * 0.4, h * 0.76);
+  },
+  fin(c, w, h) {
+    c.fillStyle = '#ff7a1a';
+    c.fillRect(0, 0, w, h);
+    fill(c, '#12161f', [[0, h], [w * 0.3, 0], [w * 0.55, 0], [w * 0.3, h]]);
+    c.fillStyle = '#ffffff';
+    c.font = `italic 900 ${h * 0.4}px Arial Black, Arial, sans-serif`;
+    c.fillText('7', w * 0.58, h * 0.6);
+  },
+  wingTop(c, w, h) {
+    c.fillStyle = '#12161f';
+    c.fillRect(0, 0, w, h);
+    for (const s of [0, 1]) {
+      const x = (v: number) => (s ? 1 - v : v) * w;
+      fill(c, '#ff7a1a', [[x(0), 0], [x(0.2), 0], [x(0.13), h], [x(0), h]]);
+      fill(c, '#25d0c8', [[x(0.22), 0], [x(0.25), 0], [x(0.18), h], [x(0.15), h]]);
+    }
+  },
+};
+
+// red with a white line, as the Swiss Air Force flies it
+LOOKS.pc21 = {
+  box: 2.4,
+  body: [
+    { z: -4.35, w: 0.25, top: 0.1, bottom: -0.32 }, { z: -4.05, w: 0.32, top: 0.18, bottom: -0.44 }, { z: -3.4, w: 0.4, top: 0.27, bottom: -0.58 }, { z: -2.2, w: 0.46, top: 0.36, bottom: -0.7 },
+    { z: -0.8, w: 0.5, top: 0.42, bottom: -0.75 }, { z: 1.4, w: 0.47, top: 0.5, bottom: -0.68 }, { z: 3.2, w: 0.3, top: 0.46, bottom: -0.36 }, { z: 5.7, w: 0.07, top: 0.3, bottom: 0 },
+  ],
+  glass: { z0: -2.1, z1: 1.85, y0: 0.36, y1: 1.12, w: 0.4, wBack: 0.24, front: 1 },
+  wing: { z: -0.75, y: -0.45, chord: 2.15, span: 9.1, tip: 0.5, round: false, dihedral: 0.07 },
+  tail: { z: 4.5, y: 0.3, span: 3.7, chord: 1.05, finHeight: 1.75, finChord: 1.35, finSweep: 0.7, round: false },
+  prop: { z: -4.5, r: 1.18, blades: 5, spinner: 0.28, y: -0.11 },
+  strut: null, bubble: true,
+  wheel: 0.27, freeWheel: 0.2,
+  tailColor: '#d8121f',
+  paint(c, w, h) {
+    c.fillStyle = '#d8121f';
+    c.fillRect(0, 0, w, h);
+    fill(c, '#ffffff', [[w * 0.05, h * 0.6], [w * 0.45, h * 0.58], [w * 0.75, h * 0.42], [w, h * 0.34], [w, h * 0.4], [w * 0.75, h * 0.52], [w * 0.45, h * 0.68], [w * 0.05, h * 0.65]]);
+    c.fillStyle = '#ffffff';
+    c.font = `bold ${h * 0.09}px Arial, sans-serif`;
+    c.fillText('PC-21', w * 0.72, h * 0.66);
+  },
+  fin(c, w, h) {
+    c.fillStyle = '#d8121f';
+    c.fillRect(0, 0, w, h);
+    cross(c, w * 0.62, h * 0.4, h * 0.26);
+  },
+  wingTop(c, w, h) {
+    c.fillStyle = '#d8121f';
+    c.fillRect(0, 0, w, h);
+    for (const s of [0, 1]) {
+      const x = (v: number) => (s ? 1 - v : v) * w;
+      fill(c, '#ffffff', [[x(0.03), 0], [x(0.05), 0], [x(0.12), h], [x(0.1), h]]);
+    }
+  },
+  extra(g, m) {
+    // exhausts beside the nose
+    for (const sx of [-1, 1]) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.4, 10), m.dark);
+      pipe.rotation.x = Math.PI / 2 - 0.25;
+      pipe.position.set(sx * 0.36, -0.02, -3.65);
+      g.add(pipe);
+    }
+  },
+};
+
 /** Colours of these aircraft that a livery replaces: base, stripe, second. The others are painted like the real ones. */
 const REPAINT: Record<string, Record<string, 'base' | 'stripe' | 'second'>> = {
   trainer: { '#fbfbf7': 'base', '#ffffff': 'base', '#ff3b3b': 'stripe', '#1b3f86': 'second' },
@@ -308,7 +398,7 @@ function repainted(c: CanvasRenderingContext2D, swap: (colour: string) => string
 }
 
 /** Panel joints, rivets and a door over the paint: small things that show the size. */
-function details(c: CanvasRenderingContext2D, w: number, h: number, joints: number[], door: [number, number] | null) {
+export function details(c: CanvasRenderingContext2D, w: number, h: number, joints: number[], door: [number, number] | null) {
   c.strokeStyle = 'rgba(20, 28, 45, 0.28)';
   c.lineWidth = Math.max(1, h / 300);
   for (const u of joints) {
@@ -338,6 +428,8 @@ const JOINTS: Record<string, { at: number[]; door: [number, number] | null }> = 
   piper: { at: [0.09, 0.17], door: null },
   glider: { at: [0.3, 0.48, 0.8], door: null },
   aerobat: { at: [0.12, 0.24, 0.6, 0.78], door: null },
+  racer: { at: [0.12, 0.24, 0.6, 0.78], door: null },
+  pc21: { at: [0.1, 0.2, 0.4, 0.58, 0.72, 0.86], door: null },
   porter: { at: [0.13, 0.24, 0.42, 0.6, 0.72, 0.84], door: [0.27, 0.34] },
 };
 
@@ -348,7 +440,7 @@ function lacquer(o: THREE.MeshStandardMaterialParameters) {
 }
 
 /** Splits a geometry by a test on its triangles (index stays, vertices are shared). */
-function split(g: THREE.BufferGeometry, test: (i: number, j: number, k: number) => boolean) {
+export function split(g: THREE.BufferGeometry, test: (i: number, j: number, k: number) => boolean) {
   const src = g.index!.array, lists: number[][] = [[], []];
   for (let i = 0; i < src.length; i += 3) lists[test(src[i], src[i + 1], src[i + 2]) ? 1 : 0].push(src[i], src[i + 1], src[i + 2]);
   return lists.map((l) => {
@@ -359,7 +451,7 @@ function split(g: THREE.BufferGeometry, test: (i: number, j: number, k: number) 
 }
 
 /** Paints with the letters mirrored, so that they read correctly on the right side. */
-function mirrored(c: CanvasRenderingContext2D, paint: () => void) {
+export function mirrored(c: CanvasRenderingContext2D, paint: () => void) {
   const real = c.fillText.bind(c);
   c.fillText = (t: string, x: number, y: number) => {
     const m = c.measureText(t).width;
@@ -396,6 +488,9 @@ function endCap(r: Rib, c0: number, c1: number, camber: number) {
 
 type Add = (g: THREE.BufferGeometry, mat: THREE.Material, x?: number, y?: number, z?: number, to?: THREE.Object3D) => THREE.Mesh;
 
+/** What a picture needs to know of the state. */
+export type Shown = Pick<FlightState, 'flaps' | 'crashed' | 'power' | 'gear'>;
+
 export class AircraftModel {
   readonly root = new THREE.Group();
   private prop = new THREE.Group();
@@ -407,6 +502,8 @@ export class AircraftModel {
   private flaps: THREE.Object3D[] = [];
   private elevator = new THREE.Group();
   private rudder = new THREE.Group();
+  /** retractable wheels */
+  private legs = new THREE.Group();
   private beacon: THREE.MeshBasicMaterial;
   private spin = 0;
   private pale = false;
@@ -559,7 +656,7 @@ export class AircraftModel {
   }
 
   private cabin(look: Look, m: Materials, add: Add) {
-    const g = look.glass, box = 5, f1 = g.z0 + g.front, low = g.y0 - 0.12;
+    const g = look.glass, box = look.bubble ? 2.3 : 5, f1 = g.z0 + g.front, low = g.y0 - 0.12;
     const st: Station[] = [
       { z: g.z0, w: g.w * 0.96, top: g.y0 + 0.02, bottom: low }, { z: g.z0 + g.front * 0.55, w: g.w * 0.98, top: g.y0 + (g.y1 - g.y0) * 0.62, bottom: low },
       { z: f1, w: g.w, top: g.y1, bottom: low }, { z: g.z1 - 0.55, w: g.wBack + (g.w - g.wBack) * 0.35, top: g.y1, bottom: low }, { z: g.z1, w: g.wBack, top: g.y0 + 0.06, bottom: low },
@@ -567,12 +664,12 @@ export class AircraftModel {
     const fine = smoothStations(st, 4), glass = add(fuselage(fine, box, [0.01, 0.01]), m.glass);
     glass.renderOrder = 2;
     // window frames and roof
-    for (const z of [f1 + 0.02, f1 + (g.z1 - 0.55 - f1) * 0.62, g.z1 - 0.5]) add(hoop(fine, box, z, 0.07), m.white);
-    for (const s of [-1, 1]) {
+    for (const z of look.bubble ? [f1 + 0.02] : [f1 + 0.02, f1 + (g.z1 - 0.55 - f1) * 0.62, g.z1 - 0.5]) add(hoop(fine, box, z, 0.07), m.white);
+    if (!look.bubble) for (const s of [-1, 1]) {
       const pts = fine.filter((q) => q.z <= f1 + 0.02).map((q) => V(s * q.w * 0.86, q.top - 0.035, q.z));
       add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.026, 6), m.white);
     }
-    add(new THREE.BoxGeometry(g.w * 1.5, 0.05, g.z1 - 0.6 - f1), m.white, 0, g.y1 - 0.01, (f1 + g.z1 - 0.6) / 2);
+    if (!look.bubble) add(new THREE.BoxGeometry(g.w * 1.5, 0.05, g.z1 - 0.6 - f1), m.white, 0, g.y1 - 0.01, (f1 + g.z1 - 0.6) / 2);
 
     // instrument panel and seats
     add(new THREE.BoxGeometry(g.w * 1.7, 0.2, 0.12), m.dark, 0, g.y0 + 0.02, f1 - 0.12);
@@ -669,20 +766,21 @@ export class AircraftModel {
   }
 
   private gear(look: Look, spec: AircraftSpec, m: Materials, add: Add) {
-    const { root } = this;
+    const root = this.legs;
+    this.root.add(root);
     // the two contact points of a glider are one wheel under the seat
     const wheels = spec.glider ? [{ ...spec.wheels[0], x: 0 }, spec.wheels[2]] : spec.wheels;
     wheels.forEach((p, i) => {
       const main = spec.glider ? i < 1 : i < 2, r = main ? look.wheel : look.freeWheel, s = Math.sign(p.x), y = p.y + r;
       const tire = new THREE.LatheGeometry([[0.52, -0.3], [0.7, -0.36], [0.9, -0.3], [0.985, -0.16], [1, 0], [0.985, 0.16], [0.9, 0.3], [0.7, 0.36], [0.52, 0.3]].map(([a, b]) => new THREE.Vector2(a * r, b * r)), 28).rotateZ(Math.PI / 2);
-      add(tire, m.tire, p.x, y, p.z);
-      add(new THREE.CylinderGeometry(r * 0.54, r * 0.54, r * 0.5, 20).rotateZ(Math.PI / 2), spec.id === 'piper' && main ? m.white : m.metal, p.x, y, p.z);
-      add(new THREE.CylinderGeometry(r * 0.16, r * 0.16, r * 0.62, 12).rotateZ(Math.PI / 2), m.dark, p.x, y, p.z);
+      add(tire, m.tire, p.x, y, p.z, root);
+      add(new THREE.CylinderGeometry(r * 0.54, r * 0.54, r * 0.5, 20).rotateZ(Math.PI / 2), spec.id === 'piper' && main ? m.white : m.metal, p.x, y, p.z, root);
+      add(new THREE.CylinderGeometry(r * 0.16, r * 0.16, r * 0.62, 12).rotateZ(Math.PI / 2), m.dark, p.x, y, p.z, root);
       const axle = V(p.x - s * r * 0.3, y, p.z), belly = look.body[3].bottom + 0.12;
       if (look.pants && (main || spec.id === 'trainer')) {
         // wheel pants
         const pants = smoothStations([{ z: -r * 1.45, w: r * 0.16, top: r * 0.3, bottom: -r * 0.2 }, { z: -r * 0.8, w: r * 0.5, top: r * 0.92, bottom: -r * 0.45 }, { z: 0.02, w: r * 0.58, top: r * 1.12, bottom: -r * 0.42 }, { z: r * 1.3, w: r * 0.36, top: r * 0.75, bottom: -r * 0.25 }, { z: r * 2.5, w: r * 0.06, top: r * 0.36, bottom: r * 0.16 }], 5);
-        add(fuselage(pants, 2.4, [r * 0.12, 0.01]), m.white, p.x, y, p.z);
+        add(fuselage(pants, 2.4, [r * 0.12, 0.01]), m.white, p.x, y, p.z, root);
       }
       if (main && !spec.glider) {
         root.add(rod(axle, V(s * 0.3, belly, p.z + (spec.id === 'trainer' ? 0 : 0.05)), spec.id === 'trainer' ? 0.035 : 0.04, m.white, 2));
@@ -701,13 +799,16 @@ export class AircraftModel {
   }
 
   /** Moves propeller and control surfaces. */
-  animate(st: Pick<FlightState, 'flaps' | 'crashed' | 'power'>, c: Controls, dt: number) {
+  animate(st: Shown, c: Controls, dt: number) {
     const k = Math.min(1, dt * 12), ease = (o: THREE.Object3D, axis: 'x' | 'y', to: number) => (o.rotation[axis] += (to - o.rotation[axis]) * k);
     this.ailerons.forEach((a, i) => ease(a, 'x', (i ? -1 : 1) * c.roll * 0.35));
     this.flaps.forEach((f) => (f.rotation.x = st.flaps * 0.6));
     for (const p of this.spoilers) p.scale.y += ((c.brake && !st.crashed ? 1 : 0.02) - p.scale.y) * Math.min(1, dt * 6);
     ease(this.elevator, 'x', -c.pitch * 0.4);
     ease(this.rudder, 'y', c.yaw * 0.4);
+    const out = st.gear ?? 1;
+    this.legs.visible = out > 0.05;
+    this.legs.position.y = (1 - out) * 0.8;
     this.time += dt;
     this.beacon.color.setHex(this.time % 1.2 < 0.12 ? 0xff5040 : 0x4a0c08);
     const turns = st.crashed ? 0 : 1.2 + st.power * 9;

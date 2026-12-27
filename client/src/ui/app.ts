@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIRCRAFT, aircraftFor, badgesOf, createTasks, encodeInputs, fits, ownAircraft, PHYSICS, ranked, runwayFor, startState, timed, WEATHERS, weatherById, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun, type Weather } from '@spidi-flight/shared';
+import { AIRCRAFT, aircraftFor, badgesOf, createTasks, encodeInputs, fits, jumpPoints, ownAircraft, PHYSICS, ranked, runwayFor, startState, timed, WEATHERS, weatherById, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun, type Weather } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FreeCamera } from '../camera/freeCamera';
 import { Flight, type Crash, type Outcome, type Player } from '../game/flight';
@@ -47,7 +47,7 @@ const CAUSES: Record<CrashCause, string> = {
   gear: 'Das Fahrwerk war noch eingezogen.',
 };
 
-const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe auf Zeit'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter'], ['soar', 'Segelflug'], ['tour', 'Rundflug mit Fotos'], ['drop', 'Fallschirmspringer']];
+const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe und Air Race'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter'], ['soar', 'Segelflug'], ['tour', 'Rundflug mit Fotos'], ['drop', 'Fallschirmspringer']];
 const PARTS: [LandingPart, string, number][] = [['sink', 'Sinkrate', 40], ['centre', 'Mittellinie', 20], ['point', 'Aufsetzpunkt', 20], ['straight', 'Schräglage und Schieben', 10], ['bounces', 'Hüpfer', 10]];
 const stars = (n: number) => html`<span class="stars">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
 
@@ -119,7 +119,7 @@ export class App {
       audio.setVolume(this.prefs.volume);
       this.map = new MiniMap(w.terrain.field);
       const query = new URLSearchParams(location.search), view = query.get('blick')?.split(',').map(Number);
-      if (['1', '2'].includes(query.get('messflug') ?? '')) this.measure(Number(query.get('messflug')) - 1);
+      if (['1', '2', '3'].includes(query.get('messflug') ?? '')) this.measure(Number(query.get('messflug')) - 1);
       // fixed viewpoint for comparing pictures: x, y, z, course and tilt in degrees
       else if (view?.length === 5 && view.every(Number.isFinite)) this.look(view[0], view[1], view[2], (-view[3] * Math.PI) / 180, (view[4] * Math.PI) / 180);
       else this.menu();
@@ -175,7 +175,7 @@ export class App {
       ${LOGO}
       <div class="tagline">Über der ganzen Innerschweiz</div>
       <button class="big" data-a="fly" autofocus>Losfliegen<small>${this.plane().name} · ${MODES.find(([m]) => m === this.prefs.mode)![1]}</small></button>
-      <button class="big" data-a="tasks">Aufgaben<small>Flugschule, Ringe, Rettung, Segelflug, Fotos</small></button>
+      <button class="big" data-a="tasks">Aufgaben<small>Flugschule, Air Race, Rettung, Fallschirmspringer</small></button>
       <div class="pair">${!isTouchDevice() && html`<button class="big" data-a="lobby">Zu zweit<small>Geteilter Bildschirm</small></button>`}
         <button class="big" data-a="network">Netzwerk<small>Bis zu acht Flugzeuge im Heimnetz</small></button></div>
       <div class="toggle"><span>Spieler</span><button data-a="profiles" class="who">${this.profiles.active ? html`<b>${this.profiles.active.name}</b> · ${badgesOf(this.profiles.active.log).length} Abzeichen` : 'Profil wählen'}</button><button data-a="board">Rangliste</button></div>
@@ -207,8 +207,8 @@ export class App {
     this.menu();
     const { mode, aircraft } = this.prefs;
     const card = (t: Task) => {
-      const best = this.results.best(t.id, mode, ownAircraft(t)?.id ?? aircraft), wings = fits(t, this.plane()) || !!ownAircraft(t), ok = t.modes.includes(mode) && wings;
-      const note = !wings ? `nicht mit «${this.plane().name}»` : !ok ? 'nur mit «Pilot»' : t.kind === 'lesson' || t.kind === 'tour' || !best || (!timed(t) && !best.points) ? t.info : timed(t) ? `Bestzeit ${clock(best.ticks)}` : `Bestwert ${scoreText(t, best.points)}`;
+      const best = this.results.best(t.id, mode, aircraftFor(t, aircraft).id), other = !fits(t, this.plane()) && !ownAircraft(t), ok = t.modes.includes(mode);
+      const note = !ok ? 'nur mit «Pilot»' : other && !best ? `${t.info} · mit «${aircraftFor(t, aircraft).name}»` : t.kind === 'lesson' || t.kind === 'tour' || !best || (!timed(t) && !best.points) ? t.info : timed(t) ? `Bestzeit ${clock(best.ticks)}` : `Bestwert ${scoreText(t, best.points)}`;
       return html`<button class="card" data-a="task" data-id="${t.id}" ${!ok && 'disabled'}><b>${t.name}</b>${stars(this.earned(t.id))}<small>${note}</small></button>`;
     };
     this.show('tasks', html`<div class="panel wide tasks"><h2>Aufgaben</h2>${this.modes()}${this.planes()}
@@ -246,8 +246,8 @@ export class App {
     this.ui.classList.add('dim');
     this.show('result', html`<div class="menu"><div class="panel over"><h2>${praise}</h2><div class="result-stars">${stars(r.stars)}</div>
       <p><b>${task.name}</b>${o.record && before ? ' · neue Bestleistung' : ''}</p>
-      ${r.landing ? this.landing(r.landing) : task.rescue ? html`<p class="hint">Alle in Sicherheit · Zeit ${clock(r.ticks)}</p>` : o.shots.length ? html`<div class="album">${o.shots.map(polaroid)}</div>` : task.soar ? html`<p class="hint">${task.soar.climb ? `Höhe erreicht · Zeit ${clock(r.ticks)}` : `${scoreText(task, r.points)} weit gekommen`}</p>`
-        : html`<p class="hint">${r.missed ? `${r.missed} Ringe verfehlt` : 'Alle Ringe getroffen'}${task.kind === 'rings' ? ` · Zeit ${clock(r.ticks)}` : ''}</p>`}
+      ${r.landing ? this.landing(r.landing) : task.drop ? this.jumps(o) : task.rescue ? html`<p class="hint">Alle in Sicherheit · Zeit ${clock(r.ticks)}</p>` : o.shots.length ? html`<div class="album">${o.shots.map(polaroid)}</div>` : task.soar ? html`<p class="hint">${task.soar.climb ? `Höhe erreicht · Zeit ${clock(r.ticks)}` : `${scoreText(task, r.points)} weit gekommen`}</p>`
+        : html`<p class="hint">${r.missed ? `${r.missed} ${task.pylons ? 'Tore' : 'Ringe'} verfehlt` : task.pylons ? 'Alle Tore getroffen' : 'Alle Ringe getroffen'}${r.pylons ? ` · ${r.pylons} Pylonen berührt` : ''}${task.kind === 'rings' ? ` · Zeit ${clock(r.ticks)}` : ''}</p>`}
       ${timed(task) && before && html`<p class="hint">${this.rival ? this.rival.name : 'Bisher'} ${clock(before.ticks)}</p>`}
       ${ranked(task) && html`<p class="hint" id="rank"></p>`}
       <div class="menu">${follows && r.stars > 0 && html`<button class="big" data-a="task" data-id="${next.id}" autofocus>Weiter: ${next.name}</button>`}
@@ -267,6 +267,12 @@ export class App {
     const text: Record<LandingPart, string> = { sink: `${u.climb(v.sink)} ${u.climbUnit}`, centre: len(v.centre), point: len(v.point), straight: `${Math.round((v.straight * 180) / Math.PI)}°`, bounces: String(v.bounces) };
     return html`<table class="score">${PARTS.map(([k, name, max]) => html`<tr><td>${name}</td><td>${text[k]}</td><td>${Math.round(l.points[k])} / ${max}</td></tr>`)}
       <tr class="sum"><td>Total</td><td></td><td>${l.total} / 100</td></tr></table>${!l.onRunway && html`<p class="hint">Neben der Piste zählt die Landung nicht.</p>`}`;
+  }
+
+  private jumps(o: Outcome) {
+    const u = units(this.prefs.units), all = this.flights[0]?.run?.drop?.jumpers ?? [];
+    return html`<table class="score">${all.map((j, i) => html`<tr><td>Springer ${i + 1}</td><td>${u.height(j.far)} ${u.heightUnit} vom Ziel</td><td>${Math.round(jumpPoints(j.far) * 100)} / 100</td></tr>`)}
+      <tr class="sum"><td>Schnitt</td><td></td><td>${o.result.points} / 100</td></tr></table>`;
   }
 
   private park() {
@@ -311,7 +317,7 @@ export class App {
       ${isTouchDevice() && html`<div class="toggle"><span>Lenken auf dem Handy</span>${([[false, 'Stick'], [true, 'Neigen']] as const).map(([v, name]) => html`<button data-a="tilt" data-id="${String(v)}" class="${p.tilt === v ? 'on' : ''}">${name}</button>`)}</div>`}
       <div class="toggle"><span>Ton</span>${VOLUMES.map(([v, name]) => html`<button data-a="volume" data-id="${String(v)}" class="${p.volume === v ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Einheiten</span><button data-a="units" data-id="metric" class="${p.units === 'metric' ? 'on' : ''}">km/h, Meter</button><button data-a="units" data-id="aviation" class="${p.units === 'aviation' ? 'on' : ''}">Knoten, Fuss</button></div>
-      <div class="row"><button data-a="back">Zurück</button><button data-a="measure" data-id="0">Messflug Seetal (4 Minuten)</button><button data-a="measure" data-id="1">Messflug Uri (5 Minuten)</button></div></div>`);
+      <div class="row"><button data-a="back">Zurück</button><button data-a="measure" data-id="0">Messflug Seetal (4 Minuten)</button><button data-a="measure" data-id="1">Messflug Uri (5 Minuten)</button><button data-a="measure" data-id="2">Messflug Jet-Tempo (3 Minuten)</button></div></div>`);
   }
 
   /** Ends all flights. */
@@ -513,7 +519,7 @@ export class App {
       ${this.task && html`<p class="hint">Der Versuch «${this.task.name}» ist beendet.</p>`}<div class="menu"><button class="big" data-a="fly" autofocus>Nochmals</button>${this.task && html`<button class="big secondary" data-a="tasks">Aufgaben</button>`}<button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
   }
 
-  /** `route`: 0 = Seetal to the Pilatus, 1 = through the Reuss valley of Uri */
+  /** `route`: 0 = Seetal to the Pilatus, 1 = through the Reuss valley of Uri, 2 = the same as fast as the F/A-18 */
   private measure(route: number) {
     this.route = route;
     this.survey?.dispose();
@@ -645,7 +651,7 @@ export class App {
       const spec = this.plane(), at = this.parked!.model.root.position, a = 2.2 + time * 0.12, r = 9 + Math.sqrt(spec.wingArea * spec.aspect) * 0.75;
       this.camera.fov = 42;
       this.camera.updateProjectionMatrix();
-      this.camera.position.set(at.x + Math.cos(a) * r, at.y + 2.4, at.z + Math.sin(a) * r);
+      this.camera.position.set(at.x + Math.cos(a) * r, at.y + 2.4 + (spec.needs ? r * 0.06 : 0), at.z + Math.sin(a) * r);
       this.camera.lookAt(at.x, at.y + 0.3, at.z);
       this.camera.rotateY(viewAspect() > 1.2 ? 0.2 : 0);
     }
