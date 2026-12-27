@@ -1,0 +1,136 @@
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { pipeline } from 'node:stream';
+import { extname, isAbsolute, join, normalize, relative, sep } from 'node:path';
+import { createGzip } from 'node:zlib';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { fromLan } from './lan';
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.glb': 'model/gltf-binary',
+  '.md': 'text/markdown; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.ogg': 'audio/ogg',
+  '.bin': 'application/octet-stream',
+  '.mp3': 'audio/mpeg',
+};
+/** text formats worth compressing (models and images are already compact) */
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.md']);
+
+/** No WebAssembly needed: the flight physics is plain TypeScript (concept 7.1). */
+const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'same-origin',
+  'content-security-policy':
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+};
+
+export interface AppOptions {
+  staticDir: string;
+}
+
+/** HTTP server (static client, health check), not yet listening. Taken from Spidi Ski; network mode follows in M6. */
+export function createApp({ staticDir }: AppOptions) {
+  function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
+    let file = normalize(join(staticDir, pathname));
+    // the resolved file must stay inside the static folder (no sibling folders with the same prefix)
+    const rel = relative(staticDir, file);
+    if (rel.startsWith('..') || isAbsolute(rel)) {
+      res.writeHead(403, SECURITY_HEADERS).end();
+      return;
+    }
+    if (!existsSync(file) || statSync(file).isDirectory()) {
+      // a missing build file is a real 404: an old tab after an update must not get HTML as JavaScript
+      if (/^\/(assets|terrain)\//.test(pathname)) {
+        res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('Nicht gefunden');
+        return;
+      }
+      file = join(staticDir, 'index.html');
+    }
+    if (!existsSync(file)) {
+      res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' })
+        .end('Client nicht gebaut – bitte "npm run build" ausführen oder im Dev-Modus Port 5173 verwenden.');
+      return;
+    }
+    const st = statSync(file);
+    const ext = extname(file);
+    const gzip = COMPRESSIBLE.has(ext) && st.size > 1024 && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+    const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}${gzip ? '-gz' : ''}"`;
+    const headers: Record<string, string> = {
+      ...SECURITY_HEADERS,
+      'content-type': TYPES[ext] ?? 'application/octet-stream',
+      // build files and terrain tiles carry a checksum in their name
+      'cache-control': relative(staticDir, file).startsWith(`assets${sep}`) || ext === '.bin' ? 'public, max-age=31536000, immutable' : 'no-cache',
+      etag,
+      'last-modified': st.mtime.toUTCString(),
+      vary: 'Accept-Encoding',
+    };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers).end();
+      return;
+    }
+    if (gzip) headers['content-encoding'] = 'gzip';
+    else headers['content-length'] = String(st.size);
+    if (req.method === 'HEAD') {
+      res.writeHead(200, headers).end();
+      return;
+    }
+    const stream = createReadStream(file);
+    // unreadable, or too many open files: answer instead of crashing on an unhandled error
+    stream.once('error', () => {
+      if (!res.headersSent) res.writeHead(503, SECURITY_HEADERS).end();
+    });
+    stream.once('open', () => {
+      if (res.destroyed) {
+        stream.destroy();
+        return;
+      }
+      res.writeHead(200, headers);
+      // pipeline closes the file when the browser aborts the download (pipe() would leave it open)
+      const done = () => {};
+      if (gzip) pipeline(stream, createGzip(), res, done);
+      else pipeline(stream, res, done);
+    });
+  }
+
+  const server = createServer((req, res) => {
+    if (!fromLan(req)) {
+      res.writeHead(403, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', connection: 'close' })
+        .end('Spidi Flight läuft nur im Heimnetz.');
+      return;
+    }
+    let url: URL, pathname: string;
+    try {
+      url = new URL(req.url ?? '/', 'http://localhost');
+      pathname = decodeURIComponent(url.pathname);
+    } catch {
+      res.writeHead(400, SECURITY_HEADERS).end();
+      return;
+    }
+    if (pathname === '/health') {
+      res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, SECURITY_HEADERS).end();
+      return;
+    }
+    try {
+      serveStatic(req, res, pathname);
+    } catch {
+      // the file vanished between two checks
+      if (!res.headersSent) res.writeHead(500, SECURITY_HEADERS);
+      res.end();
+    }
+  });
+
+  return { server };
+}
