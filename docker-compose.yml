@@ -8,7 +8,7 @@ services:
       # nur IPv4: über IPv6 sähe der Server statt des Besuchers die Adresse von Docker, die Sperre fürs Internet griffe nicht
       - "0.0.0.0:${SPIDI_FLIGHT_PORT:-8093}:8093"
     volumes:
-      # permanente Daten (Bestenliste und Profile, ab M6; git-ignoriert)
+      # permanente Daten (Rangliste, Geister und Profile; git-ignoriert)
       - ./data:/app/data
     # Härtung: nur ./data ist beschreibbar, keine Linux-Capabilities, keine Rechteausweitung
     read_only: true

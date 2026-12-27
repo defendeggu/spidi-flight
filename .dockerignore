@@ -7,3 +7,5 @@ data/*.json*
 data-src
 .env
 .env.*
+desktop
+android

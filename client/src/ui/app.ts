@@ -120,6 +120,7 @@ export class App {
       // fixed viewpoint for comparing pictures: x, y, z, course and tilt in degrees
       else if (view?.length === 5 && view.every(Number.isFinite)) this.look(view[0], view[1], view[2], (-view[3] * Math.PI) / 180, (view[4] * Math.PI) / 180);
       else this.menu();
+      if (serverFailed()) showServer(this, 'Der Server antwortet nicht. Stimmt die Adresse und läuft er?');
       let last = performance.now();
       const loop = (now: number) => {
         requestAnimationFrame(loop);
@@ -652,7 +653,7 @@ export function credits() {
       A. Battistini, G. Dotta (2023), TINITALY (doi.org/10.13127/tinitaly/1.1); DGM Österreich (geoland.at); DGM1 Bayern (www.geodaten.bayern.de);
       DGM1 Baden-Württemberg (LGL, www.lgl-bw.de, dl-de/by-2-0); RGEAlti (IGN France, geoservices.ign.fr/rgealti)</p>
     <p class="hint"><b>Pisten, Landnutzung, Strassen, Häuser, Sendeturm:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
-    <p class="hint"><b>Technik:</b> Three.js (MIT). Code: MIT, Adrian S.</p>
+    <p class="hint"><b>Technik:</b> Three.js, ws, in der Windows-App Electron (alle MIT). Code: MIT, Adrian S.</p>
     <div class="row"><button data-a="back">Zurück</button></div>
   </div>`;
 }

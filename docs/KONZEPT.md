@@ -340,11 +340,16 @@ Wie in Spidi Ski: Lobby mit Host, bis zu acht Spieler, pro Gerät ein bis zwei, 
 - Fremde Flugzeuge werden mit rund 120 ms Verzögerung gezeigt und dazwischen anhand der Geschwindigkeit geglättet.
 - Der Server entscheidet über Start, Ringe, Reihenfolge und Zeiten. Unmögliche Sprünge weist er zurück.
 - Flugzeuge fliegen durcheinander hindurch und werden dabei halb durchsichtig. Kollisionen gibt es nicht.
+- Gemeinsame Uhr wie bei NTP: fünf Pings beim Verbinden, danach regelmässig, die schnellsten zählen. Gestartet wird nebeneinander mit 28 m Abstand.
+- Im freien Flug gibt es nichts zu gewinnen. Dort sind Sprünge erlaubt, weil ein Neustart nach dem Absturz einer ist.
+- Wer den Raum verlässt oder abstürzt, scheidet aus. Nach dem ersten Zieleinlauf haben die anderen begrenzt Zeit.
 
 ### 6.4 Rangliste und Profile
 
 - Bestenliste pro Aufgabe, Flugzeug und Steuerung.
-- Der Server prüft Bestzeiten durch Nachrechnen der Eingaben, wie `replayVerify.ts` in Spidi Ski.
+- Der Server prüft Bestzeiten durch Nachrechnen der Eingaben, wie `replayVerify.ts` in Spidi Ski. Dafür rundet die Simulation die Eingaben selbst auf ganze Stufen, so ist jeder Nachflug bis aufs Bit gleich.
+- `PHYSICS` in `shared/src/ranking.ts` nummeriert Physik, Gelände und Aufgaben. Ändert sich etwas davon, schlägt der Test mit dem Referenz-Hash an: Dann `PHYSICS` erhöhen und den Hash erneuern. Alte Einträge zählen nicht mehr.
+- In die Rangliste kommen die drei Parcours und die beiden Landewertungen. Die Flugschule zählt nur für Sterne und Abzeichen.
 - Profile mit Farbe, Abzeichen und Flugbuch (Flugzeit, Landungen, besuchte Orte).
 - Alle Flugzeuge aus Kapitel 3.3 sind von Anfang an wählbar. Freigeschaltet werden nur Lackierungen.
 

@@ -12,6 +12,7 @@ Spidi Race, Spidi Run und Spidi Ski (github.com/defendeggu/). Konzept: docs/KONZ
 - docker compose up -d --build   # Port über SPIDI_FLIGHT_PORT (.env); auf dem Entwicklungsrechner 18093, 8093 ist dort belegt
 - node scripts/import-terrain.mjs   # Geländekacheln aus data-src/ (nicht von Hand ändern)
 - node scripts/import-landuse.mjs   # Landnutzung, Strassen und Häuser aus OpenStreetMap (nach import-terrain)
+- node desktop/scripts/smoke.mjs <electron> <ordner>   # Probelauf der Windows-App; beide Apps prüft der Workflow «Apps»
 
 ## Regeln
 - Fluglogik gehört nach shared/, ohne DOM- oder Three.js-Import. Feste 60 Hz.

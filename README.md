@@ -1,6 +1,6 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-0.6.0-ffcc00)
+![Version](https://img.shields.io/badge/version-1.0.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
@@ -27,6 +27,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 - [Flugzeuge](#flugzeuge)
 - [Steuerung](#steuerung)
 - [Mit Docker starten](#mit-docker-starten)
+- [Zusammen im Netzwerk](#zusammen-im-netzwerk)
+- [Apps für Windows und Android](#apps-für-windows-und-android)
 - [Entwicklung](#entwicklung)
 - [Daten und Lizenz](#daten-und-lizenz)
 
@@ -40,6 +42,10 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 - **Ringe auf Zeit**: drei Parcours mit Sternen, Zwischenzeiten und dem Geist deiner Bestzeit.
 - **Landewertung**: bis zu 100 Punkte für Sinkrate, Mittellinie, Aufsetzpunkt, Schräglage und Hüpfer.
 - **Zu zweit**: Rennen oder freier Flug im geteilten Bildschirm, jeder mit eigenem Flugzeug und eigener Steuerung.
+- **Im Netzwerk**: bis zu acht Flugzeuge im Heimnetz, ein oder zwei Spieler pro Gerät, als Rennen oder zum gemeinsamen Fliegen.
+- **Rangliste**: für jeden Parcours und jede Landung, pro Flugzeug und Steuerung. Der Server fliegt jedes Ergebnis nach, bevor es zählt.
+  Die Besten kannst du mit ihrem Geist herausfordern.
+- **Profile**: Lackierungen, Abzeichen und Flugbuch für jeden Spieler.
 - **Freier Flug**: am Morgen, Mittag oder Abend, aus der Luft oder ab Piste.
 
 ## Flugzeuge
@@ -82,6 +88,33 @@ docker compose up -d --build
 **Nur im Heimnetz:** Der Server antwortet nur Geräten mit privater Adresse. Besucher aus dem Internet bekommen eine Absage (403).
 Zur Laufzeit lädt das Spiel nichts aus dem Internet.
 
+| Variable | Wirkung |
+| --- | --- |
+| `SPIDI_FLIGHT_PORT` | Port auf dem Rechner (Standard 8093), auch in `.env` |
+| `PROFILES=off` | keine Profile auf dem Server, jedes Gerät behält seine eigenen |
+| `TRUST_PROXY` | Adressen des eigenen Reverse Proxy, mit Komma getrennt |
+| `DATA_DIR` | Ordner für Rangliste und Profile (im Container `/app/data`, liegt als `./data` auf dem Rechner) |
+
+## Zusammen im Netzwerk
+
+1. Alle Geräte öffnen die Adresse des Rechners, zum Beispiel `http://192.168.1.20:8093`.
+2. Hauptmenü → **Netzwerk**. Jemand wählt «Neuer Raum», die anderen treten bei und drücken «Bereit».
+3. Wer den Raum eröffnet hat, wählt das Rennen oder den freien Flug und startet.
+
+Flugzeug und Steuerung wählt jeder vorher im Hauptmenü. Das Menü (`Esc`) hält ein Netzwerkrennen nicht an.
+
+## Apps für Windows und Android
+
+- **Windows**: Installer mit Spiel und Server in einem. Unter «Netzwerk» steht die Adresse für die anderen Geräte.
+- **Android**: APK mit dem ganzen Spiel, fliegt auch ohne Netz. Für Netzwerk und Rangliste unter «Server» die Adresse eintragen.
+
+Noch gibt es keine Veröffentlichung zum Herunterladen. Der Workflow *Apps* baut beide bei Pull Requests, die sie betreffen, und auf Knopfdruck
+(Actions → Apps → Run workflow); die Dateien hängen dann am Lauf. Ein Tag `v1.2.3` erstellt eine Veröffentlichung. Dafür braucht es
+einmalig einen Signaturschlüssel in den Secrets `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD`.
+
+Selbst bauen: `npm run build`, dann `cd desktop && npm ci && npm run dist` (Windows) oder `node android/build.mjs --test`
+(Android-SDK und JDK nötig).
+
 ## Entwicklung
 
 Node 22:
@@ -112,7 +145,7 @@ Hilfen in der Adresszeile:
 `F3` zeigt im Flug Messwerte und Regler für das Fluggefühl.
 
 Die Fluglogik liegt in `shared/` und läuft ohne Browser, mit festen 60 Schritten pro Sekunde. `client/` zeichnet und liest die
-Eingaben, `server/` liefert das Spiel aus.
+Eingaben, `server/` liefert das Spiel aus, führt die Rennen und fliegt Ergebnisse nach. `desktop/` und `android/` packen es als App.
 
 ## Daten und Lizenz
 
