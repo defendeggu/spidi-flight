@@ -12,8 +12,8 @@ const { field } = loadTestField(), { runways } = field, hard = runways.filter((r
 describe('every airfield', () => {
   it('there are eight for planes and three for helicopters', () => {
     expect([hard.length, pads.length]).toEqual([8, 3]);
-    expect(runwayFor(runways, 'erstfeld', false).spec.id).toBe('buttwil');
-    expect(runwayFor(runways, 'erstfeld', true).spec.id).toBe('erstfeld');
+    expect(runwayFor(runways, 'erstfeld', TRAINER).spec.id).toBe('buttwil');
+    expect(runwayFor(runways, 'erstfeld', HELICOPTER).spec.id).toBe('erstfeld');
   });
 
   it.each(hard.map((r) => [r.spec.id, r] as const))('«Einfach» takes off from %s and gets away from the mountains', (_, r) => {

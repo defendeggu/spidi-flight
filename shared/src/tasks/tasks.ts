@@ -1,4 +1,4 @@
-import type { AircraftSpec } from '../aircraft/spec';
+import { isBig, type AircraftSpec } from '../aircraft/spec';
 import type { FlightMode, StartPlace } from '../sim/sim';
 import { DEG, vec3, type Vec3 } from '../math';
 import type { Runway } from '../terrain/runway';
@@ -7,11 +7,12 @@ import { GLIDE, GLIDE_END } from '../flight/assist';
 import type { RescuePlan } from './rescue';
 import { ringsAlong, type Ring } from './rings';
 import type { Sight } from './sights';
+import type { DropPlan } from './drop';
 import type { SoarPlan } from './soar';
 import { weatherById, type Weather } from '../flight/weather';
-import { aircraftById, GLIDER, HELICOPTER, TRAINER } from '../aircraft/index';
+import { aircraftById, GLIDER, HELICOPTER, PORTER, RACER, TRAINER } from '../aircraft/index';
 
-export type TaskKind = 'lesson' | 'rings' | 'landing' | 'rescue' | 'soar' | 'tour';
+export type TaskKind = 'lesson' | 'rings' | 'landing' | 'rescue' | 'soar' | 'tour' | 'drop';
 
 export interface Task {
   id: string;
@@ -29,6 +30,12 @@ export interface Task {
   rescue?: RescuePlan;
   /** only for the glider */
   soar?: SoarPlan;
+  /** only for aircraft with parachutists on board */
+  drop?: DropPlan;
+  /** a course between pylons, only for the most agile ones */
+  pylons?: boolean;
+  /** length of the runway if the task needs it (m) */
+  length?: number;
   /** sights to photograph, without a clock */
   tour?: readonly Sight[];
   /** moving air of the whole landscape instead of the wind across the runway */
@@ -41,14 +48,20 @@ export interface Task {
 type Point = readonly [number, number, number];
 const BOTH: readonly FlightMode[] = ['easy', 'pilot'];
 
-/** Is this aircraft made for the task? Helicopters fly rescues, rings and tours, gliders only their own tasks. */
-export const fits = (t: Task, s: AircraftSpec) => (s.glider ? t.kind === 'soar' : s.rotor ? ['rescue', 'rings', 'tour'].includes(t.kind) : t.kind !== 'rescue' && t.kind !== 'soar');
+/** Is this aircraft made for the task? Helicopters fly rescues, rings and tours, gliders only their own tasks, the big ones only landings and tours. */
+export function fits(t: Task, s: AircraftSpec) {
+  if (t.pylons) return !s.rotor && s.rollRate > 3.5;
+  if (t.drop) return s.jumpers !== undefined;
+  if (s.glider) return t.kind === 'soar';
+  if (s.rotor) return ['rescue', 'rings', 'tour'].includes(t.kind);
+  return !['rescue', 'soar', ...(isBig(s) ? ['lesson', 'rings'] : [])].includes(t.kind) && (t.length ?? Infinity) >= (s.needs ?? 0);
+}
 /** Some tasks come with their aircraft, whatever is chosen in the menu. */
 export const ownAircraft = (t: Task): AircraftSpec | null => (t.kind === 'rescue' ? HELICOPTER : t.kind === 'soar' ? GLIDER : null);
-/** What is really flown: the aircraft of the task, the chosen one, or the trainer if that one is not made for it. */
+/** What is really flown: the aircraft of the task, the chosen one, or one that is made for it. */
 export function aircraftFor(t: Task | null, chosen: string): AircraftSpec {
   const s = aircraftById(chosen) ?? TRAINER;
-  return t ? ownAircraft(t) ?? (fits(t, s) ? s : TRAINER) : s;
+  return t ? ownAircraft(t) ?? (fits(t, s) ? s : t.pylons ? RACER : t.drop ? PORTER : TRAINER) : s;
 }
 /** The time counts, and the ghost of the best flight comes along. */
 export const timed = (t: Task) => t.kind === 'rings' || t.kind === 'rescue' || t.soar?.climb !== undefined;
@@ -78,6 +91,14 @@ export function createTasks(runways: readonly Runway[]): Task[] {
   /** around the transmitter: angle clockwise from north, distance, height */
   const around = (deg: number, r: number, y: number): Point => [TOWER.x + Math.sin(deg * DEG) * r, y, TOWER.z - Math.cos(deg * DEG) * r];
 
+  // course of Emmen: metres along the runway and to the right of it; the pylons are 34 m high
+  const emmen = field('emmen'), low = 26, race: Point[] = ([[-700, 90], [-350, 130], [0, 80], [350, 130], [700, 80], [905, -110], [700, -300], [350, -180], [0, -130], [-350, -180], [-700, -110], [-1000, -110]] as const).map(([along, across]) => {
+    const p = emmen.world(along, across);
+    return [p.x, emmen.surface(along) + low, p.z];
+  });
+  const line = emmen.world(-1350, 90), before: Point = [line.x, emmen.surface(-1100) + 60, line.z];
+  const course = path(before, race, 18), pylons = { ...course, rings: course.rings.map((g) => ({ ...g, gate: { half: 18, low: -16, high: 14 } })) };
+
   const [lakeStart] = lake([[0, 0, 600]]), [lowStart] = lake([[-500, 0, 560]]);
   return [
     {
@@ -102,7 +123,7 @@ export function createTasks(runways: readonly Runway[]): Task[] {
     },
     {
       ...base, id: 'takeoff', kind: 'lesson', name: 'Start', info: 'Von der Piste Buttwil in die Luft',
-      start: 'runway', rings: ringsAlong(vec3(...out(0, 0, 0)), [out(800, 0, 105), out(1600, 0, 170), out(2400, -200, 215)], 45),
+      start: 'runway', length: buttwil.spec.length, rings: ringsAlong(vec3(...out(0, 0, 0)), [out(800, 0, 105), out(1600, 0, 170), out(2400, -200, 215)], 45),
       hint: { easy: 'Gas halten: Das Flugzeug hebt von selbst ab. Dann durch die Ringe.', pilot: 'Vollgas, mit dem Seitenruder in der Mitte bleiben, dann sanft ziehen.' },
     },
     {
@@ -111,12 +132,12 @@ export function createTasks(runways: readonly Runway[]): Task[] {
       hint: { easy: 'Langsamer werden und leicht sinken, immer durch die Mitte der Ringe.', pilot: 'Gas zurück, Klappen ausfahren, die Ringe zeigen den Gleitweg.' },
     },
     {
-      ...base, id: 'landing', kind: 'lesson', name: 'Landung', info: 'Aufsetzen, bremsen, stehen bleiben', land: true,
+      ...base, id: 'landing', kind: 'lesson', name: 'Landung', info: 'Aufsetzen, bremsen, stehen bleiben', land: true, length: buttwil.spec.length,
       start: approach(buttwil, 1900, 0, 0), rings: gates(buttwil, [[1300, 34], [700, 26]]),
       hint: { easy: 'Langsamer halten bis zum Stillstand und auf die Piste zielen.', pilot: 'Über dem Boden Gas weg, Nase sanft anheben, aufsetzen, bremsen.' },
     },
     {
-      ...base, id: 'crosswind', kind: 'lesson', name: 'Landen bei Seitenwind', info: 'Der Wind bläst von links quer über die Piste', land: true, modes: ['pilot'], crosswind: 4.5,
+      ...base, id: 'crosswind', kind: 'lesson', name: 'Landen bei Seitenwind', info: 'Der Wind bläst von links quer über die Piste', land: true, length: buttwil.spec.length, modes: ['pilot'], crosswind: 4.5,
       start: approach(buttwil, 2200, 0, 0), rings: gates(buttwil, [[1500, 34], [800, 26]]),
       hint: { easy: '', pilot: 'Halte die Nase in den Wind. Kurz vor dem Aufsetzen mit dem Seitenruder gerade richten.' },
     },
@@ -135,14 +156,19 @@ export function createTasks(runways: readonly Runway[]): Task[] {
       ...path(around(55, 1500, 860), [around(88, 1020, 870), around(122, 840, 890), around(158, 780, 905), around(194, 760, 915), around(230, 760, 925), around(266, 760, 935), around(302, 760, 935), around(338, 770, 925), around(14, 800, 910), [-5250, 870, -6890], [-4450, 815, -6640]], 30),
       hint: { easy: 'Der Turm bleibt immer rechts von dir.', pilot: 'Der Turm bleibt immer rechts von dir.' },
     },
+    {
+      ...base, id: 'pylons', kind: 'rings', name: 'Air Race Emmen', info: 'Zwischen den Pylonen hindurch, tief und schnell', runway: 'emmen', pylons: true, ...pylons,
+      hint: { easy: 'Immer zwischen den beiden Pylonen hindurch, nicht darüber. Berühren kostet 3 Sekunden.', pilot: 'Zwischen den Pylonen hindurch, nicht darüber. Berühren kostet 3 Sekunden.' },
+    },
     ...runways.filter((r) => !r.pad).map((r) => ({ r, far: r.spec.id === 'alpnach' ? 1200 : 3000 })).map(({ r, far }): Task => ({
-      ...base, id: `land-${r.spec.id}`, kind: 'landing', name: r.spec.name.replace('Flugplatz ', ''), runway: r.spec.id, land: true, rings: [],
+      ...base, id: `land-${r.spec.id}`, kind: 'landing', name: r.spec.name.replace('Flugplatz ', ''), runway: r.spec.id, land: true, rings: [], length: r.spec.length,
       info: `Anflug aus ${(far / 1000).toFixed(far % 1000 ? 1 : 0).replace('.', ',')} km, ${r.spec.length} m ${r.spec.surface === 'grass' ? 'Gras' : 'Asphalt'}`, start: approach(r, far, far * -0.06, 15),
       hint: { easy: 'Auf die Piste zielen, langsamer halten bis zum Stillstand.', pilot: 'Zwei weisse und zwei rote Lichter: Der Gleitweg stimmt.' },
     })),
     ...rescues(buttwil),
     ...soaring(out),
     ...tours(),
+    ...drops(field),
   ];
 }
 
@@ -183,6 +209,22 @@ function soaring(out: (far: number, side: number, up: number) => Point): Task[] 
       start: { x: 100, y: 2250, z: 16450, heading: 4.35 }, soar: { seconds: 360, good: [90, 120] },
       hint: { easy: 'Zuerst am Hang Höhe holen oder gleich los? Nase runter macht schneller, kostet aber Höhe.', pilot: 'Zuerst am Hang Höhe holen oder gleich los? Tempo kostet Höhe.' },
     },
+  ];
+}
+
+/** Parachutists for a target beside a runway. */
+function drops(field: (id: string) => Runway): Task[] {
+  const one = (id: string, name: string, info: string, r: Runway, side: number, up: number, crosswind: number): Task => {
+    const p = r.world(0, side), from = r.world(-4000, side);
+    return {
+      id, kind: 'drop', name, info, modes: BOTH, runway: r.spec.id, rings: [], land: false, crosswind, drop: { target: vec3(p.x, r.surface(0), p.z), jumpers: 5 },
+      start: { x: from.x, y: r.surface(0) + up, z: from.z, heading: r.spec.heading },
+      hint: { easy: 'Bring den gelben Kreis auf den roten: Dort landet, wer jetzt springt. B halten, dann springt einer nach dem anderen.', pilot: 'Springen lassen mit B, vor dem Ziel: Der Schwung und der Wind tragen alle weiter.' },
+    };
+  };
+  return [
+    one('drop-buttwil', 'Absprung Buttwil', 'Fünf Springer auf das Ziel neben der Piste', field('buttwil'), -50, 850, 1.5),
+    one('drop-emmen', 'Absprung im Wind', 'Emmen: höher hinauf, und der Wind schiebt mit', field('emmen'), -110, 1150, 5),
   ];
 }
 

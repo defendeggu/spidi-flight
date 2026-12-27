@@ -1,4 +1,4 @@
-import { aircraftById, NET, passRing, PENALTY, topSpeed, unpackState, type NetResult, type NetSlot, type Task, type Vec3 } from '@spidi-flight/shared';
+import { aircraftById, NET, passRing, PENALTIES, topSpeed, unpackState, type NetResult, type NetSlot, type Task, type Vec3 } from '@spidi-flight/shared';
 
 /** ticks a report may be ahead of the server's clock: the clocks do not agree exactly */
 const AHEAD = 30;
@@ -13,6 +13,8 @@ export class Pilot {
   row: number[] | null = null;
   next = 0;
   missed = 0;
+  /** for rings and pylons (s) */
+  private penalty = 0;
   /** race tick at the last ring */
   private end = 0;
   finished = false;
@@ -50,6 +52,7 @@ export class Pilot {
       if (!pass) break;
       this.next++;
       if (pass === 'miss') this.missed++;
+      this.penalty += PENALTIES[pass];
       // whoever lets his clock run slowly gets the time of the server
       this.end = Math.max(s.tick, now - BEHIND);
       if (this.next === this.task!.rings.length) this.finished = true;
@@ -60,7 +63,7 @@ export class Pilot {
 
   /** With penalties, as shown to the players. */
   get ticks() {
-    return this.end + this.missed * PENALTY * 60;
+    return this.end + this.penalty * 60;
   }
 
   /** How far he has got, the larger the further ahead. */

@@ -35,7 +35,7 @@ export class FlightCamera {
     }
     if (mode !== 'chase') {
       this.near(0.5);
-      camera.position.copy(pos).add(new THREE.Vector3(0, 0.35, this.spec.rotor ? -4.2 : this.spec.id === 'porter' ? -4.9 : -2.9).applyQuaternion(q));
+      camera.position.copy(pos).add((this.spec.eye ? new THREE.Vector3(this.spec.eye.x, this.spec.eye.y, this.spec.eye.z) : new THREE.Vector3(0, 0.35, this.spec.rotor ? -4.2 : this.spec.id === 'porter' ? -4.9 : -2.9)).applyQuaternion(q));
       camera.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.y * 0.9, -look.x * 1.8, 0, 'YXZ')));
       return;
     }
@@ -48,7 +48,7 @@ export class FlightCamera {
     this.climb += (wantClimb - this.climb) * k;
     this.roll += ((calm ? 0 : clamp(a.bank, -1.4, 1.4) * ROLL) - this.roll) * k;
     this.fresh = false;
-    // the rope of the winch is best seen from above
+    // the rope of the winch and the target of parachutists are best seen from above
     this.above += ((rope > 2 ? 1 : 0) - this.above) * Math.min(1, dt * 1.6);
     const size = Math.sqrt(this.spec.wingArea * this.spec.aspect), dist = size * 1.25 + 2 + this.above * 13, yaw = this.yaw + look.x * Math.PI, tilt = clamp(this.climb * 0.7 - 0.16 - this.above * 0.78 - look.y * 0.9, -1.3, 1.2);
     const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), -Math.cos(yaw) * Math.cos(tilt));

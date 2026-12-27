@@ -1,4 +1,4 @@
-import { attitude, EDGE_WARN, GLIDE_END, ROPE, runwayAhead, timed, type FlightSim, type Runway, type Task, type TaskRun, type Vec3 } from '@spidi-flight/shared';
+import { attitude, usable, TUNING, type DropRun, EDGE_WARN, GLIDE_END, ROPE, runwayAhead, timed, type FlightSim, type Runway, type Task, type TaskRun, type Vec3 } from '@spidi-flight/shared';
 import type { FlightInput } from '../input/input';
 import { Cockpit } from './cockpit';
 import { html, setHtml } from './html';
@@ -29,10 +29,12 @@ export class Hud {
   private el: Record<string, HTMLElement> = {};
   private shown = 0;
   private message = { text: '', until: 0 };
+  /** the next jumper would hit the target */
+  now = false;
   private cockpit: Cockpit;
   private root: HTMLElement;
 
-  constructor(root: HTMLElement, private prefs: Prefs, private map: MiniMap, sim: FlightSim, private run: TaskRun | null, private best: Best | null, small = false) {
+  constructor(root: HTMLElement, private prefs: Prefs, private map: MiniMap, sim: FlightSim, private run: TaskRun | null, private best: Best | null, small = false, public jump: DropRun | null = null) {
     const u = units(prefs.units), pilot = prefs.mode === 'pilot', glider = !!sim.spec.glider;
     setHtml(root, html`<div class="flight ${small ? 'small' : ''}">
       <div class="gauge speed"><b data-h="speed">0</b><small>${u.speedUnit}</small></div>
@@ -40,7 +42,9 @@ export class Hud {
       ${pilot && html`<div class="horizon"><div class="ball" data-h="ball"></div><i></i></div>`}
       ${(pilot || glider) && html`<div class="panelbar"><span>Kurs <b data-h="course"></b>°</span><span>Steigen <b data-h="climb"></b> ${u.climbUnit}</span>
           <span>Höhe <b data-h="alt"></b> ${u.heightUnit}</span></div>`}
-      ${pilot && !glider && html`<div class="gas"><i data-h="gas"></i><small>Gas</small></div>`}
+      ${pilot && !glider && html`<div class="gas"><i data-h="gas"></i><small data-h="burner">Gas</small></div>`}
+      ${pilot && sim.spec.gearDrag !== undefined && html`<div class="wheels" data-h="wheels"><i></i><i></i><i></i><small>Fahrwerk <b data-h="gear"></b></small></div>`}
+      ${!run && jump && html`<div class="task"><b>Fallschirmspringer</b><span data-h="rings"></span></div>`}
       ${sim.spec.cdFlaps > 0 && (pilot || prefs.flaps === 'hand') && html`<div class="flaps ${pilot ? 'pilot' : ''}" data-h="flapbox"><i></i><i></i><i></i><small>Klappen <b data-h="flaps"></b></small></div>`}
       ${run && html`<div class="task"><b>${run.task.name}</b><span data-h="rings"></span><span data-h="time"></span><span data-h="place"></span><span data-h="delta"></span></div>`}
       ${sim.spec.rotor && html`<div class="rope" data-h="rope"></div>`}
@@ -95,7 +99,18 @@ export class Hud {
       this.el.climb.className = sim.spec.glider ? (st.vel.y > 0.2 ? 'good' : st.vel.y < -1.5 ? 'late' : '') : '';
       this.set('alt', String(u.height(st.pos.y)));
     }
-    if (this.el.gas) this.el.gas.style.height = `${sim.throttle * 100}%`;
+    if (this.el.gas) {
+      const burn = !!sim.spec.jet && sim.spec.jet.full > sim.spec.jet.dry && st.power > TUNING.burner + 0.01;
+      this.el.gas.style.height = `${sim.throttle * 100}%`;
+      this.el.gas.classList.toggle('burn', burn);
+      this.set('burner', burn ? 'Nachbrenner' : 'Gas');
+    }
+    if (this.el.wheels) {
+      const gear = st.gear ?? 1;
+      this.set('gear', gear > 0.95 ? 'aus' : gear < 0.05 ? 'ein' : 'fährt …');
+      this.el.wheels.dataset.state = gear > 0.95 ? 'out' : gear < 0.05 ? 'in' : 'moving';
+    }
+    if (!this.run && this.jump) this.set('rings', this.jumpers(this.jump));
     if (this.el.ball) {
       this.el.ball.style.transform = `rotate(${-a.bank}rad) translateY(${(a.pitch * 180) / Math.PI * 1.6}px)`;
     }
@@ -107,22 +122,31 @@ export class Hud {
     }
     this.task(u, st.pos.y);
     // arrow to the next ring or the nearest airfield, relative to the view
-    const way = (r: Runway) => Math.hypot(r.spec.x - st.pos.x, r.spec.z - st.pos.z), runway = sim.field.runways.filter((r) => !r.pad || sim.spec.rotor).reduce((a, b) => (way(b) < way(a) ? b : a));
+    const way = (r: Runway) => Math.hypot(r.spec.x - st.pos.x, r.spec.z - st.pos.z), runway = sim.field.runways.filter((r) => usable(r, sim.spec)).reduce((a, b) => (way(b) < way(a) ? b : a));
     const { run } = this, people = run?.rescue?.where.includes('waiting'), goal: { x: number; z: number } = run ? run.target() : runway.spec, dx = goal.x - st.pos.x, dz = goal.z - st.pos.z, far = Math.hypot(dx, dz);
-    const led = !pilot && this.prefs.guide && !st.onGround && input.slow && runwayAhead(st, sim.field.runways), ring = run?.task.rings[run.next], tour = run?.tour, sight = tour ? tour.nearest(st.pos, run!.seconds) : -1;
-    const name = tour ? (tour.sights[sight]?.name ?? 'Alle Motive') : run?.rescue ? (people ? 'Person' : 'Landeplatz') : ring ? `Ring ${run!.next + 1}` : led ? `Landehilfe · ${led.spec.name}` : (run?.runway ?? runway).spec.name;
+    const led = !pilot && this.prefs.guide && !st.onGround && input.slow && runwayAhead(st, sim.field.runways.filter((r) => usable(r, sim.spec))), ring = run?.task.rings[run.next], tour = run?.tour, sight = tour ? tour.nearest(st.pos, run!.seconds) : -1;
+    const name = tour ? (tour.sights[sight]?.name ?? 'Alle Motive') : run?.rescue ? (people ? 'Person' : 'Landeplatz') : run?.drop ? 'Ziel' : ring ? `${ring.gate ? 'Tor' : 'Ring'} ${run!.next + 1}` : led ? `Landehilfe · ${led.spec.name}` : (run?.runway ?? runway).spec.name;
     this.el.arrow.style.transform = `rotate(${Math.atan2(dx, -dz) - a.heading - Math.PI / 2}rad)`;
     const framed = !!tour && !run!.over && tour.look(st.pos, st.q, run!.seconds) !== null;
     this.el.target.parentElement!.classList.toggle('framed', framed);
-    this.set('target', `${framed ? '📷 ' : ''}${name} · ${ring || ((run?.rescue || tour) && far < 1500) ? `${Math.round((far * (this.prefs.units === 'metric' ? 1 : 3.28084)) / (far < 60 ? 1 : 10)) * (far < 60 ? 1 : 10)} ${u.heightUnit}` : this.prefs.units === 'metric' ? `${(far / 1000).toFixed(1)} km` : `${(far / 1852).toFixed(1)} NM`}`);
+    this.set('target', `${framed ? '📷 ' : ''}${name} · ${ring || ((run?.rescue || run?.drop || tour) && far < 1500) ? `${Math.round((far * (this.prefs.units === 'metric' ? 1 : 3.28084)) / (far < 60 ? 1 : 10)) * (far < 60 ? 1 : 10)} ${u.heightUnit}` : this.prefs.units === 'metric' ? `${(far / 1000).toFixed(1)} km` : `${(far / 1852).toFixed(1)} NM`}`);
     // on the slope the way home does not matter yet
     this.el.target.parentElement!.classList.toggle('off', !!run?.soar);
-    this.set('warn', st.crashed ? '' : info.warning && pilot ? 'ABRISS – Nase runter, Gas geben!' : info.edge < EDGE_WARN && sim.turned > 300 ? 'Rand der Welt – bitte umkehren' : '');
+    const low = st.gear !== undefined && st.gear < 0.95 && input.gearUp && !st.onGround && st.vel.y < -1 && sim.throttle < 0.6 && st.pos.y - ground < 150;
+    this.set('warn', st.crashed ? '' : this.now ? 'Jetzt springen!' : pilot && low ? 'Fahrwerk ausfahren!' : info.warning && pilot ? 'ABRISS – Nase runter, Gas geben!' : info.edge < EDGE_WARN && sim.turned > 300 ? 'Rand der Welt – bitte umkehren' : '');
     this.set('msg', performance.now() < this.message.until ? this.message.text : '');
-    this.set('help', seconds < 22 || (st.onGround && !pilot) ? help(sim, input, this.prefs) + (tour && input.device !== 'touch' ? ` · ${input.device === 'pad' ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Foto` : '') : '');
+    this.set('help', seconds < 22 || (st.onGround && !pilot) ? help(sim, input, this.prefs) + (input.jumpers && input.device !== 'touch' && !st.onGround ? ` · ${input.device === 'pad' && input.jumpButton ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Absprung` : '') + (tour && input.device !== 'touch' ? ` · ${input.device === 'pad' ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Foto` : '') : '');
     if (this.el.rope) this.set('rope', st.flaps > 0.01 ? `Seil ${u.height(st.flaps * ROPE)} ${u.heightUnit}` : '');
-    this.papi(sim, sim.spec.rotor ? null : run && !run.task.land && run.task.id !== 'approach' ? null : run?.runway ?? (far < 5000 ? runway : null));
+    this.papi(sim, sim.spec.rotor ? null : run && !run.task.land && run.task.id !== 'approach' && !run.drop ? null : run?.runway ?? (far < 5000 ? runway : null));
     this.map.draw(st.pos.x, st.pos.z, a.heading, run);
+  }
+
+  private jumpers = (j: DropRun) => `${j.jumpers.length} von ${j.seats} gesprungen`;
+
+  /** e.g. «300 m» or «980 ft» */
+  length(metres: number) {
+    const u = units(this.prefs.units);
+    return `${u.height(metres)} ${u.heightUnit}`;
   }
 
   /** Rings and time of the task, and how far ahead of the best attempt. */
@@ -130,7 +154,8 @@ export class Hud {
     const { run, best } = this;
     if (!run) return;
     const all = run.task.rings.length, n = run.splits.length;
-    this.set('rings', all ? `${run.next} von ${all} Ringen${run.missed ? ` · ${run.missed} verfehlt` : ''}` : '');
+    this.set('rings', all ? `${run.next} von ${all} ${run.task.pylons ? 'Toren' : 'Ringen'}${run.missed ? ` · ${run.missed} verfehlt` : ''}` : '');
+    if (run.drop) this.set('rings', `${this.jumpers(run.drop)}${run.drop.jumpers.some((j) => j.phase === 'down') ? ` · ${run.drop.points} Punkte` : ''}`);
     if (run.rescue) this.set('rings', `${run.rescue.aboard} von ${run.rescue.where.length} an Bord`);
     if (run.tour) this.set('rings', `${run.tour.taken.filter((t) => t !== null).length} von ${run.tour.taken.length} Motiven`);
     if (run.soar) {
@@ -162,14 +187,15 @@ function help(sim: FlightSim, { device, slot }: FlightInput, prefs: Prefs) {
   if (sim.spec.rotor) return heliHelp(sim, device === 'pad', slot.keys === 1 && !slot.allKeys);
   // player 2 on the left side of the keyboard
   if (slot.keys === 1 && !slot.allKeys && device === 'keys')
-    return sim.mode === 'easy' ? (sim.state.onGround ? 'Tabulator halten: losrollen und abheben' : 'WASD: fliegen · Tabulator schneller · F langsamer und landen') : 'WASD · R/F Gas · Q/E Seitenruder · X/Y Klappen · C Bremse · V Kamera';
+    return sim.mode === 'easy' ? (sim.state.onGround ? 'Tabulator halten: losrollen und abheben' : 'WASD: fliegen · Tabulator schneller · F langsamer und landen') : `WASD · R/F Gas · Q/E Seitenruder · X/Y Klappen${sim.spec.gearDrag === undefined ? '' : ' · T Fahrwerk'} · C Bremse · V Kamera`;
   const pad = device === 'pad', ground = sim.state.onGround, flaps = !sim.spec.cdFlaps ? '' : pad ? ' · □ Klappen' : ' · K/J Klappen aus/ein';
+  const gear = sim.spec.gearDrag === undefined ? '' : pad ? ' · L3 Fahrwerk' : ' · H Fahrwerk';
   if (sim.mode === 'easy') {
     if (ground) return pad ? 'R2 halten: losrollen und abheben' : 'Enter halten: losrollen und abheben';
     return (pad ? 'Linker Stick: fliegen · R2 schneller · L2 langsamer und landen' : 'Pfeiltasten: fliegen · Enter schneller · F oder - langsamer und landen') + (prefs.flaps === 'hand' ? flaps : '');
   }
   if (ground) return pad ? 'R2 Vollgas, dann Stick sanft ziehen · L1/R1 lenken' : 'R oder . halten für Gas, dann sanft ziehen (Pfeil ↓) · N/M lenken';
-  return pad ? `Stick · R2/L2 Gas · L1/R1 Seitenruder${flaps} · ○ Bremse` : `Pfeile · R/F Gas · N/M Seitenruder${flaps} · Leertaste Bremse · , Kamera`;
+  return pad ? `Stick · R2/L2 Gas · L1/R1 Seitenruder${flaps}${gear} · ○ Bremse` : `Pfeile · R/F Gas · N/M Seitenruder${flaps}${gear} · Leertaste Bremse · , Kamera`;
 }
 
 function gliderHelp({ state, mode }: FlightSim, pad: boolean, left: boolean) {

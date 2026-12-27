@@ -1,4 +1,4 @@
-import { airData, density, LAND, stallSpeed, type FlightSim } from '@spidi-flight/shared';
+import { airData, density, LAND, stallSpeed, TUNING, type FlightSim } from '@spidi-flight/shared';
 
 const MASTER = 0.5;
 interface Voice {
@@ -103,24 +103,29 @@ class Audio {
     const crew = (this.crews[nr] ??= this.crew(nr, count));
     if (st.crashed) return this.hush(crew);
     // the propeller turns faster with power, and a little with the wind of the flight
-    const rpm = 750 + st.power * 1550 + Math.min(speed, 75) * 4, f = (rpm / 60) * 2, rotor = sim.spec.rotor !== undefined, turbine = rotor || sim.spec.id === 'porter';
+    const rpm = 750 + st.power * 1550 + Math.min(speed, 75) * 4, f = (rpm / 60) * 2, rotor = sim.spec.rotor !== undefined, { jet, id } = sim.spec, turbine = rotor || !!jet || ['porter', 'pc21', 'a400m'].includes(id), burn = jet && jet.full > jet.dry ? Math.max(0, (st.power - TUNING.burner) / (1 - TUNING.burner)) : 0;
     // four blades beat the air about 27 times a second
     if (rotor) {
       to(crew.engine.a.frequency, 53);
       to(crew.engine.b.frequency, 26.5);
+    } else if (jet || id === 'a400m') {
+      // a deep hum under the roar; eight blades turn at an even pace
+      to(crew.engine.a.frequency, jet ? 46 + st.power * 30 : 112);
+      to(crew.engine.b.frequency, jet ? 31 : 56);
     } else {
       to(crew.engine.a.frequency, turbine ? f * 1.15 : f);
       to(crew.engine.b.frequency, turbine ? f * 2.3 : f / 2);
     }
-    to(crew.engine.filter.frequency, (inside ? 260 : 380) + st.power * (inside ? 420 : 900));
+    to(crew.engine.filter.frequency, (inside ? 260 : 380) + st.power * (inside ? 420 : jet ? 2600 : 900));
     // a glider is silent, behind the tow plane one hears its engine
     const loud = sim.spec.glider ? (st.tow ? 0.4 : 0) : 1;
     to(crew.engine.gain.gain, (0.1 + st.power * 0.2) * loud);
-    to(crew.engine.whine.frequency, 2300 + st.power * 1100, 0.3);
+    to(crew.engine.whine.frequency, (jet ? 1500 : 2300) + st.power * (jet ? 2200 : 1100), 0.3);
     to(crew.engine.whineGain.gain, turbine ? 0.035 : 0);
     to(crew.wind.filter.frequency, 250 + speed * 13);
     to(crew.wind.gain.gain, Math.min(0.5, (speed / 75) ** 2 * (inside ? 0.45 : 0.32)));
-    to(crew.roll.gain.gain, st.onGround ? Math.min(0.7, Math.hypot(st.vel.x, st.vel.z) * 0.03) : 0, 0.04);
+    // the afterburner rumbles like the wheels, only louder
+    to(crew.roll.gain.gain, Math.max(burn, st.onGround ? Math.min(0.7, Math.hypot(st.vel.x, st.vel.z) * 0.03) : 0), 0.04);
     const vs = stallSpeed(sim.spec, density(st.pos.y), st.flaps);
     to(crew.horn.gain.gain, !rotor && sim.mode === 'pilot' && !st.onGround && speed < vs * 1.08 ? 0.12 : 0, 0.02);
     // electric motor of the flaps

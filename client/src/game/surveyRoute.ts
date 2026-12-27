@@ -10,8 +10,8 @@ const URI: [number, number, number][] = [
   [8800, 700, 18800], [12500, 620, 17000], [17500, 640, 16300], [22500, 640, 15600], [25600, 640, 15000], [26900, 620, 17300], [27200, 620, 20500], [27700, 620, 24800], [29200, 700, 28500],
   [29900, 800, 32500], [31300, 950, 37500], [31000, 1150, 40700], [28800, 1300, 44200], [26900, 1450, 47300], [26000, 1650, 51200], [26400, 1800, 54800],
 ];
-/** About three times as fast as the real aircraft, so that loading is tested harder than in play. */
-export const SURVEY_SPEED = 180;
+/** Faster than the propeller aircraft, so that loading is tested harder than in play; the last route has the speed of the F/A-18 with afterburner. */
+const SPEED = 180, JET = 290;
 
 const curve = (points: [number, number, number][]) => {
   const c = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
@@ -20,6 +20,8 @@ const curve = (points: [number, number, number][]) => {
 };
 export interface SurveyRoute {
   name: string;
+  /** m/s */
+  speed: number;
   curve: THREE.CatmullRomCurve3;
 }
-export const SURVEY_ROUTES: readonly SurveyRoute[] = [{ name: 'Seetal', curve: curve(SEETAL) }, { name: 'Uri', curve: curve(URI) }];
+export const SURVEY_ROUTES: readonly SurveyRoute[] = [{ name: 'Seetal', speed: SPEED, curve: curve(SEETAL) }, { name: 'Uri', speed: SPEED, curve: curve(URI) }, { name: 'Uri mit Jet-Tempo', speed: JET, curve: curve(URI) }];

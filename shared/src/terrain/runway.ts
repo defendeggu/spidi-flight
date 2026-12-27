@@ -1,3 +1,4 @@
+import type { AircraftSpec } from '../aircraft/spec';
 import { clamp } from '../math';
 
 export interface RunwaySpec {
@@ -78,4 +79,6 @@ export class Runway {
 }
 
 /** Runway of a flight: the chosen one, or the first if this aircraft cannot use it. */
-export const runwayFor = (runways: readonly Runway[], id: string, rotor: boolean) => runways.find((r) => r.spec.id === id && (rotor || !r.pad)) ?? runways[0];
+export const runwayFor = (runways: readonly Runway[], id: string, s: AircraftSpec) => runways.find((r) => r.spec.id === id && usable(r, s)) ?? runways.find((r) => usable(r, s)) ?? runways[0];
+/** Can this aircraft start and land here? */
+export const usable = (r: Runway, s: AircraftSpec) => (r.pad ? s.rotor !== undefined : r.spec.length >= (s.needs ?? 0));

@@ -4,7 +4,7 @@ import { FlightCamera } from '../camera/flightCamera';
 import { AircraftModel } from '../render/aircraftModel';
 import type { World } from '../render/world';
 import { graphics, renderer } from '../renderer';
-import { SURVEY_SPEED, type SurveyRoute } from './surveyRoute';
+import type { SurveyRoute } from './surveyRoute';
 import { SurveyStats } from './surveyStats';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -47,7 +47,7 @@ export class Survey {
 
   /** for loading ahead */
   get motions() {
-    const v = this.route.curve.getTangentAt(this.way / this.length).multiplyScalar(SURVEY_SPEED);
+    const v = this.route.curve.getTangentAt(this.way / this.length).multiplyScalar(this.route.speed);
     return this.views.map((_, i) => ({ pos: this.route.curve.getPointAt(Math.max(0, this.way - i * GAP) / this.length), vel: v }));
   }
 
@@ -58,7 +58,7 @@ export class Survey {
     if (this.time > WARM && !this.skip) this.stats.add(ms, work, render.triangles, render.calls, cache.waiting, ready);
     this.skip = false;
     this.time += dt;
-    this.way += SURVEY_SPEED * dt;
+    this.way += this.route.speed * dt;
     if (this.way >= this.length) return this.done(this.report());
     const u = this.way / this.length, pos = this.route.curve.getPointAt(u), dir = this.route.curve.getTangentAt(u), next = this.route.curve.getTangentAt(Math.min(1, u + 200 / this.length));
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, pos.clone().add(dir), UP));
@@ -82,7 +82,7 @@ export class Survey {
     // Chrome only
     const heap = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize, mb = (v: number) => `${Math.round(v / 1048576)} MB`;
     return [
-      `Strecke      ${this.route.name}`,
+      `Strecke      ${this.route.name} (${Math.round(this.route.speed * 3.6)} km/h)`,
       `Bildrate     ${r.fps.toFixed(1)} Bilder/s (langsamstes 1 %: ${r.low.toFixed(1)})`,
       `Längstes     ${r.longest.toFixed(0)} ms, ${r.over50} von ${r.frames} Bildern über 50 ms`,
       `Rechenzeit   ${r.work.toFixed(1)} ms pro Bild, höchstens ${s.peak.toFixed(0)} ms`,

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0 – 27.12.2026 (M10, grosse Flotte)
+
+- Fünf neue Flugzeuge: Air-Race-Flugzeug, PC-21, Verkehrsflugzeug, F/A-18 und A400M. Die drei grossen starten nur in Emmen und Buochs oder in der Luft, der PC-21 überall, wo die Piste mindestens 850 m lang ist
+- Strahltriebwerke, Nachbrenner beim F/A-18 (ganz oben am Gashebel) und einziehbares Fahrwerk. «Einfach» bedient das Fahrwerk selbst, bei «Pilot» die Taste `H` (links `T`, am Gamepad L3). Mit eingezogenem Fahrwerk endet die Landung auf dem Bauch
+- Air Race in Emmen: zwölf Tore aus aufblasbaren Pylonen. Berühren kostet 3 Sekunden, Verfehlen 5. Mit Geist der Bestzeit, Rangliste, zu zweit und im Netzwerk
+- Fallschirmspringer aus PC-6 und A400M (`B` halten, links `G`, am Gamepad □ / X): zwei Aufgaben mit Punkten für die Nähe zum Ziel, im freien Flug zum Spass
+- Aufgaben, für die das gewählte Flugzeug nicht passt, starten mit einem passenden
+- Neue Abzeichen «Pylonenjäger» und «Absetzer»
+- Alle elf Flugzeuge neu gebaut, nach Risszeichnungen und Fotos: echte Umrisse von Rumpf, Flügel und Leitwerk, ausgeschnittene Fenster mit Kabine dahinter, Fahrwerke, Blechstösse, Türen, Triebwerke und Lackierungen
+- Neuer Menüpunkt «Steuerung» im Hauptmenü und in der Pause: Belegung von Tastatur, PlayStation- und Xbox-Controller. Die Spalte des angeschlossenen Controllers ist hervorgehoben
+- Messflug mit dem Tempo der Jets (`?messflug=3`)
+
 ## 1.3.0 – 27.12.2026 (M9, ganze Innerschweiz)
 
 - Die Welt reicht über die Kantone Luzern, Schwyz, Uri, Nidwalden, Obwalden und Zug, von Pfaffnau bis Andermatt und Lachen. Täler, Orte und Flugplätze sind im 10-m-Raster, die Berge dazwischen im 20-m-Raster

@@ -20,6 +20,7 @@ export * from './tasks/ghost';
 export * from './tasks/tasks';
 export * from './tasks/rescue';
 export * from './tasks/soar';
+export * from './tasks/drop';
 export * from './tasks/sights';
 export * from './tasks/run';
 export * from './tasks/bot';

@@ -41,7 +41,7 @@ describe('«Einfach»', () => {
         sim.step(input);
         const { pos, vel, q } = sim.state;
         if (sim.state.crashed || ![pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, q.w].every(Number.isFinite)) throw new Error(`Tick ${i}`);
-        if (pos.y < field.heightAt(pos.x, pos.z) - 1 || pos.y > 6000 || Math.hypot(vel.x, vel.y, vel.z) > 140) throw new Error(`Tick ${i}: ${JSON.stringify(sim.state)}`);
+        if (pos.y < field.heightAt(pos.x, pos.z) - 1 || pos.y > 6000 || Math.hypot(vel.x, vel.y, vel.z) > 170) throw new Error(`Tick ${i}: ${JSON.stringify(sim.state)}`);
       }
     }
   });

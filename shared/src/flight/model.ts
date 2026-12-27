@@ -1,4 +1,4 @@
-import { span, type AircraftSpec } from '../aircraft/spec';
+import { isBig, span, type AircraftSpec } from '../aircraft/spec';
 import { clamp, cross, dot, inverse, normalize3, quatIntegrate, quatMul, rotate, vec3, type Quat, type Vec3 } from '../math';
 import type { HeightField, Obstacle } from '../terrain/heightField';
 import { TOWER, towerHalf } from '../terrain/landuse';
@@ -22,10 +22,13 @@ export interface Controls {
   /** 0, 0.5, 1 */
   flaps: number;
   brake: boolean;
+  /** retractable gear: wheels out? (yes if missing) */
+  gear?: boolean;
 }
 
 /** ground: flown into it, hard: came down too fast on the wheels */
-export type CrashCause = 'ground' | 'water' | 'hard' | Obstacle;
+/** … gear: on the belly along a runway */
+export type CrashCause = 'ground' | 'water' | 'hard' | 'gear' | Obstacle;
 
 export interface FlightState {
   pos: Vec3;
@@ -45,6 +48,8 @@ export interface FlightState {
   touchdown: number;
   /** ticks in the air since the last contact */
   airTicks: number;
+  /** retractable gear: 1 = out and locked, 0 = in */
+  gear?: number;
   /** glider: hangs on the tow plane */
   tow?: boolean;
 }
@@ -77,7 +82,18 @@ export function dragCoefficient(s: AircraftSpec, cl: number, alpha: number, flap
   return s.cd0 + (ground * cl * cl) / (Math.PI * s.aspect * s.oswald) + s.cdFlaps * flaps + T.stallDrag * Math.min(1, over * 0.25);
 }
 
-export const thrust = (s: AircraftSpec, speed: number, power: number) => Math.min(s.thrustMax, (s.power * s.eta) / Math.max(1, speed)) * power;
+export const thrust = (s: AircraftSpec, speed: number, power: number) => {
+  if (s.jet) return s.jet.dry * Math.min(1, power / T.burner) + (s.jet.full - s.jet.dry) * Math.max(0, (power - T.burner) / (1 - T.burner));
+  return Math.min(s.thrustMax, (s.power * s.eta) / Math.max(1, speed)) * power;
+};
+/** Position of the lever for this thrust (N). */
+export function leverFor(s: AircraftSpec, speed: number, force: number) {
+  if (!s.jet) return force / thrust(s, speed, 1);
+  const more = force - s.jet.dry;
+  return more <= 0 ? (force / s.jet.dry) * T.burner : s.jet.full > s.jet.dry ? T.burner + (more / (s.jet.full - s.jet.dry)) * (1 - T.burner) : 1;
+}
+/** Drag coefficient of a jet near its greatest speed. */
+export const waveDrag = (s: AircraftSpec, speed: number) => (s.jet ? T.waveDrag * Math.max(0, speed / s.jet.limit - 0.85) ** 2 : 0);
 
 /** Induced drag shrinks close to the ground (h: height of the wing). */
 export function groundEffect(h: number, b: number) {
@@ -107,6 +123,11 @@ export function stepFlight(st: FlightState, c: Controls, s: AircraftSpec, env: E
   const h = DT / SUB, { field, wind } = env;
   st.power += (clamp(c.throttle, 0, 1) - st.power) * Math.min(1, T.throttleLag * DT);
   st.flaps += clamp(clamp(c.flaps, 0, 1) - st.flaps, -T.flapSpeed * DT, T.flapSpeed * DT);
+  if (s.gearDrag !== undefined) {
+    // on the ground the lever is locked
+    const out = c.gear !== false || st.onGround;
+    st.gear = clamp((st.gear ?? 1) + (out ? 1 : -1) * T.gearSpeed * DT, 0, 1);
+  }
   const wasAir = st.airTicks, sinkBefore = -st.vel.y;
   let touched = false;
   for (let i = 0; i < SUB && !st.crashed; i++) touched = substep(st, c, s, field, wind, h, gentle) || touched;
@@ -184,7 +205,7 @@ function substep(st: FlightState, c: Controls, s: AircraftSpec, field: HeightFie
   if (speed > 0.5) {
     const v = vec3((st.vel.x - wind.x) / speed, (st.vel.y - wind.y) / speed, (st.vel.z - wind.z) / speed);
     const cl = liftCoefficient(s, alpha, st.flaps), brake = c.brake ? T.airbrakeDrag : 0;
-    const cd = dragCoefficient(s, cl, alpha, st.flaps, groundEffect(st.pos.y + 0.8 - ground, span(s))) + T.sideDrag * beta * beta + brake;
+    const cd = dragCoefficient(s, cl, alpha, st.flaps, groundEffect(st.pos.y + 0.8 - ground, span(s))) + T.sideDrag * beta * beta + brake + waveDrag(s, speed) + (s.gearDrag ?? 0) * (st.gear ?? 0);
     add(normalize3(cross(right, v)), q * cl);
     add(v, -q * cd);
     add(normalize3(cross(v, up)), -q * T.sideForce * beta);
@@ -208,7 +229,7 @@ function substep(st: FlightState, c: Controls, s: AircraftSpec, field: HeightFie
   // radii of gyration grow with the span
   const r = span(s) / 11, inertia = vec3(s.mass * (1.6 * r) ** 2, s.mass * (2 * r) ** 2, s.mass * (1.5 * r) ** 2);
   let load = 0;
-  if (st.pos.y - ground < 12)
+  if (st.pos.y - ground < 12 && (st.gear ?? 1) > 0.95)
     for (const w of s.wheels) {
       const p = rotate(st.q, w), gap = (st.pos.y + p.y - field.heightAt(st.pos.x + p.x, st.pos.z + p.z)) * n.y;
       if (gap >= 0) continue;
@@ -245,14 +266,14 @@ function substep(st: FlightState, c: Controls, s: AircraftSpec, field: HeightFie
   st.q = quatIntegrate(st.q, st.rate, h);
 
   // ---------- body against the ground
-  if (st.pos.y - ground < 14) {
+  if (st.pos.y - ground < Math.max(14, isBig(s) ? span(s) * 0.6 : 0)) {
     let deep = 0;
     for (const p0 of s.hull) {
       const p = rotate(st.q, p0);
       deep = Math.max(deep, field.heightAt(st.pos.x + p.x, st.pos.z + p.z) - st.pos.y - p.y);
     }
     if (deep > 0.05) {
-      if (!gentle) crash(st, field.isWater(st.pos.x, st.pos.z) ? 'water' : 'ground');
+      if (!gentle) crash(st, field.isWater(st.pos.x, st.pos.z) ? 'water' : st.gear !== undefined && st.gear < 0.95 && right.y ** 2 < 0.05 && field.runways.some((r) => r.contains(st.pos.x, st.pos.z, 20)) ? 'gear' : 'ground');
       else {
         // pushed out, bounces and levels off
         st.pos.y += deep;

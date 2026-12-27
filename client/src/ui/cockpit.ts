@@ -1,4 +1,4 @@
-import { attitude, type FlightSim } from '@spidi-flight/shared';
+import { attitude, TUNING, type FlightSim } from '@spidi-flight/shared';
 import type { units } from './hud';
 
 const TAU = Math.PI * 2;
@@ -48,14 +48,14 @@ export class Cockpit {
     g.fill();
 
     const x = (i: number) => w / 2 + (i - 2.5) * r * 2.35, y = top + h * 0.06 + r;
-    const speeds = u.speed(100) > 250 ? 360 : 200, heights = u.height(1) > 1 ? 1000 : 100;
+    const fast = sim.spec.needs !== undefined, speeds = u.speed(100) > 250 ? (fast ? 1200 : 420) : fast ? 650 : 230, heights = u.height(1) > 1 ? 1000 : 100;
     const shown = u.speed(speed), high = u.height(st.pos.y);
     this.dial(g, x(0), y, r, u.speedUnit, String(shown), (shown / speeds) * 300 - 150, 9);
     this.horizon(g, x(1), y, r, a.bank, a.pitch);
     this.dial(g, x(2), y, r, u.heightUnit, String(high), (high / (heights * 10)) * 360, 10);
     this.dial(g, x(3), y, r, `Steigen ${u.climbUnit}`, u.climb(st.vel.y), Math.max(-150, Math.min(150, st.vel.y * 15)) - 90, 10);
     this.compass(g, x(4), y, r, a.heading);
-    this.dial(g, x(5), y, r, 'Motor', `${Math.round(st.power * 100)} %`, st.power * 300 - 150, 10);
+    this.dial(g, x(5), y, r, sim.spec.jet && st.power > TUNING.burner + 0.01 ? 'Nachbrenner' : 'Motor', `${Math.round(st.power * 100)} %`, st.power * 300 - 150, 10);
     g.restore();
   }
 
