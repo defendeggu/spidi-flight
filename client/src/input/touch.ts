@@ -1,11 +1,12 @@
 import { clamp } from '@spidi-flight/shared';
+import { androidVersion } from '../android';
 import { html, setHtml } from '../ui/html';
 
 export type TouchAction = 'flaps' | 'camera' | 'pause';
 
 /** Phones and tablets; a laptop with a touchscreen keeps its keyboard and the splitscreen. */
 export function isTouchDevice() {
-  return window.matchMedia?.('(pointer: coarse)').matches ?? navigator.maxTouchPoints > 0;
+  return window.matchMedia?.('(pointer: coarse)').matches || (androidVersion() !== null && navigator.maxTouchPoints > 0);
 }
 
 /** Full stick at this tilt of the device; smaller tilts than the dead zone are ignored (degrees). */

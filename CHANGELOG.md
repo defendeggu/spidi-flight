@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 – 27.12.2026 (M6, Netzwerk, Rangliste, Profile und Apps)
+
+- Netzwerk im Heimnetz: Räume mit bis zu acht Flugzeugen, ein oder zwei Spieler pro Gerät, Rennen oder freier Flug, mit gemeinsamem Countdown, Plätzen während des Rennens und Rangliste im Ziel
+- Der Server entscheidet über Start, Ringe, Zeiten und Reihenfolge; Sprünge, unmögliches Tempo und langsam gestellte Uhren bringen nichts
+- Fremde Flugzeuge erscheinen weich bewegt mit Namensschild, auf der Karte in ihrer Farbe und von nahem halb durchsichtig
+- Rangliste für die drei Parcours und beide Landewertungen, getrennt nach Flugzeug und Steuerung. Der Server fliegt jedes Ergebnis nach; die Besten lassen sich mit ihrem Geist herausfordern
+- Profile: Name, sieben Lackierungen, zehn Abzeichen und Flugbuch, auf allen Geräten im Heimnetz gleich
+- Windows-App mit eingebautem Server und Android-App mit eingebautem Spiel, dazu ein Workflow, der beide baut, installiert und startet
+- Hauptmenü kompakter, eigenes Symbol
+
 ## 0.6.0 – 27.12.2026 (M5, Splitscreen und Kunstflugzeug)
 
 - Zu zweit auf einem Bildschirm, übereinander oder nebeneinander: Rennen durch die Ringe oder freier Flug

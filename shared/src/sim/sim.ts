@@ -4,6 +4,7 @@ import { airData, density, stallSpeed, stepFlight, type Controls, type Env, type
 import { TUNING as T } from '../flight/tuning';
 import { clamp, copy3, quatFromAttitude, rotate, vec3, type Vec3 } from '../math';
 import type { HeightField } from '../terrain/heightField';
+import { packInput, unpackInput } from './input';
 import type { Runway } from '../terrain/runway';
 
 /** «Einfach» or «Pilot» (concept 3.2) */
@@ -14,14 +15,25 @@ export type StartPlace = 'air' | 'runway' | (Vec3 & { heading: number });
 /** inside this distance to the edge of the world the game warns, at TURN it turns the aircraft round */
 export const EDGE_WARN = 700;
 const EDGE_TURN = 120;
+/** longest flight that is kept (ticks) */
+const LOG_MAX = 20 * 60 * 60;
+
+/** Side by side in the air: the first in the middle, then to the right and to the left in turn (m). */
+const abreast = (nr: number) => 28 * (nr % 2 ? (nr + 1) / 2 : -nr / 2);
+
+/** Where the player `nr` of a group begins in the air. */
+export function startPlace(place: StartPlace, nr = 0) {
+  // over the northern end of the lake, looking south along it
+  const { x, y, z, heading } = typeof place === 'object' ? place : { x: -3650, y: 850, z: -18600, heading: 2.75 };
+  return { x: x + Math.cos(heading) * abreast(nr), y, z: z + Math.sin(heading) * abreast(nr), heading };
+}
 
 /** `nr`: place of the player in a group, 0 = first */
 export function startState(s: AircraftSpec, place: StartPlace, field: HeightField, runway: Runway, nr = 0): FlightState {
   const base = { rate: vec3(), flaps: 0, crashed: false, touchdown: -1, airTicks: 0 };
   if (place !== 'runway') {
-    // over the northern end of the lake, looking south along it
-    const { x, y, z, heading } = place === 'air' ? { x: -3650, y: 850, z: -18600, heading: 2.75 } : place, v = stallSpeed(s, density(y)) * T.easyCruise;
-    return { ...base, pos: vec3(x + Math.cos(heading) * 28 * nr, y, z + Math.sin(heading) * 28 * nr), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: 0.5, onGround: false };
+    const { x, y, z, heading } = startPlace(place, nr), v = stallSpeed(s, density(y)) * T.easyCruise;
+    return { ...base, pos: vec3(x, y, z), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: 0.5, onGround: false };
   }
   const from = -runway.spec.length / 2 + 25 + 24 * nr, p = runway.world(from), ahead = runway.world(from + 10);
   const y = field.heightAt(p.x, p.z), slope = Math.atan2(field.heightAt(ahead.x, ahead.z) - y, 10);
@@ -40,6 +52,8 @@ export class FlightSim {
   throttle = 0;
   controls: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0, flaps: 0, brake: false };
   tick = 0;
+  /** inputs since the start, for the replay */
+  log: number[] = [];
   /** of this flight, up to the crash: ticks and metres */
   flown = { ticks: 0, metres: 0 };
   /** ticks since the aircraft was turned round at the edge */
@@ -57,6 +71,7 @@ export class FlightSim {
     this.prev = this.copy();
     this.throttle = this.place === 'runway' ? 0 : 0.6;
     this.turned = 1e9;
+    this.log = [];
     this.flown = { ticks: 0, metres: 0 };
   }
 
@@ -65,7 +80,10 @@ export class FlightSim {
     return { ...s, pos: copy3(s.pos), vel: copy3(s.vel), q: { ...s.q }, rate: copy3(s.rate) };
   }
 
-  step(input: PlayerInput) {
+  /** Flies with the rounded inputs (sim/input.ts) and keeps them: the same log always gives the same flight. */
+  step(wanted: PlayerInput) {
+    const packed = packInput(wanted), input = unpackInput(packed);
+    if (this.log.length < LOG_MAX) this.log.push(packed);
     if (this.mode === 'easy') this.fly(assist(this.state, this.spec, this.env, input));
     else {
       this.throttle = input.boost ? 1 : clamp(this.throttle + input.gas * 0.6 / 60, 0, 1);

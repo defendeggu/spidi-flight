@@ -1,4 +1,5 @@
 import { AIRCRAFT, type Task } from '@spidi-flight/shared';
+import type { Profiles } from '../game/profiles';
 import { audio } from '../audio/audio';
 import type { Player } from '../game/flight';
 import { gamepads } from '../input/gamepads';
@@ -33,7 +34,7 @@ export class Lobby {
   private raf = 0;
   private pads = '';
 
-  constructor(root: HTMLElement, private prefs: Prefs, private seats: Seats, private courses: Task[], private course: { id: string }, private calls: LobbyCalls) {
+  constructor(root: HTMLElement, private prefs: Prefs, private seats: Seats, private courses: Task[], private course: { id: string }, private profiles: Profiles, private calls: LobbyCalls, private net = false) {
     const signal = this.off.signal;
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLSelectElement || e.repeat) return;
@@ -54,6 +55,7 @@ export class Lobby {
       if (!el) return;
       const a = el.dataset.l;
       if (a === 'aircraft' || a === 'mode') this.change(seat, a, 1);
+      else if (a === 'profile') this.nextProfile(seat);
       else if (a === 'leave') this.leave(this.seats.seats[seat]);
       else if (a === 'go') this.go();
       else if (a === 'back') this.calls.back();
@@ -106,6 +108,19 @@ export class Lobby {
     this.render();
   }
 
+  /** Everybody flies for himself: a profile that sits already is left out. */
+  private nextProfile(seat: number) {
+    const s = this.prefs.seats[seat], ids = [null, ...this.profiles.all.map((p) => p.id).filter((id) => !this.prefs.seats.some((o, i) => i !== seat && this.seats.seats[i] && o.profile === id))];
+    if (!s) return;
+    s.profile = ids[(ids.indexOf(s.profile) + 1) % ids.length];
+    savePrefs(this.prefs);
+    this.render();
+  }
+
+  private name(seat: number) {
+    return this.profiles.get(this.prefs.seats[seat].profile)?.name ?? `Spieler ${seat + 1}`;
+  }
+
   private pick(id: string) {
     this.course.id = id;
     this.render();
@@ -115,7 +130,7 @@ export class Lobby {
     const { seats, prefs } = this;
     if (seats.count < 2) return;
     const list = seats.players();
-    this.calls.start(list.map(({ seat, slot }, nr) => ({ nr, count: list.length, name: `Spieler ${seat + 1}`, colour: COLOURS[seat], slot, ...prefs.seats[seat] })), this.courses.find((t) => t.id === this.course.id) ?? null);
+    this.calls.start(list.map(({ seat, slot }, nr) => ({ nr, count: list.length, name: this.name(seat), colour: COLOURS[seat], slot, ...prefs.seats[seat], livery: this.profiles.get(prefs.seats[seat].profile)?.livery ?? 0 })), this.courses.find((t) => t.id === this.course.id) ?? null);
   }
 
   private render() {
@@ -124,7 +139,8 @@ export class Lobby {
       const c = html`style="--c:${COLOURS[i]}"`;
       if (!d) return html`<div class="seat free" ${c}><b>Frei</b><small>Enter · Leertaste · ✕ / A</small>${seats.unused(devices) ? html`<button data-l="add">+ Spieler</button>` : ''}</div>`;
       const s = prefs.seats[i], gone = !devices.some((x) => deviceKey(x) === deviceKey(d));
-      return html`<div class="seat taken" ${c}><b>Spieler ${i + 1}</b>
+      return html`<div class="seat taken" ${c}><b>${this.name(i)}</b>
+        ${this.profiles.all.length > 0 && html`<button class="seat-help" data-l="profile" data-seat="${i}">Profil wechseln</button>`}
         <button data-l="aircraft" data-seat="${i}">◀ ${AIRCRAFT.find((a) => a.id === s.aircraft)!.name} ▶</button>
         <button data-l="mode" data-seat="${i}">${s.mode === 'easy' ? 'Einfach' : 'Pilot'}</button>
         <select class="seat-device ${gone ? 'gone' : ''}" data-seat="${i}" aria-label="Steuerung Spieler ${i + 1}">${gone && html`<option value="" selected>${this.label(d)} (nicht verbunden)</option>`}
@@ -134,10 +150,10 @@ export class Lobby {
     this.calls.show(html`<div class="panel wide lobby"><h2>Zu zweit fliegen</h2>
       <p class="hint">Jeder drückt seine Taste: <kbd>Enter</kbd> (Pfeiltasten), <kbd>Leertaste</kbd> (WASD) oder ✕ / A am Gamepad. Links und rechts wählen das Flugzeug, hoch und runter die Steuerung. Nochmals drücken startet.</p>
       <div class="seats two">${seats.seats.slice(0, MAX_SEATS).map(card)}</div>
-      <div class="toggle"><span>Was</span>${[{ id: '', name: 'Freier Flug' }, ...this.courses.map((t) => ({ id: t.id, name: `Rennen ${t.name}` }))].map((t) => html`<button data-l="course" data-id="${t.id}" class="${t.id === this.course.id ? 'on' : ''}">${t.name}</button>`)}</div>
-      <div class="hint">Am Gamepad wechseln L1 und R1 das Rennen.</div>
+      ${!this.net && html`<div class="toggle"><span>Was</span>${[{ id: '', name: 'Freier Flug' }, ...this.courses.map((t) => ({ id: t.id, name: `Rennen ${t.name}` }))].map((t) => html`<button data-l="course" data-id="${t.id}" class="${t.id === this.course.id ? 'on' : ''}">${t.name}</button>`)}</div>
+      <div class="hint">Am Gamepad wechseln L1 und R1 das Rennen, □ / X das Profil.</div>`}
       <div class="toggle"><span>Bild</span>${([['stacked', 'Übereinander'], ['side', 'Nebeneinander']] as const).map(([id, name]) => html`<button data-l="split" data-id="${id}" class="${prefs.split === id ? 'on' : ''}">${name}</button>`)}</div>
-      <div class="row"><button data-l="back">Zurück</button><button data-l="go" ${seats.count < 2 && 'disabled'}>Los ▶</button></div></div>`);
+      <div class="row"><button data-l="back">Zurück</button><button data-l="go" ${seats.count < 2 && 'disabled'}>${this.net ? 'Zu den Räumen' : 'Los'} ▶</button></div></div>`);
   }
 
   /** Buttons of the gamepads; `sync`: what is held now does not count. */
@@ -162,6 +178,7 @@ export class Lobby {
       once('left', s.dpadX < 0 || s.moveX < -0.6, () => this.change(seat, 'aircraft', -1));
       once('right', s.dpadX > 0 || s.moveX > 0.6, () => this.change(seat, 'aircraft', 1));
       once('mode', !!s.dpadY || Math.abs(s.moveY) > 0.6, () => this.change(seat, 'mode', 1));
+      once('west', on('west'), () => this.nextProfile(seat));
       once('l1', on('l1'), () => course(-1));
       once('r1', on('r1'), () => course(1));
     });

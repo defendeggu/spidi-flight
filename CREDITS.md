@@ -8,3 +8,5 @@ Spidi Flight ist ein Arcade-Spiel und **keine Navigations- oder Schulungshilfe**
 - **Pisten, Landnutzung, Strassen, Häuser, Sendeturm**: © OpenStreetMap-Mitwirkende, ODbL 1.0, <https://www.openstreetmap.org/copyright>. Die daraus abgeleiteten Dateien in `client/public/landuse/` stehen ebenfalls unter der ODbL 1.0
 - **Code**: MIT, Teile übernommen aus Spidi Ski, Spidi Run und Spidi Race
 - **Three.js**: MIT
+- **ws** (Netzwerk): MIT
+- **Electron** (nur Windows-App): MIT

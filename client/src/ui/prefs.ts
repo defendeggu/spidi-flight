@@ -1,4 +1,4 @@
-import { aircraftById, TRAINER, type FlightMode } from '@spidi-flight/shared';
+import { aircraftById, cleanName, TRAINER, type FlightMode } from '@spidi-flight/shared';
 
 /** graphics: 'auto' = low on phones and tablets, medium elsewhere (concept 7.4) */
 export type GraphicsLevel = 'auto' | 'high' | 'medium' | 'low';
@@ -10,6 +10,8 @@ export type CameraMode = (typeof CAMERAS)[number];
 export interface Seat {
   aircraft: string;
   mode: FlightMode;
+  /** id of a profile */
+  profile: string | null;
 }
 
 /** over the lake, or on a runway (id in terrain/index.json) */
@@ -39,6 +41,8 @@ export interface Prefs {
   seats: Seat[];
   /** touch: tilt the device instead of using the stick on the screen */
   tilt: boolean;
+  /** in the network without a profile */
+  name: string;
   units: 'metric' | 'aviation';
   graphics: GraphicsLevel;
   /** gamepad stick dead zone (0..0.5) */
@@ -48,7 +52,7 @@ export interface Prefs {
 const KEY = 'spidi-flight-prefs';
 
 export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
-  aircraft: TRAINER.id, mode: 'easy', start: 'air', time: 'noon', volume: 0.6, camera: 'chase', calm: false, invert: false, flaps: 'auto', guide: true, split: 'stacked', seats: [{ aircraft: 'trainer', mode: 'easy' }, { aircraft: 'porter', mode: 'easy' }] as Seat[], tilt: false, units: 'metric', graphics: 'auto', deadZone: 0.15,
+  aircraft: TRAINER.id, mode: 'easy', start: 'air', time: 'noon', volume: 0.6, camera: 'chase', calm: false, invert: false, flaps: 'auto', guide: true, split: 'stacked', seats: [{ aircraft: 'trainer', mode: 'easy', profile: null }, { aircraft: 'porter', mode: 'easy', profile: null }] as Seat[], tilt: false, name: '', units: 'metric', graphics: 'auto', deadZone: 0.15,
 });
 
 /** Reads stored prefs; unknown or broken values fall back to the defaults. */
@@ -67,10 +71,11 @@ export function parsePrefs(raw: string | null): Prefs {
     if (typeof o.volume === 'number' && o.volume >= 0 && o.volume <= 1) p.volume = o.volume;
     if (CAMERAS.includes(o.camera!)) p.camera = o.camera!;
     if (o.split === 'stacked' || o.split === 'side') p.split = o.split;
+    if (typeof o.name === 'string') p.name = cleanName(o.name);
     if (typeof o.tilt === 'boolean') p.tilt = o.tilt;
     if (Array.isArray(o.seats)) p.seats = p.seats.map((s, i) => {
       const q = o.seats![i] as Partial<Seat> | undefined;
-      return { aircraft: typeof q?.aircraft === 'string' && aircraftById(q.aircraft) ? q.aircraft : s.aircraft, mode: q?.mode === 'pilot' || q?.mode === 'easy' ? q.mode : s.mode };
+      return { aircraft: typeof q?.aircraft === 'string' && aircraftById(q.aircraft) ? q.aircraft : s.aircraft, mode: q?.mode === 'pilot' || q?.mode === 'easy' ? q.mode : s.mode, profile: typeof q?.profile === 'string' ? q.profile : null };
     });
     if (typeof o.calm === 'boolean') p.calm = o.calm;
     if (typeof o.invert === 'boolean') p.invert = o.invert;

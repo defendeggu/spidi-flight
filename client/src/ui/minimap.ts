@@ -10,6 +10,8 @@ const POINT = 110;
 export class MiniMap {
   readonly canvas = document.createElement('canvas');
   private back = document.createElement('canvas');
+  /** other players */
+  others: { x: number; z: number; colour: string }[] = [];
   private x0: number;
   private z0: number;
 
@@ -77,6 +79,14 @@ export class MiniMap {
     g.closePath();
     g.fill();
     g.stroke();
+    for (const o of this.others) {
+      const [ox, oz] = at(o.x, o.z), edge = (v: number) => Math.max(8, Math.min(S - 8, v));
+      g.fillStyle = o.colour;
+      g.beginPath();
+      g.arc(edge(ox), edge(oz), 8, 0, 7);
+      g.fill();
+      g.stroke();
+    }
     g.save();
     g.translate(S / 2, S / 2);
     g.rotate(heading);

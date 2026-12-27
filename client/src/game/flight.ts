@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aircraftById, FlightSim, TaskRun, taskWind, TRAINER, type CrashCause, type FlightMode, type PlayerInput, type Task, type TaskResult } from '@spidi-flight/shared';
+import { aircraftById, FlightSim, TaskRun, taskWind, TRAINER, type CrashCause, type FlightMode, type Logbook, type PlayerInput, NO_INPUT, type Task, type TaskResult } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FlightCamera } from '../camera/flightCamera';
 import { ALL_DEVICES, FlightInput, type DeviceSlot } from '../input/input';
@@ -52,6 +52,11 @@ export interface Player {
   aircraft: string;
   mode: FlightMode;
   slot: DeviceSlot;
+  livery: number;
+  /** id of his profile */
+  profile: string | null;
+  /** place at the start; its number on the device if missing */
+  place?: number;
 }
 
 export interface FlightSetup {
@@ -66,6 +71,15 @@ export interface FlightSetup {
   calls: Calls;
   touch?: TouchControls | null;
   player?: Player;
+  livery?: number;
+  /** is kept up to date */
+  log?: Logbook | null;
+  /** somebody else's flight to beat instead of the own best one */
+  rival?: Best | null;
+  /** network race: ticks since the start signal, with fraction */
+  clock?: () => number;
+  /** after every tick */
+  ticked?: (ticks: number) => void;
 }
 
 /** One flight of one player: fixed steps, picture in between, camera, instruments. */
@@ -78,9 +92,12 @@ export class Flight {
   hold = false;
   readonly player: Player | null;
   run: TaskRun | null = null;
+  /** ticks flown since the beginning, the clock of a network race */
+  private count = 0;
+  private setup: FlightSetup;
   private world: World;
   private prefs: Prefs;
-  private map: MiniMap;
+  readonly map: MiniMap;
   private root: HTMLElement;
   private task: Task | null;
   private results: Results | null;
@@ -106,18 +123,19 @@ export class Flight {
   private last: PlayerInput | null = null;
 
   constructor(o: FlightSetup) {
+    this.setup = o;
     const { world, player, task } = o, prefs = player ? { ...o.prefs, aircraft: player.aircraft, mode: player.mode } : o.prefs;
     [this.world, this.prefs, this.map, this.root, this.task, this.results, this.calls, this.player] = [world, prefs, o.map, o.root, task, o.results, o.calls, player ?? null];
     this.cam = prefs.camera;
     const spec = aircraftById(prefs.aircraft) ?? TRAINER, { field, runways } = world.terrain;
     const home = task?.runway ?? prefs.start, runway = runways.find((r) => r.spec.id === home) ?? runways[0];
-    this.sim = new FlightSim(spec, prefs.mode, task?.start ?? (prefs.start === 'air' ? 'air' : 'runway'), field, runway, task ? taskWind(task, runway) : undefined, player?.nr);
+    this.sim = new FlightSim(spec, prefs.mode, task?.start ?? (prefs.start === 'air' ? 'air' : 'runway'), field, runway, task ? taskWind(task, runway) : undefined, player?.place ?? player?.nr);
     this.input = new FlightInput(prefs, player?.slot ?? ALL_DEVICES, o.touch);
-    this.model = new AircraftModel(spec);
+    this.model = new AircraftModel(spec, player?.livery ?? o.livery);
     this.camera = new FlightCamera(this.view, spec, field);
     this.dust = new Dust(world.scene);
     world.scene.add(this.model.root);
-    if (player) {
+    if (player && player.count > 1) {
       this.tag = nameTag(player.name, player.colour);
       this.model.root.add(this.tag);
     }
@@ -134,12 +152,12 @@ export class Flight {
     this.ended = 0;
     this.outcome = null;
     if (task) {
-      this.best = this.results?.best(task.id, sim.mode, sim.spec.id) ?? null;
+      this.best = this.setup.rival ?? this.results?.best(task.id, sim.mode, sim.spec.id) ?? null;
       this.run = new TaskRun(task, sim);
       this.rings = new RingView(this.run, this.best?.ghost ?? null, sim.spec);
       world.scene.add(this.rings.group);
     }
-    const hud = new Hud(this.root, prefs, this.map, sim, this.run, this.best, this.player !== null);
+    const hud = new Hud(this.root, prefs, this.map, sim, this.run, this.best, (this.player?.count ?? 1) > 1);
     if (task) hud.say(task.hint[sim.mode], 9);
     return hud;
   }
@@ -162,6 +180,10 @@ export class Flight {
     this.input.syncPads();
     this.input.enabled = true;
     this.paused = false;
+  }
+
+  place(text: string) {
+    this.hud.place(text);
   }
 
   say(text: string, seconds: number) {
@@ -188,7 +210,9 @@ export class Flight {
   /** `ready`: the terrain around the aircraft is loaded */
   frame(dt: number, ready: boolean) {
     const { sim, input } = this;
-    this.last = input.read(dt, sim.mode === 'pilot');
+    const wanted = input.read(dt, sim.mode === 'pilot');
+    // an open menu during a network race
+    this.last = input.enabled ? wanted : NO_INPUT;
     if (input.take('pause') && !this.paused) {
       input.enabled = false;
       this.calls.pause();
@@ -209,15 +233,20 @@ export class Flight {
       this.time += dt;
       // after a long pause of the browser do not catch up more than a tenth of a second
       this.rest = Math.min(this.rest + dt * TEMPO, 0.1 * TEMPO);
+      const now = this.setup.clock?.();
+      // the race goes on for everybody: after a break the missing ticks are flown a second and a half at a time
+      if (now !== undefined) this.rest = Math.max(0, Math.min(now - this.count, 90)) * TICK;
       while (this.rest >= TICK) {
         this.rest -= TICK;
         sim.step(this.last);
+        this.count++;
         this.events();
+        this.setup.ticked?.(this.count);
         if (this.paused) break;
       }
       this.rings?.update(dt, this.time);
     }
-    const t = this.rest / TICK, { prev, state } = sim;
+    const t = Math.min(1, this.rest / TICK), { prev, state } = sim;
     this.pos.set(prev.pos.x, prev.pos.y, prev.pos.z).lerp(new THREE.Vector3(state.pos.x, state.pos.y, state.pos.z), t);
     this.quat.set(prev.q.x, prev.q.y, prev.q.z, prev.q.w).slerp(new THREE.Quaternion(state.q.x, state.q.y, state.q.z, state.q.w), t);
     this.model.root.position.copy(this.pos);
@@ -259,13 +288,31 @@ export class Flight {
     }
     if (st.onGround && this.wasTicks > 30) audio.touchdown(st.touchdown);
     this.wasTicks = st.airTicks;
+    if (this.setup.log && !st.onGround) this.setup.log.seconds += TICK;
     if (!st.onGround && st.airTicks > 120) this.airborne = true;
     if (this.judge()) return;
     if (!this.run && this.airborne && st.onGround && Math.hypot(st.vel.x, st.vel.z) < 2) {
       this.airborne = false;
-      const place = sim.field.runways.some((r) => r.contains(st.pos.x, st.pos.z, 5)) ? 'auf der Piste' : 'im Gelände', sink = st.touchdown;
+      const at = sim.field.runways.find((r) => r.contains(st.pos.x, st.pos.z, 5)), place = at ? 'auf der Piste' : 'im Gelände', sink = st.touchdown;
+      if (at) this.landed(at.spec.id);
       this.hud.say(`${sink < 0.8 ? 'Butterweich gelandet' : sink < 1.8 ? 'Schöne Landung' : 'Gelandet, etwas hart'} ${place} (${sink.toFixed(1)} m/s)`, 6);
     }
+  }
+
+  /** For the logbook. */
+  private landed(runway: string) {
+    const { log } = this.setup;
+    if (!log) return;
+    log.landings++;
+    if (!log.places.includes(runway)) log.places.push(runway);
+  }
+
+  private solved(task: Task, r: TaskResult) {
+    const { log } = this.setup, key = `${task.id}:${this.sim.mode}`;
+    if (r.landing?.onRunway) this.landed(task.runway);
+    if (!log || !r.stars) return;
+    log.stars[key] = Math.max(log.stars[key] ?? 0, r.stars);
+    log.points = Math.max(log.points, r.landing?.total ?? 0);
   }
 
   /** The result covers the picture; with several players the others fly on. */
@@ -294,6 +341,7 @@ export class Flight {
       this.hud.say(run.task.kind === 'rings' ? 'Verfehlt: 5 Sekunden dazu' : 'Verfehlt', 1.5);
     } else if (e === 'done') {
       const result = run.result!;
+      this.solved(run.task, result);
       audio.done(result.stars);
       this.hud.say(run.task.land ? 'Gelandet' : 'Geschafft!', 3);
       this.outcome = { task: run.task, result, before: this.best, record: this.results?.add(run, result) ?? false };

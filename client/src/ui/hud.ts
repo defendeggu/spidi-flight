@@ -36,7 +36,7 @@ export class Hud {
           <span>Höhe <b data-h="alt"></b> ${u.heightUnit}</span></div>
         <div class="gas"><i data-h="gas"></i><small>Gas</small></div>`}
       ${sim.spec.cdFlaps > 0 && (pilot || prefs.flaps === 'hand') && html`<div class="flaps ${pilot ? 'pilot' : ''}" data-h="flapbox"><i></i><i></i><i></i><small>Klappen <b data-h="flaps"></b></small></div>`}
-      ${run && html`<div class="task"><b>${run.task.name}</b><span data-h="rings"></span><span data-h="time"></span><span data-h="delta"></span></div>`}
+      ${run && html`<div class="task"><b>${run.task.name}</b><span data-h="rings"></span><span data-h="time"></span><span data-h="place"></span><span data-h="delta"></span></div>`}
       <div class="papi" data-h="papi"><i></i><i></i><i></i><i></i></div>
       <div class="target"><i data-h="arrow">➤</i><span data-h="target"></span></div>
       <div class="warn" data-h="warn"></div>
@@ -53,6 +53,11 @@ export class Hud {
   private set(k: string, text: string) {
     const e = this.el[k];
     if (e && e.textContent !== text) e.textContent = text;
+  }
+
+  /** e.g. «Platz 2 von 4» in a network race */
+  place(text: string) {
+    this.set('place', text);
   }
 
   say(text: string, seconds = 4) {

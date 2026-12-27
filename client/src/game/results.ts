@@ -32,9 +32,30 @@ export function better(a: Best, b: Best | undefined) {
   return a.points !== b.points ? a.points > b.points : a.ticks < b.ticks;
 }
 
-/** Best results on this device; the shared ranking comes with the network. */
+/** Best results of a player on this device; the ranking for everybody lies on the server. */
 export class Results {
-  private all = parseResults(localStorage.getItem(KEY));
+  private all: Record<string, Best>;
+
+  /** `profile`: every player has his own; null: whoever flies without one */
+  constructor(private profile: string | null = null) {
+    this.all = parseResults(localStorage.getItem(this.place));
+  }
+
+  private get place() {
+    return this.profile ? `${KEY}-${this.profile}` : KEY;
+  }
+
+  /** The first profile on a device takes over what was flown there before; returns the stars as in a logbook. */
+  static adopt(profile: string) {
+    const raw = localStorage.getItem(KEY), stars: Record<string, number> = {};
+    if (raw) localStorage.setItem(`${KEY}-${profile}`, raw);
+    for (const [k, b] of Object.entries(parseResults(raw))) {
+      const [task, mode] = k.split('|');
+      if (b.stars) stars[`${task}:${mode}`] = Math.max(stars[`${task}:${mode}`] ?? 0, b.stars);
+    }
+    return stars;
+  }
+
 
   private key = (task: string, mode: FlightMode, aircraft: string) => `${task}|${mode}|${aircraft}`;
 
@@ -54,7 +75,7 @@ export class Results {
     if (!r.stars || !better(b, this.all[k])) return false;
     this.all[k] = b;
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.all));
+      localStorage.setItem(this.place, JSON.stringify(this.all));
     } catch {
       /* full or forbidden: only for this visit */
     }

@@ -9,6 +9,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/health': { target: 'http://localhost:8093' },
+      '/api': { target: 'http://localhost:8093' },
+      '/ws': { target: 'ws://localhost:8093', ws: true },
     },
   },
   build: { outDir: 'dist', chunkSizeWarningLimit: 6000 },
