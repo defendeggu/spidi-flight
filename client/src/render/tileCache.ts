@@ -7,7 +7,7 @@ import type { TileJob, TileResult } from './terrain.worker';
 const ROADS = lowGraphics ? 1 : 2;
 /** Places for tiles on the graphics card: 259² × (4 + 4 + 4 + 8) bytes each, 1.3 MB («Niedrig»: 0.9 MB). */
 export const SLOTS = lowGraphics ? 64 : 88;
-const UPLOADS = 2;
+const UPLOADS = 1;
 const PARALLEL = 6;
 
 export interface Slot {
@@ -111,7 +111,7 @@ export class TileCache {
     return this.wanted.size + this.pending.size;
   }
 
-  /** Once per picture: sends orders, takes at most two finished tiles (all of them while loading). */
+  /** Once per picture: sends orders, takes at most one finished tile (all of them while loading). */
   update(all = false) {
     const now = performance.now();
     for (let k = 0; this.done.length && (all || k < UPLOADS); k++) this.store(this.done.shift()!);

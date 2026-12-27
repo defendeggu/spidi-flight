@@ -6,10 +6,10 @@ import { hash } from './noise';
 import { isForest } from './terrainMaterial';
 
 /** Patches of trees around the camera; built once per patch and forgotten when far away. */
-const PATCH = 320;
+const PATCH = 160;
 const STEP = 15;
-const NEAR = 1;
-const FAR = graphics === 'high' ? 7 : lowGraphics ? 4 : 6;
+const NEAR = 2;
+const FAR = graphics === 'high' ? 14 : lowGraphics ? 8 : 12;
 
 /** wide enough for the picture plus the turn until the next choice */
 const VIEW = Math.cos((72 * Math.PI) / 180);
@@ -62,8 +62,8 @@ function shapes() {
   const spruceNear = mergeGeometries([trunk(3), cone(3.5, 6, 2, 8, 0.45, 0.95), cone(2.8, 5.6, 5.6, 8, 0.5, 1.05), cone(1.9, 5.6, 9.2, 8, 0.6, 1.25)]);
   const spruceFar = cone(3.1, 13.5, 1.2, 5, 0.5, 1.15);
   const crown = (detail: number) => shade(lumpy(4.2, detail, 7).scale(1, 1.05, 1).translate(0, 8, 0), 0.45, 1.2);
-  const beechNear = mergeGeometries([trunk(5), crown(1), shade(lumpy(2.6, 0, 3).translate(2.2, 6.6, 1), 0.5, 1), shade(lumpy(2.4, 0, 5).translate(-2, 7, -1.4), 0.5, 1)]);
-  return { spruceNear, spruceFar, beechNear, beechFar: crown(0) };
+  const beechNear = mergeGeometries([trunk(5), crown(1)]);
+  return { spruceNear, spruceFar, beechNear, beechFar: shade(new THREE.OctahedronGeometry(4.6, 0).rotateY(0.6).scale(1, 1.05, 1).translate(0, 8, 0), 0.45, 1.2) };
 }
 
 export class Trees {
@@ -86,7 +86,7 @@ export class Trees {
       this.group.add(m);
       return m;
     };
-    const near = 4500, far = lowGraphics ? 9000 : 26000, shadow = graphics === 'high';
+    const near = 4500, far = lowGraphics ? 9000 : graphics === 'high' ? 26000 : 16000, shadow = graphics === 'high';
     this.meshes = { spruceNear: mk(g.spruceNear, near, shadow), beechNear: mk(g.beechNear, near, shadow), spruceFar: mk(g.spruceFar, far, false), beechFar: mk(g.beechFar, far, false) };
   }
 
@@ -126,12 +126,12 @@ export class Trees {
       this.missing.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz));
       for (const k of this.patches.keys()) {
         const [x, z] = k.split('_').map(Number);
-        if (Math.hypot(x - cx, z - cz) > FAR + 3) this.patches.delete(k);
+        if (Math.hypot(x - cx, z - cz) > FAR + 5) this.patches.delete(k);
       }
       this.fill(cx, cz, f, steep);
     } else if (f.dot(this.dir) < TURN) this.fill(cx, cz, f, steep);
     if (!this.missing.length) return;
-    const built = this.patches.size, end = performance.now() + (this.patches.size < 30 ? 30 : 2.5);
+    const built = this.patches.size, end = performance.now() + (this.patches.size < 120 ? 30 : 1.5);
     // patches whose heights are still on the way wait at the end of the list
     for (let tries = this.missing.length; tries > 0 && performance.now() < end; tries--) {
       const [x, z] = this.missing.shift()!;
@@ -142,7 +142,7 @@ export class Trees {
       this.patches.set(`${x}_${z}`, this.build(x, z));
     }
     // writing all instances costs time: once at the end, and now and then while a new area is built
-    if (this.patches.size !== built && (!this.missing.length || this.patches.size - this.shown >= 12)) this.fill(cx, cz, f, steep);
+    if (this.patches.size !== built && (!this.missing.length || this.patches.size - this.shown >= 45)) this.fill(cx, cz, f, steep);
   }
 
   /** Only patches in front of the camera; `steep`: looking straight down, take all. */
@@ -152,7 +152,7 @@ export class Trees {
     const n = { spruceNear: 0, spruceFar: 0, beechNear: 0, beechFar: 0 };
     for (const [k, p] of this.patches) {
       const [x, z] = k.split('_').map(Number), dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
-      if (d > FAR + 0.5 || (!steep && d > 1.6 && (dx * f.x + dz * f.y) / d < VIEW)) continue;
+      if (d > FAR + 0.5 || (!steep && d > 3 && (dx * f.x + dz * f.y) / d < VIEW)) continue;
       const kind = Math.max(Math.abs(dx), Math.abs(dz)) <= NEAR ? 'Near' : 'Far';
       for (const s of ['spruce', 'beech'] as const) {
         const name = `${s}${kind}` as const, mesh = this.meshes[name], fit = Math.min(p[s].c.length / 3, mesh.instanceMatrix.count - n[name]);

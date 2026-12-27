@@ -22,6 +22,8 @@ export class TerrainView {
     this.ground = new THREE.Mesh(this.tree.geometry, terrainMaterial(runways, cache, this.tree.origin));
     this.ground.frustumCulled = false;
     this.ground.receiveShadow = true;
+    // the ground is the most expensive per pixel: last, so that trees, houses and hills hide what they cover
+    this.ground.renderOrder = 1;
     this.trees = new Trees(field);
     this.houses = new Houses(field);
     this.airfields = runways.map((r, i) => new Airfield(field, r, i));

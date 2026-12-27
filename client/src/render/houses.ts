@@ -4,6 +4,8 @@ import { graphics, lowGraphics } from '../renderer';
 import { hash } from './noise';
 
 const PATCH = 640;
+/** houses prepared per picture */
+const PORTION = 350;
 export const HOUSE_REACH = graphics === 'high' ? 5200 : lowGraphics ? 1700 : 3400;
 const MAX = lowGraphics ? 7000 : graphics === 'high' ? 30000 : 18000;
 /** the walls go this far into the ground, for slopes */
@@ -26,6 +28,8 @@ type Patch = { x: number; z: number; parts: [Part, Part, Part] };
 export class Houses {
   readonly group = new THREE.Group();
   private tiles = new Map<number, Patch[]>();
+  /** tile under construction */
+  private work: { tile: number; next: number; out: Map<string, Patch> } | null = null;
   private meshes: THREE.InstancedMesh[];
   private at = new THREE.Vector3(1e9, 0, 0);
   private dir = new THREE.Vector2();
@@ -50,12 +54,14 @@ export class Houses {
     this.meshes = [mk(box, walls(), MAX), mk(saddle(), plain, MAX), mk(new THREE.ConeGeometry(Math.SQRT2, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.5, 0), plain, 400)];
   }
 
-  private build(level: number, tile: number, houses: House[]): Patch[] {
-    const out = new Map<string, Patch>(), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
-    houses.forEach((h, i) => {
+  /** One portion of a tile: house `from` and the following ones. */
+  private build(out: Map<string, Patch>, tile: number, houses: House[], from: number) {
+    const up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+    for (let i = from; i < Math.min(houses.length, from + PORTION); i++) {
+      const h = houses[i];
       const px = Math.floor(h.x / PATCH), pz = Math.floor(h.z / PATCH), key = `${px}_${pz}`;
       if (!out.has(key)) out.set(key, { x: (px + 0.5) * PATCH, z: (pz + 0.5) * PATCH, parts: [0, 1, 2].map(() => ({ m: [], c: [], k: [] })) as unknown as Patch['parts'] });
-      const { parts } = out.get(key)!, y = this.field.heightAt(h.x, h.z), rnd = hash(i + level, tile + 17), pick = (list: number[]) => list[Math.floor(hash(i, tile + 91) * list.length)];
+      const { parts } = out.get(key)!, y = this.field.heightAt(h.x, h.z), rnd = hash(i, tile + 17), pick = (list: number[]) => list[Math.floor(hash(i, tile + 91) * list.length)];
       q.setFromAxisAngle(up, -h.angle);
       const add = (part: number, x: number, at: number, z: number, sx: number, sy: number, sz: number, colour: number, kind = 0) => {
         parts[part].m.push(...m.compose(p.set(x, at, z), q, s.set(sx, sy, sz)).elements);
@@ -72,11 +78,10 @@ export class Houses {
         add(0, tx, y - DEEP, tz, t.half, t.height * 0.68 + DEEP, t.half, 0xf4f0e6);
         add(2, tx, y + t.height * 0.68, tz, t.half * 1.1, t.height * 0.42, t.half * 1.1, 0x8c3b2a);
       }
-    });
-    return [...out.values()];
+    }
   }
 
-  /** Follows the camera; one new tile per picture at most. */
+  /** Follows the camera; a new tile is built in portions. */
   update(camera: THREE.Vector3, forward: THREE.Vector3) {
     const { field } = this, l = field.index.levels[0], size = l.cell * field.index.cells;
     let fresh = false;
@@ -87,11 +92,21 @@ export class Houses {
         if (i < 0) continue;
         near.add(i);
         const houses = field.housesIn(i);
-        if (houses && !fresh && !this.tiles.has(i)) {
-          this.tiles.set(i, this.build(0, i, houses));
+        if (houses && !this.work && !this.tiles.has(i)) this.work = { tile: i, next: 0, out: new Map() };
+      }
+    if (this.work) {
+      const { tile, next, out } = this.work, houses = field.housesIn(tile);
+      if (!houses || !near.has(tile)) this.work = null;
+      else {
+        this.build(out, tile, houses, next);
+        this.work.next += PORTION;
+        if (this.work.next >= houses.length) {
+          this.tiles.set(tile, [...out.values()]);
+          this.work = null;
           fresh = true;
         }
       }
+    }
     for (const i of this.tiles.keys()) if (!near.has(i)) this.tiles.delete(i);
     const f = new THREE.Vector2(forward.x, forward.z), steep = f.length() < 0.35;
     f.normalize();

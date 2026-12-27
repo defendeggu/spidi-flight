@@ -51,24 +51,29 @@ export const churchTower = (h: House) => ({ along: h.long + 1.5, half: Math.min(
 const CELL = 64;
 /** Finds the houses at a place; a house is listed in every square its surroundings touch. */
 export class HouseGrid {
-  private squares = new Map<number, House[]>();
+  private squares: Map<number, House[]> | null = null;
 
-  constructor(readonly houses: House[], private x: number, private z: number) {
-    for (const h of houses) {
+  constructor(readonly houses: House[], private x: number, private z: number) {}
+
+  /** Only sorted when somebody asks. */
+  private sort() {
+    const { x, z } = this, squares = (this.squares = new Map<number, House[]>());
+    for (const h of this.houses) {
       const r = Math.hypot(h.long + 10, h.wide), i1 = Math.floor((h.x + r - x) / CELL), j1 = Math.floor((h.z + r - z) / CELL);
       for (let j = Math.floor((h.z - r - z) / CELL); j <= j1; j++)
         for (let i = Math.floor((h.x - r - x) / CELL); i <= i1; i++) {
-          const k = j * 4096 + i, list = this.squares.get(k);
+          const k = j * 4096 + i, list = squares.get(k);
           if (list) list.push(h);
-          else this.squares.set(k, [h]);
+          else squares.set(k, [h]);
         }
     }
+    return squares;
   }
 
   /** The highest house top at a place above its own ground, or 0. */
   top(x: number, z: number) {
     let top = 0;
-    for (const h of this.squares.get(Math.floor((z - this.z) / CELL) * 4096 + Math.floor((x - this.x) / CELL)) ?? []) {
+    for (const h of (this.squares ?? this.sort()).get(Math.floor((z - this.z) / CELL) * 4096 + Math.floor((x - this.x) / CELL)) ?? []) {
       const dx = x - h.x, dz = z - h.z, c = Math.cos(h.angle), s = Math.sin(h.angle), a = dx * c + dz * s, b = Math.abs(-dx * s + dz * c);
       if (Math.abs(a) <= h.long && b <= h.wide) top = Math.max(top, h.height + roofHeight(h) * (1 - b / h.wide));
       if (h.kind === HOUSE.church) {

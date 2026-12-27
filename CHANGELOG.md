@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 – 27.12.2026 (M3, Landschaft und Ton)
+
+- Wald, Äcker, Dörfer, Industrie, Strassen und Bahnlinien am echten Ort, dazu rund 92 000 Häuser, Hallen und Kirchen (OpenStreetMap)
+- Zweiter Flugplatz Beromünster, Start wählbar; beide Plätze mit Hangars, Büro, Windsack, abgestellten Flugzeugen und Zuschauern
+- Landessender Beromünster: 217 m hoher Gitterturm mit Kabine
+- Absturz bei «Pilot» führt zu «Game Over» mit Ursache, Flugzeit und Strecke. Auch Bäume, Häuser und der Turm sind Hindernisse. «Einfach» weicht aus
+- Tageszeiten Morgen, Mittag und Abend
+- Ton: Motor, Wind, Rollen, Aufsetzen, Abrisswarnung, Kuhglocken und Absturz; Lautstärke in den Einstellungen
+- Schneller: verdeckter Boden wird nicht mehr berechnet, Bäume und Häuser entstehen in kleinen Portionen. Der Messflug zeigt auch die längste Rechenzeit
+- Behoben: Seen in der Ferne flimmerten
+- Roadmap: M10 «Grosse Flotte» mit Jets, A400M, PC-21, Air Race und Fallschirmspringern; Sehenswürdigkeiten von Luzern in M8
+
 ## 0.3.0 – 27.12.2026 (M2, Grosses Gelände)
 
 - Welt von 123 × 123 km: Seetal, Luzern und Pilatus fein, Rigi und Zugersee mittel, Alpen und Jura bis zum Horizont

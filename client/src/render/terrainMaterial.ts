@@ -92,15 +92,17 @@ export function terrainMaterial(runways: Runway[], cache: TileCache, origin: THR
           c = mix(c, mix(vec3(0.165, 0.312, 0.062), vec3(0.235, 0.310, 0.092), crop), smoothstep(35.0, 150.0, px));
           c *= 0.86 + 0.28 * vnoise(p / 47.0);
           float near = 1.0 - smoothstep(120.0, 900.0, dist);
-          c *= 1.0 + near * (0.34 * (vnoise(p / 2.3) - 0.5) + 0.3 * (vnoise(p / 0.6) - 0.5) * (1.0 - smoothstep(20.0, 160.0, dist)));
+          if (near > 0.0) c *= 1.0 + near * (0.34 * (vnoise(p / 2.3) - 0.5) + 0.3 * (vnoise(p / 0.6) - 0.5) * (1.0 - smoothstep(20.0, 160.0, dist)));
           // villages: gardens, yards and, too far away for houses, a pattern of roofs; grey where it is industry
           float built = smoothstep(0.2, 0.35, land.g + (vnoise(p / 13.0) - 0.5) * 0.12), paved = smoothstep(0.65, 0.85, land.g);
+          if (built > 0.0) {
           vec3 garden = mix(vec3(0.150, 0.265, 0.075), vec3(0.330, 0.310, 0.250), smoothstep(0.45, 0.75, vnoise(p / 7.0))) * (0.85 + 0.3 * vnoise(p / 23.0));
           garden = mix(garden, vec3(0.300, 0.295, 0.285) * (0.85 + 0.3 * vnoise(p / 19.0)), paved);
           vec4 roof = cell(p / 21.0);
           vec3 roofs = mix(garden, roof.g > 0.5 ? vec3(0.270, 0.105, 0.065) : vec3(0.300, 0.270, 0.230), step(0.52, roof.r));
           garden = mix(garden, mix(roofs, vec3(0.235, 0.215, 0.140), smoothstep(8.0, 26.0, px)), smoothstep(uFar * 0.86, uFar, dist));
           c = mix(c, garden, built);
+          }
           float strip = 0.0, near2 = 1.0 - smoothstep(20.0, 260.0, dist);
           for (int i = 0; i < ${N}; i++) {
             // the runway: short grass, mown in stripes, worn in the middle and where wheels touch down
@@ -116,16 +118,24 @@ export function terrainMaterial(runways: Runway[], cache: TileCache, origin: THR
           }
           float edge = 0.08 + 0.2 * smoothstep(20.0, 120.0, px);
           float wood = mix(forest(p, slope, high, px), smoothstep(0.5 - edge, 0.5 + edge, land.r + (vnoise(p / 9.0) - 0.5) * 0.3), land.a) * (1.0 - strip);
+          if (wood > 0.0) {
           vec3 trees = vec3(0.030, 0.092, 0.030) * (0.55 + 0.6 * vnoise(p / 9.0) + 0.55 * vnoise(p / 75.0));
           c = mix(c, trees, wood);
+          }
           // up in the mountains: pastures without fields, then rock, and snow above 2700 m
+          if (high > 900.0) {
           float alp = smoothstep(1050.0, 1500.0, high + 160.0 * (vnoise(p / 300.0) - 0.5));
           c = mix(c, vec3(0.150, 0.235, 0.075) * (0.75 + 0.5 * vnoise(p / 38.0)), alp * (1.0 - wood) * (1.0 - strip));
+          }
+          if (slope > 0.35 || high > 1650.0) {
           float rough = 0.3 * (vnoise(p / 18.0) - 0.5) + 0.25 * (vnoise(p / 90.0) - 0.5), up = clamp((high - 1700.0) / 900.0, 0.0, 1.0);
           float bare = smoothstep(0.92, 1.2, slope + rough + up * 0.75);
           c = mix(c, vec3(0.255, 0.250, 0.235) * (0.62 + 0.45 * vnoise(p / vec2(6.0, 14.0)) + 0.35 * vnoise(vec2(high / 22.0, p.x / 260.0))), bare);
+          }
+          if (high > 2300.0) {
           float snow = smoothstep(2550.0, 2950.0, high + 300.0 * (vnoise(p / 160.0) - 0.5) - slope * 420.0);
           c = mix(c, vec3(0.82, 0.87, 0.93), snow);
+          }
           // roads and railway lie on top of everything
           c = mix(c, vec3(0.215, 0.215, 0.220) * (0.92 + 0.16 * vnoise(p / 3.0)), smoothstep(0.22, 0.5, lines.x));
           return mix(c, vec3(0.170, 0.135, 0.110), smoothstep(0.22, 0.5, lines.y));
@@ -143,7 +153,8 @@ export function terrainMaterial(runways: Runway[], cache: TileCache, origin: THR
           float dist = distance(vWorld, cameraPosition), slope = length(gUp.xz) / max(0.1, gUp.y);
           float wet = s.b + (vnoise(p / 11.0) - 0.5) * 0.12;
           gWater = smoothstep(0.47, 0.53, wet);
-          vec3 c = ground(p, slope, dist, vWorld.y, px, land, lines);
+          // open water needs no ground
+          vec3 c = wet > 0.56 ? vec3(0.0) : ground(p, slope, dist, vWorld.y, px, land, lines);
           // reeds and a light strip along the shore
           c = mix(c, vec3(0.33, 0.33, 0.17), smoothstep(0.12, 0.45, wet) * 0.7);
           diffuseColor.rgb = mix(c, mix(vec3(0.10, 0.22, 0.20), vec3(0.012, 0.075, 0.115), smoothstep(0.5, 0.95, wet)), gWater);

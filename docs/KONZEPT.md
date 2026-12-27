@@ -270,12 +270,16 @@ Kein Luftbild, sondern **stilisierte Farben** aus einer Karte der Landnutzung. D
 
 | Ebene | Quelle | Darstellung |
 | --- | --- | --- |
-| Wald, Wiese, Acker, Siedlung, Fels, Wasser | OpenStreetMap | Raster 10 m, eine Klasse pro Zelle, im Shader mit Rauschen gemischt |
+| Wald, Wiese, Acker, Siedlung, Gewerbe | OpenStreetMap | Kern und Ring: eine Klasse pro Höhenpunkt, im Shader mit Rauschen gemischt. Ferne: erfunden, Fels aus der Neigung |
 | Schnee | aus Höhe und Neigung | nach Jahreszeit |
 | Bäume | aus der Waldklasse, fester Zufallswert | Instanzen nahe, Farbfläche fern |
 | Häuser | OpenStreetMap-Grundrisse, vereinfacht zu Quadern mit Dach | Instanzen, nur im Kern |
-| Hauptstrassen, Bahn | OpenStreetMap | Bänder im Bodenshader |
-| Seen | OpenStreetMap | ebene Fläche mit Wellen und Spiegelung des Himmels |
+| Strassen, Bahn | OpenStreetMap | Bänder im Bodenshader, Raster 5 m, nur im Kern |
+| Seen | aus den Höhendaten | ebene Fläche mit Wellen und Spiegelung des Himmels |
+
+**Gemessen in M3**: 91 877 Häuser, 19 828 Strassen- und Gleisabschnitte, 20 395 Flächen, zusammen 3,6 MB. Die Hausform ist aus Grundriss, Art und Lage geschätzt, Höhen stehen nur selten in den Daten.
+
+**Hindernisse**: Bei «Pilot» zählen Häuser, Wald (bis 11 m über Boden) und der Sendeturm als Hindernis. «Einfach» fliegt über Dächer und Baumkronen und wird um den Turm herumgeführt.
 
 ### 5.5 Ausbau: ganze Innerschweiz (M9)
 
@@ -438,6 +442,8 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 | Bild | Screenshots fester Standorte im Headless-Browser |
 
 **Messflug**: `?messflug=1` (oder über die Einstellungen) fliegt in rund vier Minuten eine feste Strecke von Buttwil über die Seen und Luzern zum Pilatus, dreimal so schnell wie ein echtes Flugzeug und ohne dynamische Auflösung. Er schreibt Bildrate, längste Bildzeit, Dreiecke und Speicher ins Overlay. Die Bildrate muss auf echten Geräten gemessen werden. Der Headless-Browser rechnet ohne Grafikkarte und taugt dafür nicht.
+
+**Gemessen am 27.12.2026** (Version 0.3.0, Laptop, Grafik Mittel, 1536 × 701): 53,6 Bilder/s, langsamstes 1 % 25,6, längstes Bild 117 ms, 18 von 14 614 Bildern über 50 ms, 690 000 Dreiecke. Das Ziel aus M2 war damit knapp verfehlt, die Verbesserungen dazu stecken in 0.4.0. Handy noch offen.
 
 ---
 

@@ -76,7 +76,7 @@ export class Survey {
     return [
       `Bildrate     ${r.fps.toFixed(1)} Bilder/s (langsamstes 1 %: ${r.low.toFixed(1)})`,
       `Längstes     ${r.longest.toFixed(0)} ms, ${r.over50} von ${r.frames} Bildern über 50 ms`,
-      `Rechenzeit   ${r.work.toFixed(1)} ms pro Bild`,
+      `Rechenzeit   ${r.work.toFixed(1)} ms pro Bild, höchstens ${s.peak.toFixed(0)} ms`,
       `Höchstwerte  ${(s.triangles / 1000).toFixed(0)}k Dreiecke, ${s.calls} Aufrufe`,
       `Kacheln      ${cache.loaded} geladen, höchstens ${s.waiting} unterwegs, ${s.missing} Bilder ohne feinsten Boden`,
       `Speicher     ${mb(cache.bytes)} Kacheln auf der Grafikkarte${heap ? `, ${mb(heap)} JavaScript` : ''}`,
