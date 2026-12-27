@@ -29,7 +29,7 @@ jobs:
           test "$version" = "$(node -p "require('./desktop/package.json').version")" || { echo "::error::desktop/package.json hat nicht Version $version"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             test "$GITHUB_REF_NAME" = "v$version" || { echo "::error::Tag $GITHUB_REF_NAME passt nicht zu Version $version"; exit 1; }
-            grep -qF "## [$version]" CHANGELOG.md || { echo "::error::Kein Abschnitt $version im CHANGELOG"; exit 1; }
+            grep -qF "## $version " CHANGELOG.md || { echo "::error::Kein Abschnitt $version im CHANGELOG"; exit 1; }
           fi
 
   windows:
@@ -166,8 +166,8 @@ jobs:
           version="${tag#v}"
           # release notes: the section of this version from the CHANGELOG
           awk -v v="$version" '
-            index($0, "## [" v "]") == 1 { on = 1; next }
-            on && /^## \[/ { exit }
+            index($0, "## " v " ") == 1 { on = 1; next }
+            on && /^## / { exit }
             on { print }
           ' CHANGELOG.md > notes.md
           assets=("files/Spidi-Flight-Setup-$version.exe" "files/Spidi-Flight-$version.apk")

@@ -6,8 +6,10 @@ import type { Runway } from '../terrain/runway';
 import { TUNING as T } from '../flight/tuning';
 import { GhostRecorder } from './ghost';
 import { LandingJudge, starsFor, TOUCH_POINT, type LandingScore } from './landing';
+import { parTime, RescueRun } from './rescue';
 import { passRing } from './rings';
 import type { Task } from './tasks';
+import { isHeli } from '../flight/heli';
 
 /** a missed ring costs this much on a course (s) */
 export const PENALTY = 5;
@@ -22,6 +24,7 @@ export interface TaskResult {
 
 /** Fastest level flight at full power (m/s). */
 export function topSpeed(s: AircraftSpec, height = 800) {
+  if (isHeli(s)) return s.rotor.speed;
   const rho = density(height);
   let lo = 20, hi = 150;
   for (let i = 0; i < 40; i++) {
@@ -44,11 +47,12 @@ export function courseLength(t: Task) {
 
 /** Times for three and two stars on a course (s); every finish earns one. */
 export function starTimes(t: Task, s: AircraftSpec): [number, number] {
+  if (t.rescue) return [parTime(t.rescue) * 1.15, parTime(t.rescue) * 1.6];
   const best = courseLength(t) / topSpeed(s);
   return [best * 1.25, best * 1.5];
 }
 
-export type TaskEvent = 'hit' | 'miss' | 'done' | 'failed';
+export type TaskEvent = 'hit' | 'miss' | 'hook' | 'aboard' | 'done' | 'failed';
 
 /** Watches one attempt: call `step` after each tick of the simulation. */
 export class TaskRun {
@@ -63,10 +67,12 @@ export class TaskRun {
   failed = false;
   readonly ghost = new GhostRecorder();
   readonly runway: Runway;
+  readonly rescue: RescueRun | null;
   private judge: LandingJudge;
 
   constructor(readonly task: Task, readonly sim: FlightSim) {
     this.runway = sim.runway;
+    this.rescue = task.rescue ? new RescueRun(task.rescue) : null;
     this.judge = new LandingJudge(sim.runway);
   }
 
@@ -85,7 +91,7 @@ export class TaskRun {
 
   /** where the arrow points */
   target(): Vec3 {
-    const g = this.task.rings[this.next];
+    const g = this.rescue?.target(this.sim.state.pos) ?? this.task.rings[this.next];
     if (g) return g;
     const { runway } = this, along = -runway.spec.length / 2 + TOUCH_POINT, p = runway.world(along);
     return vec3(p.x, runway.surface(along), p.z);
@@ -99,6 +105,11 @@ export class TaskRun {
     if (st.crashed) {
       this.failed = true;
       return 'failed';
+    }
+    if (this.rescue) {
+      const e = this.rescue.step(st, sim.field);
+      if (e === 'aboard') this.splits.push(this.ticks);
+      return e === 'done' ? this.finish(null) : e;
     }
     const ring = task.rings[this.next], pass = ring && passRing(ring, prev.pos, st.pos);
     if (pass) {
@@ -120,7 +131,7 @@ export class TaskRun {
   private finish(landing: LandingScore | null): TaskEvent {
     const { task, missed, time: ticks } = this, [three, two] = starTimes(task, this.sim.spec);
     // on a course the time counts, in the lessons the rings; three missed ones are too many
-    const stars = landing ? starsFor(landing.total) : task.kind === 'rings' ? (missed > task.rings.length / 2 ? 0 : ticks <= three * 60 ? 3 : ticks <= two * 60 ? 2 : 1) : Math.max(0, 3 - missed);
+    const stars = landing ? starsFor(landing.total) : task.kind === 'rings' || task.rescue ? (missed > task.rings.length / 2 ? 0 : ticks <= three * 60 ? 3 : ticks <= two * 60 ? 2 : 1) : Math.max(0, 3 - missed);
     this.result = { ticks, missed, stars, landing };
     return 'done';
   }

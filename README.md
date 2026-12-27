@@ -1,6 +1,6 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-1.0.0-ffcc00)
+![Version](https://img.shields.io/badge/version-1.1.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
@@ -16,6 +16,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | ![Rennen zu zweit](docs/splitscreen.jpg) | ![Cockpit](docs/cockpit.jpg) |
 | **Ringe über dem Hallwilersee** | **Landessender Beromünster** |
 | ![Ringe über dem Hallwilersee](docs/ringe.jpg) | ![Landessender Beromünster](docs/landessender.jpg) |
+| **Rettung mit der Winde** | **Rennen im Netzwerk** |
+| ![Rettung mit der Winde](docs/rettung.jpg) | ![Rennen im Netzwerk](docs/netzwerk.jpg) |
 | **Vierwaldstättersee und Pilatus** | **Dörfer am echten Ort** |
 | ![Vierwaldstättersee und Pilatus](docs/pilatus.jpg) | ![Dorf mit Kirche](docs/dorf.jpg) |
 
@@ -41,6 +43,7 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 - **Flugschule**: acht kurze Lektionen, von «Geradeaus» bis «Landen bei Seitenwind».
 - **Ringe auf Zeit**: drei Parcours mit Sternen, Zwischenzeiten und dem Geist deiner Bestzeit.
 - **Landewertung**: bis zu 100 Punkte für Sinkrate, Mittellinie, Aufsetzpunkt, Schräglage und Hüpfer.
+- **Rettungseinsätze**: Mit dem Helikopter holst du Wanderer am Lindenberg und am Pilatus ab, mit der Winde oder durch Landen daneben.
 - **Zu zweit**: Rennen oder freier Flug im geteilten Bildschirm, jeder mit eigenem Flugzeug und eigener Steuerung.
 - **Im Netzwerk**: bis zu acht Flugzeuge im Heimnetz, ein oder zwei Spieler pro Gerät, als Rennen oder zum gemeinsamen Fliegen.
 - **Rangliste**: für jeden Parcours und jede Landung, pro Flugzeug und Steuerung. Der Server fliegt jedes Ergebnis nach, bevor es zählt.
@@ -56,6 +59,7 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | Piper L-4 HB-ODH | Oldtimer mit Spornrad, langsam und leicht |
 | PC-6 «Felix» | Turbo Porter der Schweizer Luftwaffe, startet fast aus dem Stand |
 | Kunstflugzeug | klein, stark und wendig, für Ringe und Rennen |
+| Rettungshelikopter | schwebt, dreht auf der Stelle und hat eine Winde |
 
 ![Kunstflugzeug](docs/kunstflugzeug.jpg)
 
@@ -73,6 +77,9 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | Umsehen | Maus ziehen | – | rechter Stick | rechter Stick |
 | Neustart | Rücktaste | `1` | Select | Back |
 | Pause | `Esc` | `Esc` | Start | Start |
+
+**Helikopter**: Der Stick (Pfeile, `W` `A` `S` `D`) fliegt vorwärts und dreht, Gas steigt und sinkt, das Seitenruder schiebt seitwärts, die
+Bremse hält an. Boost halten lässt das Seil der Winde hinunter, loslassen zieht es ein. Ohne Hände bleibt er bei «Einfach» in der Luft stehen.
 
 Wer allein fliegt, kann beide Tastensätze benutzen. In der Lobby für zwei tritt bei, wer `Enter`, Leertaste oder ✕ / A drückt.
 Auf **Handy und Tablet** erscheinen ein Stick, ein Gashebel und Tasten für Klappen und Bremse. In den Einstellungen lässt sich

@@ -35,7 +35,7 @@ export async function requestTilt(): Promise<boolean> {
  */
 export class TouchControls {
   /** stick: x right, y up; gas −1..1 */
-  readonly state = { x: 0, y: 0, gas: 0, brake: false };
+  readonly state = { x: 0, y: 0, gas: 0, brake: false, flaps: false };
   private pressed = new Set<TouchAction>();
   private root = document.createElement('div');
   /** tilt that counts as «stick released» */
@@ -99,18 +99,26 @@ export class TouchControls {
         knob.style.transform = `translate(${this.state.x * 48}px, ${-this.state.y * 48}px)`;
       });
     }
-    const brake = q('brake'), hold = (down: boolean) => {
-      this.state.brake = down;
-      brake.classList.toggle('on', down);
-    };
-    brake.addEventListener('pointerdown', (e) => {
-      brake.setPointerCapture(e.pointerId);
-      hold(true);
-    });
-    for (const end of ['pointerup', 'pointercancel']) brake.addEventListener(end, () => hold(false));
+    for (const k of ['brake', 'flaps'] as const) {
+      const button = q(k), hold = (down: boolean) => {
+        this.state[k] = down;
+        button.classList.toggle('on', down);
+      };
+      button.addEventListener('pointerdown', (e) => {
+        button.setPointerCapture(e.pointerId);
+        hold(true);
+      });
+      for (const end of ['pointerup', 'pointercancel']) button.addEventListener(end, () => hold(false));
+    }
     for (const a of ['flaps', 'camera', 'pause'] as const) q(a).addEventListener('pointerdown', () => this.pressed.add(a));
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
     document.body.classList.add('touch-on');
+  }
+
+  /** Names of the buttons for a helicopter. */
+  helicopter() {
+    this.root.querySelector('[data-t="flaps"]')!.textContent = 'Winde';
+    this.root.querySelectorAll('.touch-lever small').forEach((e, i) => (e.textContent = i ? 'sinken' : 'steigen'));
   }
 
   /** True once per tap. */

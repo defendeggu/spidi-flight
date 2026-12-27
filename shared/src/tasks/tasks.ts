@@ -1,11 +1,13 @@
+import type { AircraftSpec } from '../aircraft/spec';
 import type { FlightMode, StartPlace } from '../sim/sim';
 import { DEG, vec3, type Vec3 } from '../math';
 import type { Runway } from '../terrain/runway';
 import { TOWER } from '../terrain/landuse';
 import { GLIDE, GLIDE_END } from '../flight/assist';
+import type { RescuePlan } from './rescue';
 import { ringsAlong, type Ring } from './rings';
 
-export type TaskKind = 'lesson' | 'rings' | 'landing';
+export type TaskKind = 'lesson' | 'rings' | 'landing' | 'rescue';
 
 export interface Task {
   id: string;
@@ -19,6 +21,8 @@ export interface Task {
   rings: Ring[];
   /** ends with a landing on `runway`; the rings before it only show the way */
   land: boolean;
+  /** only for the helicopter */
+  rescue?: RescuePlan;
   /** wind from the left across the runway (m/s) */
   crosswind: number;
   hint: Record<FlightMode, string>;
@@ -26,6 +30,11 @@ export interface Task {
 
 type Point = readonly [number, number, number];
 const BOTH: readonly FlightMode[] = ['easy', 'pilot'];
+
+/** Is this aircraft made for the task? Helicopters fly rescues and rings, all others everything else. */
+export const fits = (t: Task, s: AircraftSpec) => (s.rotor ? t.kind === 'rescue' || t.kind === 'rings' : t.kind !== 'rescue');
+/** The time counts, and the ghost of the best flight comes along. */
+export const timed = (t: Task) => t.kind === 'rings' || t.kind === 'rescue';
 
 /** All tasks. The heights are fixed numbers, so that they do not depend on tiles that are loaded. */
 export function createTasks(runways: readonly Runway[]): Task[] {
@@ -114,6 +123,24 @@ export function createTasks(runways: readonly Runway[]): Task[] {
       info: `Anflug aus 3 km, ${field(id).spec.length} m Gras`, start: approach(field(id), 3000, -180, 15),
       hint: { easy: 'Auf die Piste zielen, langsamer halten bis zum Stillstand.', pilot: 'Zwei weisse und zwei rote Lichter: Der Gleitweg stimmt.' },
     })),
+    ...rescues(buttwil),
+  ];
+}
+
+/** Five rescues at the Lindenberg and the Pilatus. Nobody is hurt: people are tired, late or stuck. */
+function rescues(buttwil: Runway): Task[] {
+  const beside = buttwil.world(0, 45), field = vec3(beside.x, buttwil.surface(0), beside.z), alp = vec3(1200, 1193, 16400);
+  const one = (id: string, name: string, info: string, pad: Vec3, people: Vec3[], easy: string): Task => ({
+    id, kind: 'rescue', name, info, modes: BOTH, runway: 'buttwil', rings: [], land: false, crosswind: 0, rescue: { people, pad },
+    start: { x: pad.x, y: pad.y + 16, z: pad.z, heading: Math.atan2(people[0].x - pad.x, -(people[0].z - pad.z)) },
+    hint: { easy, pilot: 'Winde (Enter oder ✕) halten lässt das Seil hinunter, loslassen zieht es ein.' },
+  });
+  return [
+    one('rescue-hike', 'Müde Beine', 'Lindenberg: Jemand mag nicht mehr zurücklaufen', field, [vec3(4600, 822, -11450)], 'Hinfliegen, daneben landen und kurz warten. Dann zurück zum Landeplatz.'),
+    one('rescue-wood', 'Lichtung im Wald', 'Lindenberg: vom Weg abgekommen, landen geht nicht', field, [vec3(4146, 815, -12444)], 'Über der Person schweben und die Winde halten (Enter oder ✕), bis jemand angehängt ist.'),
+    one('rescue-esel', 'Letzte Bahn verpasst', 'Pilatus: Auf dem Esel wartet jemand am Gipfel', alp, [vec3(200, 2115, 17050)], 'Zuerst hoch hinauf, dann über dem Gipfel das Seil hinunterlassen.'),
+    one('rescue-ridge', 'Nebel am Grat', 'Pilatus: je eine Person auf Tomlishorn und Widderfeld', alp, [vec3(-925, 2123, 17650), vec3(-1875, 2071, 18100)], 'Zwei Gipfel, zwei Personen. Der Pfeil zeigt immer zur nächsten.'),
+    one('rescue-alps', 'Gewitter im Anzug', 'Pilatus: drei Alpen, drei Personen', alp, [vec3(-650, 1422, 16200), vec3(-200, 1848, 17650), vec3(650, 1969, 16975)], 'Auf den Alpen kannst du landen, am Steilhang hilft die Winde.'),
   ];
 }
 

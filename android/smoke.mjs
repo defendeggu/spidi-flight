@@ -128,6 +128,11 @@ try {
   console.log(`FEHLER: ${e.message}`);
   try {
     shot('fehler');
+    // why did the app or its page go away: reasons kept by the system, memory, and what it did to the app
+    console.log(adb('shell', 'dumpsys', 'activity', 'exit-info', APP).slice(0, 5000));
+    console.log(adb('shell', 'cat', '/proc/meminfo').split('\n').slice(0, 5).join('\n'));
+    const system = adb('logcat', '-d', '-b', 'system,main,events,crash').split('\n');
+    console.log(system.filter((l) => /lmkd|lowmemorykiller|am_(kill|proc_died|crash|anr|low_memory)|wm_(relaunch|destroy|finish)\w*|Killing \d+|SandboxedProcess|SpidiFlight|Fatal signal/.test(l)).slice(-80).join('\n'));
     console.log(adb('logcat', '-d', '-s', 'SpidiFlight', 'chromium', 'AndroidRuntime').slice(-6000));
     console.log(adb('logcat', '-d', '-t', '300', '*:W').slice(-12_000));
   } catch {

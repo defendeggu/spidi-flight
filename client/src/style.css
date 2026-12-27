@@ -475,3 +475,6 @@ button.go { font-weight: 700; border-color: #ff9a9a; background: linear-gradient
 .pair { display: flex; flex-wrap: wrap; gap: 8px; }
 .panel.wide > .toggle, .panel.wide > .cards { margin: 4px 0; }
 .panel.over > .menu, .menu .panel > .menu { margin-top: 10px; }
+.rope { position: absolute; right: 18px; bottom: 122px; padding: 6px 12px; background: var(--panel); border-radius: 6px; font-weight: bold; }
+.rope:empty { display: none; }
+.touch-on .rope { right: 50%; transform: translateX(50%); bottom: 18px; }

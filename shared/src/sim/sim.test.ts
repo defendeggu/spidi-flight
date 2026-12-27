@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIRCRAFT, TRAINER } from '../aircraft/index';
+import { PLANES, TRAINER } from '../aircraft/index';
 import { NO_INPUT, type PlayerInput } from '../flight/assist';
 import { DT, stepFlight } from '../flight/model';
 import { attitude, DEG, quatFromAttitude, vec3 } from '../math';
@@ -9,7 +9,7 @@ import { CircuitBot } from './bot';
 import { FlightSim, startState } from './sim';
 
 const { index, field, runway } = loadTestField();
-const planes = AIRCRAFT.map((a) => [a.id, a] as const);
+const planes = PLANES.map((a) => [a.id, a] as const);
 
 /** seeded random numbers */
 function random(seed: number) {

@@ -1,5 +1,6 @@
 import type { AircraftSpec } from '../aircraft/spec';
 import { assist, type PlayerInput } from '../flight/assist';
+import { hoverPower, isHeli } from '../flight/heli';
 import { airData, density, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
 import { TUNING as T } from '../flight/tuning';
 import { clamp, copy3, quatFromAttitude, rotate, vec3, type Vec3 } from '../math';
@@ -32,8 +33,8 @@ export function startPlace(place: StartPlace, nr = 0) {
 export function startState(s: AircraftSpec, place: StartPlace, field: HeightField, runway: Runway, nr = 0): FlightState {
   const base = { rate: vec3(), flaps: 0, crashed: false, touchdown: -1, airTicks: 0 };
   if (place !== 'runway') {
-    const { x, y, z, heading } = startPlace(place, nr), v = stallSpeed(s, density(y)) * T.easyCruise;
-    return { ...base, pos: vec3(x, y, z), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: 0.5, onGround: false };
+    const { x, y, z, heading } = startPlace(place, nr), v = !isHeli(s) ? stallSpeed(s, density(y)) * T.easyCruise : place === 'air' ? 30 : 0;
+    return { ...base, pos: vec3(x, y, z), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: isHeli(s) ? hoverPower(s, y) : 0.5, onGround: false };
   }
   const from = -runway.spec.length / 2 + 25 + 24 * nr, p = runway.world(from), ahead = runway.world(from + 10);
   const y = field.heightAt(p.x, p.z), slope = Math.atan2(field.heightAt(ahead.x, ahead.z) - y, 10);
@@ -69,7 +70,7 @@ export class FlightSim {
   restart() {
     this.state = startState(this.spec, this.place, this.field, this.runway, this.nr);
     this.prev = this.copy();
-    this.throttle = this.place === 'runway' ? 0 : 0.6;
+    this.throttle = this.place === 'runway' ? 0 : isHeli(this.spec) ? hoverPower(this.spec, this.state.pos.y) : 0.6;
     this.turned = 1e9;
     this.log = [];
     this.flown = { ticks: 0, metres: 0 };
@@ -86,8 +87,9 @@ export class FlightSim {
     if (this.log.length < LOG_MAX) this.log.push(packed);
     if (this.mode === 'easy') this.fly(assist(this.state, this.spec, this.env, input));
     else {
-      this.throttle = input.boost ? 1 : clamp(this.throttle + input.gas * 0.6 / 60, 0, 1);
-      this.fly({ roll: input.roll, pitch: input.pitch, yaw: input.yaw, throttle: this.throttle, flaps: input.flaps / 2, brake: input.brake });
+      const heli = isHeli(this.spec);
+      this.throttle = input.boost && !heli ? 1 : clamp(this.throttle + input.gas * 0.6 / 60, 0, 1);
+      this.fly({ roll: input.roll, pitch: input.pitch, yaw: input.yaw, throttle: this.throttle, flaps: heli ? Number(input.boost) : input.flaps / 2, brake: input.brake });
     }
   }
 
@@ -122,6 +124,6 @@ export class FlightSim {
   /** Values for the instruments. */
   info() {
     const st = this.state, air = airData(st, this.env.wind), vs = stallSpeed(this.spec, density(st.pos.y), st.flaps);
-    return { ...air, stall: vs, warning: !st.onGround && (air.speed < vs * 1.08 || air.alpha > this.spec.clMax / 6), edge: this.field.edge(st.pos.x, st.pos.z) };
+    return { ...air, stall: vs, warning: !isHeli(this.spec) && !st.onGround && (air.speed < vs * 1.08 || air.alpha > this.spec.clMax / 6), edge: this.field.edge(st.pos.x, st.pos.z) };
   }
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ghostAt, TOUCH_POINT, type AircraftSpec, type TaskRun } from '@spidi-flight/shared';
-import { AircraftModel } from './aircraftModel';
+import { createModel, type Model } from './model';
 
 const NEXT = new THREE.Color(0xffc21a), LATER = new THREE.Color(0xf4f8ff), HIT = new THREE.Color(0x3fd07a), MISS = new THREE.Color(0xff3b3b);
 /** a passed ring grows and disappears within (s) */
@@ -10,7 +10,7 @@ const FADE = 0.7;
 export class RingView {
   readonly group = new THREE.Group();
   private rings: THREE.InstancedMesh | null = null;
-  private ghost: AircraftModel | null = null;
+  private ghost: Model | null = null;
   private since: number[] = [];
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -36,7 +36,7 @@ export class RingView {
       this.group.add(mark);
     }
     if (best) {
-      this.ghost = new AircraftModel(spec);
+      this.ghost = createModel(spec);
       this.ghost.root.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         const pale = (m: THREE.Material) => {

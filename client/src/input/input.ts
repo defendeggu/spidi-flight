@@ -35,6 +35,8 @@ export class FlightInput {
   /** camera look from the right stick or the mouse */
   look = { x: 0, y: 0 };
   flaps = 0;
+  /** a helicopter: boost is the winch, on the screen the button of the flaps */
+  winch = false;
   /** «slower» is held */
   slow = false;
   /** off while a menu is open */
@@ -141,7 +143,7 @@ export class FlightInput {
       roll += expo(s.x);
       pitch += expo(s.y);
       gas += s.gas;
-      boost ||= s.gas > 0.95 && !pilot;
+      boost ||= this.winch ? s.flaps : s.gas > 0.95 && !pilot;
       brake ||= s.brake;
       if (t.take('flaps')) this.flaps = (this.flaps + 1) % 3;
       for (const a of ['camera', 'pause'] as const) if (t.take(a)) this.fired.add(a);

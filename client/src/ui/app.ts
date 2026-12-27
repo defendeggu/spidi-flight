@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIRCRAFT, badgesOf, createTasks, encodeInputs, PHYSICS, ranked, startState, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun } from '@spidi-flight/shared';
+import { AIRCRAFT, badgesOf, createTasks, encodeInputs, fits, PHYSICS, ranked, startState, timed, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FreeCamera } from '../camera/freeCamera';
 import { Flight, type Crash, type Outcome, type Player } from '../game/flight';
@@ -13,7 +13,7 @@ import { NetRace } from '../net/netRace';
 import { Seats } from '../input/seats';
 import { ALL_DEVICES } from '../input/input';
 import { isTouchDevice, requestTilt, TouchControls } from '../input/touch';
-import { AircraftModel } from '../render/aircraftModel';
+import { createModel, type Model } from '../render/model';
 import { RenderScale } from '../render/renderScale';
 import { World } from '../render/world';
 import { layout, renderViewports, setRenderScale, targetFps, viewAspect } from '../renderer';
@@ -45,7 +45,7 @@ const CAUSES: Record<CrashCause, string> = {
   trees: 'Die Bäume waren höher als du.', house: 'Da stand ein Haus im Weg.', tower: 'Der Sendeturm stand im Weg.',
 };
 
-const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe auf Zeit'], ['landing', 'Landewertung']];
+const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe auf Zeit'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter']];
 const PARTS: [LandingPart, string, number][] = [['sink', 'Sinkrate', 40], ['centre', 'Mittellinie', 20], ['point', 'Aufsetzpunkt', 20], ['straight', 'Schräglage und Schieben', 10], ['bounces', 'Hüpfer', 10]];
 const stars = (n: number) => html`<span class="stars">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
 
@@ -85,7 +85,7 @@ export class App {
   /** computing time of the last picture (ms) */
   private work = 0;
   /** the chosen aircraft, parked on the runway behind the menu */
-  private parked: { id: string; model: AircraftModel } | null = null;
+  private parked: { id: string; model: Model } | null = null;
   private map: MiniMap | null = null;
   private scale = new RenderScale(targetFps);
   screen: Screen = 'main';
@@ -190,8 +190,8 @@ export class App {
     this.menu();
     const { mode, aircraft } = this.prefs;
     const card = (t: Task) => {
-      const best = this.results.best(t.id, mode, aircraft), ok = t.modes.includes(mode);
-      const note = !ok ? 'nur mit «Pilot»' : t.kind === 'lesson' || !best ? t.info : t.kind === 'rings' ? `Bestzeit ${clock(best.ticks)}` : `Bestwert ${best.points} Punkte`;
+      const best = this.results.best(t.id, mode, t.rescue ? 'helicopter' : aircraft), wings = fits(t, this.plane()) || !!t.rescue, ok = t.modes.includes(mode) && wings;
+      const note = !wings ? 'nicht mit dem Helikopter' : !ok ? 'nur mit «Pilot»' : t.kind === 'lesson' || !best ? t.info : timed(t) ? `Bestzeit ${clock(best.ticks)}` : `Bestwert ${best.points} Punkte`;
       return html`<button class="card" data-a="task" data-id="${t.id}" ${!ok && 'disabled'}><b>${t.name}</b>${stars(this.earned(t.id))}<small>${note}</small></button>`;
     };
     this.show('tasks', html`<div class="panel wide tasks"><h2>Aufgaben</h2>${this.modes()}${this.planes()}
@@ -215,7 +215,7 @@ export class App {
 
   /** A ghost from the ranking: the same task, aircraft and controls. */
   challenge(task: Task, aircraft: string, mode: FlightMode, name: string, best: Best) {
-    Object.assign(this.prefs, { aircraft, mode });
+    Object.assign(this.prefs, task.rescue ? { mode } : { aircraft, mode });
     savePrefs(this.prefs);
     this.players = [];
     this.task = task;
@@ -229,8 +229,8 @@ export class App {
     this.ui.classList.add('dim');
     this.show('result', html`<div class="menu"><div class="panel over"><h2>${praise}</h2><div class="result-stars">${stars(r.stars)}</div>
       <p><b>${task.name}</b>${o.record && before ? ' · neue Bestleistung' : ''}</p>
-      ${r.landing ? this.landing(r.landing) : html`<p class="hint">${r.missed ? `${r.missed} Ringe verfehlt` : 'Alle Ringe getroffen'}${task.kind === 'rings' ? ` · Zeit ${clock(r.ticks)}` : ''}</p>`}
-      ${task.kind === 'rings' && before && html`<p class="hint">${this.rival ? this.rival.name : 'Bisher'} ${clock(before.ticks)}</p>`}
+      ${r.landing ? this.landing(r.landing) : task.rescue ? html`<p class="hint">Alle in Sicherheit · Zeit ${clock(r.ticks)}</p>` : html`<p class="hint">${r.missed ? `${r.missed} Ringe verfehlt` : 'Alle Ringe getroffen'}${task.kind === 'rings' ? ` · Zeit ${clock(r.ticks)}` : ''}</p>`}
+      ${timed(task) && before && html`<p class="hint">${this.rival ? this.rival.name : 'Bisher'} ${clock(before.ticks)}</p>`}
       ${ranked(task) && html`<p class="hint" id="rank"></p>`}
       <div class="menu">${follows && r.stars > 0 && html`<button class="big" data-a="task" data-id="${next.id}" autofocus>Weiter: ${next.name}</button>`}
         <button class="big ${follows && r.stars > 0 ? 'secondary' : ''}" data-a="fly">Nochmals</button><button class="big secondary" data-a="tasks">Aufgaben</button></div></div></div>`);
@@ -255,7 +255,7 @@ export class App {
     const w = this.world!, spec = this.plane(), id = `${spec.id} ${this.prefs.start} ${this.profiles.active?.livery ?? 0}`;
     if (this.parked?.id === id) return;
     this.unpark();
-    const model = new AircraftModel(spec, this.profiles.active?.livery), st = startState(spec, 'runway', w.terrain.field, this.home());
+    const model = createModel(spec, this.profiles.active?.livery), st = startState(spec, 'runway', w.terrain.field, this.home());
     model.root.position.set(st.pos.x, st.pos.y, st.pos.z);
     model.root.quaternion.set(st.q.x, st.q.y, st.q.z, st.q.w);
     w.scene.add(model.root);

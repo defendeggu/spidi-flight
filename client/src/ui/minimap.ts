@@ -68,6 +68,18 @@ export class MiniMap {
       g.fill();
       g.stroke();
     });
+    if (run?.rescue) {
+      const { rescue } = run, { pad, people } = rescue.plan;
+      for (const [p, colour] of [[pad, '#fff'], ...people.flatMap((p, i) => (rescue.where[i] === 'waiting' ? [[p, '#ffc21a'] as const] : []))] as const) {
+        g.fillStyle = colour;
+        g.strokeStyle = '#12305f';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(...at(p.x, p.z), 8, 0, 7);
+        g.fill();
+        g.stroke();
+      }
+    }
     const [tx, tz] = at(TOWER.x, TOWER.z);
     g.fillStyle = '#c23127';
     g.strokeStyle = '#fff';
