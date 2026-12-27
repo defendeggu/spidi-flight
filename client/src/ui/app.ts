@@ -44,9 +44,10 @@ const VOLUMES: [number, string][] = [[0, 'Aus'], [0.3, 'Leise'], [0.6, 'Normal']
 const CAUSES: Record<CrashCause, string> = {
   ground: 'Du bist in den Boden geflogen.', water: 'Du bist im Wasser gelandet.', hard: 'Die Landung war zu hart.',
   trees: 'Die Bäume waren höher als du.', house: 'Da stand ein Haus im Weg.', tower: 'Der Sendeturm stand im Weg.',
+  gear: 'Das Fahrwerk war noch eingezogen.',
 };
 
-const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe auf Zeit'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter'], ['soar', 'Segelflug'], ['tour', 'Rundflug mit Fotos']];
+const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe auf Zeit'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter'], ['soar', 'Segelflug'], ['tour', 'Rundflug mit Fotos'], ['drop', 'Fallschirmspringer']];
 const PARTS: [LandingPart, string, number][] = [['sink', 'Sinkrate', 40], ['centre', 'Mittellinie', 20], ['point', 'Aufsetzpunkt', 20], ['straight', 'Schräglage und Schieben', 10], ['bounces', 'Hüpfer', 10]];
 const stars = (n: number) => html`<span class="stars">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
 

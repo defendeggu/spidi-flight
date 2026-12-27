@@ -103,7 +103,7 @@ describe('jet engines and wheels', () => {
   it('«Pilot»: landing with the wheels in ends on the belly', () => {
     const r = on('emmen'), t = tasks.find((t) => t.id === 'land-emmen')!, sim = new FlightSim(PC21, 'pilot', t.start, field, r), bot = new CircuitBot(PC21, sim.env, r);
     bot.phase = 'final';
-    for (let i = 0; i < 200 * 60 && !sim.state.crashed && bot.phase !== 'done'; i++) sim.fly({ ...bot.step(sim.state), gear: false });
+    for (let i = 0; i < 200 * 60 && !sim.state.crashed && (bot.phase as string) !== 'done'; i++) sim.fly({ ...bot.step(sim.state), gear: false });
     expect(sim.state.cause).toBe('gear');
   });
 
