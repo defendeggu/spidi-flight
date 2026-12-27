@@ -107,7 +107,7 @@ export function createTasks(runways: readonly Runway[]): Task[] {
     {
       ...base, id: 'tower', kind: 'rings', name: 'Landessender', info: 'Eine Runde um den Sendeturm Beromünster', runway: 'beromuenster',
       ...path(around(55, 1500, 860), [around(88, 1020, 870), around(122, 840, 890), around(158, 780, 905), around(194, 760, 915), around(230, 760, 925), around(266, 760, 935), around(302, 760, 935), around(338, 770, 925), around(14, 800, 910), [-5250, 870, -6890], [-4450, 815, -6640]], 30),
-      hint: { easy: 'Der Turm bleibt immer rechts von dir.', pilot: 'Der Turm bleibt immer rechts von dir..' },
+      hint: { easy: 'Der Turm bleibt immer rechts von dir.', pilot: 'Der Turm bleibt immer rechts von dir.' },
     },
     ...(['buttwil', 'beromuenster'] as const).map((id): Task => ({
       ...base, id: `land-${id}`, kind: 'landing', name: field(id).spec.name.replace('Flugplatz ', ''), runway: id, land: true, rings: [],

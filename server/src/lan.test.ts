@@ -21,7 +21,7 @@ describe('home network', () => {
 
 describe('server for the home network only', () => {
   // also without TRUST_PROXY: a forgotten setting must not open the game
-  const app = createApp({ staticDir: '/nirgends' });
+  const app = createApp({ dataDir: '/nirgends', staticDir: '/nirgends' });
   let port = 0;
   beforeAll(async () => {
     await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
