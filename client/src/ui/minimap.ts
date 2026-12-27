@@ -1,43 +1,58 @@
 import type { HeightField, Runway } from '@spidi-flight/shared';
 
 const SIZE = 150;
+/** width of the shown part, and size of a point of the relief (m) */
+const VIEW = 22000;
+const POINT = 110;
 
-/** Small map: shaded relief, lakes, airfield and the own aircraft; north is up. */
+/** Small map: shaded relief with lakes and airfield, moves along with the aircraft; north is up. */
 export class MiniMap {
   readonly canvas = document.createElement('canvas');
   private back = document.createElement('canvas');
+  private x0: number;
+  private z0: number;
 
-  constructor(private field: HeightField, private runway: Runway) {
+  constructor(field: HeightField, private runway: Runway) {
     this.canvas.className = 'minimap';
-    for (const c of [this.canvas, this.back]) c.width = c.height = SIZE;
-    const g = this.back.getContext('2d')!, img = g.createImageData(SIZE, SIZE), b = field.bounds, step = (b.x1 - b.x0) / SIZE;
-    for (let j = 0, i = 0; j < SIZE; j++)
-      for (let k = 0; k < SIZE; k++, i += 4) {
-        const x = b.x0 + (k + 0.5) * step, z = b.z0 + (j + 0.5) * step, water = field.isWater(x, z), n = field.normalAt(x, z, 60);
-        const light = 0.62 + 0.5 * (n.y * 0.7 - n.x * 1.6 - n.z * 1.6), h = (field.groundAt(x, z) - 400) / 500;
-        const c = water ? [58, 140, 200] : [(110 + 70 * h) * light, (165 + 20 * h) * light, 90 * light];
-        img.data.set([...c, 255], i);
+    this.canvas.width = this.canvas.height = SIZE * 2;
+    const b = field.bounds, w = (this.back.width = Math.ceil((b.x1 - b.x0) / POINT)), h = (this.back.height = Math.ceil((b.z1 - b.z0) / POINT));
+    this.x0 = b.x0;
+    this.z0 = b.z0;
+    const g = this.back.getContext('2d')!, img = g.createImageData(w, h), clamp = (v: number) => Math.max(0, Math.min(1, v));
+    for (let j = 0, i = 0; j < h; j++)
+      for (let k = 0; k < w; k++, i += 4) {
+        const x = b.x0 + (k + 0.5) * POINT, z = b.z0 + (j + 0.5) * POINT;
+        if (field.isWater(x, z)) {
+          img.data.set([58, 140, 200, 255], i);
+          continue;
+        }
+        const h0 = field.groundAt(x, z), nx = (h0 - field.groundAt(x + POINT, z)) / POINT, nz = (h0 - field.groundAt(x, z + POINT)) / POINT;
+        const light = Math.max(0.35, 1 - (nx + nz) * 0.9), t = clamp((h0 - 400) / 900), s = clamp((h0 - 1500) / 1300);
+        const mix = (a: number, m: number, c: number) => (a + (m - a) * t + (c - m) * s) * light;
+        img.data.set([mix(112, 176, 235), mix(168, 178, 238), mix(86, 110, 242), 255], i);
       }
     g.putImageData(img, 0, 0);
   }
 
-  private at(x: number, z: number): [number, number] {
-    const b = this.field.bounds;
-    return [((x - b.x0) / (b.x1 - b.x0)) * SIZE, ((z - b.z0) / (b.z1 - b.z0)) * SIZE];
-  }
-
   draw(x: number, z: number, heading: number) {
-    const g = this.canvas.getContext('2d')!, { runway } = this;
-    g.drawImage(this.back, 0, 0);
-    g.strokeStyle = '#fff';
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(...this.at(runway.world(-450).x, runway.world(-450).z));
-    g.lineTo(...this.at(runway.world(450).x, runway.world(450).z));
-    g.stroke();
+    const g = this.canvas.getContext('2d')!, S = SIZE * 2, k = S / VIEW, { runway } = this, half = VIEW / 2, at = (px: number, pz: number): [number, number] => [(px - x + half) * k, (pz - z + half) * k];
+    g.fillStyle = '#c3d9ea';
+    g.fillRect(0, 0, S, S);
+    g.drawImage(this.back, (x - half - this.x0) / POINT, (z - half - this.z0) / POINT, VIEW / POINT, VIEW / POINT, 0, 0, S, S);
+    const a = runway.world(-600), b = runway.world(600);
+    g.lineCap = 'round';
+    for (const [w, c] of [[9, '#1b3f86'], [5, '#fff']] as const) {
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(...at(a.x, a.z));
+      g.lineTo(...at(b.x, b.z));
+      g.stroke();
+    }
     g.save();
-    g.translate(...this.at(x, z));
+    g.translate(S / 2, S / 2);
     g.rotate(heading);
+    g.scale(2, 2);
     g.fillStyle = '#ff3b3b';
     g.strokeStyle = '#fff';
     g.lineWidth = 1.5;

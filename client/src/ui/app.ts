@@ -23,7 +23,7 @@ export class App {
   private ui = document.getElementById('ui')!;
   private hud = document.getElementById('hud')!;
   private prefs = loadPrefs();
-  private camera = new THREE.PerspectiveCamera(55, viewAspect(), 1, 24000);
+  private camera = new THREE.PerspectiveCamera(55, viewAspect(), 1.5, 160000);
   private world: World | null = null;
   private free: FreeCamera | null = null;
   private flight: Flight | null = null;
@@ -179,7 +179,9 @@ export class App {
 
   private frame(dt: number, time: number) {
     const w = this.world!;
-    if (this.flight) this.flight.frame(dt);
+    // physics waits for its tiles instead of guessing heights
+    const st = this.flight?.sim.state, ready = w.stream(st?.pos ?? this.camera.position, st?.vel ?? { x: 0, z: 0 });
+    if (this.flight) this.flight.frame(dt, ready);
     else if (this.free) this.free.update(dt);
     else {
       // menu: slow circle around the parked aircraft, which stands on the right half of the picture
