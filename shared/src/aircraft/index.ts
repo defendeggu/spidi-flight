@@ -33,5 +33,15 @@ export const PORTER: AircraftSpec = {
   hull: [{ x: -7.8, y: 0.95, z: 0 }, { x: 7.8, y: 0.95, z: 0 }, { x: 0, y: -0.7, z: -4.6 }],
 };
 
-export const AIRCRAFT = [TRAINER, PIPER, PORTER] as const;
+/** Small low-wing aerobatic aircraft, for rings and races. */
+export const AEROBAT: AircraftSpec = {
+  id: 'aerobat', name: 'Kunstflugzeug', info: 'Wendig und stark, für Ringe und Rennen',
+  mass: 800, wingArea: 10.5, aspect: 5.5, oswald: 0.78, cd0: 0.03, clMax: 1.6, clMaxFlaps: 1.6, cdFlaps: 0,
+  power: 235000, eta: 0.78, thrustMax: 4800,
+  rollRate: 230 * DEG, pitchRate: 80 * DEG, yawRate: 32 * DEG, easyBank: 62 * DEG,
+  wheels: [{ x: -0.95, y: -1.15, z: -0.6 }, { x: 0.95, y: -1.15, z: -0.6 }, { x: 0, y: -0.3, z: 4 }],
+  hull: [{ x: -3.7, y: -0.1, z: 0 }, { x: 3.7, y: -0.1, z: 0 }, { x: 0, y: -0.55, z: -2 }],
+};
+
+export const AIRCRAFT = [TRAINER, PIPER, PORTER, AEROBAT] as const;
 export const aircraftById = (id: string) => AIRCRAFT.find((a) => a.id === id);

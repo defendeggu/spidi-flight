@@ -15,14 +15,15 @@ export type StartPlace = 'air' | 'runway' | (Vec3 & { heading: number });
 export const EDGE_WARN = 700;
 const EDGE_TURN = 120;
 
-export function startState(s: AircraftSpec, place: StartPlace, field: HeightField, runway: Runway): FlightState {
+/** `nr`: place of the player in a group, 0 = first */
+export function startState(s: AircraftSpec, place: StartPlace, field: HeightField, runway: Runway, nr = 0): FlightState {
   const base = { rate: vec3(), flaps: 0, crashed: false, touchdown: -1, airTicks: 0 };
   if (place !== 'runway') {
     // over the northern end of the lake, looking south along it
     const { x, y, z, heading } = place === 'air' ? { x: -3650, y: 850, z: -18600, heading: 2.75 } : place, v = stallSpeed(s, density(y)) * T.easyCruise;
-    return { ...base, pos: vec3(x, y, z), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: 0.5, onGround: false };
+    return { ...base, pos: vec3(x + Math.cos(heading) * 28 * nr, y, z + Math.sin(heading) * 28 * nr), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: 0.5, onGround: false };
   }
-  const p = runway.world(-runway.spec.length / 2 + 25), ahead = runway.world(-runway.spec.length / 2 + 35);
+  const from = -runway.spec.length / 2 + 25 + 24 * nr, p = runway.world(from), ahead = runway.world(from + 10);
   const y = field.heightAt(p.x, p.z), slope = Math.atan2(field.heightAt(ahead.x, ahead.z) - y, 10);
   // all three wheels on the ground
   const [main, , free] = s.wheels, sit = Math.atan2(free.y - main.y, free.z - main.z);
@@ -45,14 +46,14 @@ export class FlightSim {
   turned = 1e9;
   readonly env: Env;
 
-  constructor(readonly spec: AircraftSpec, readonly mode: FlightMode, readonly place: StartPlace, readonly field: HeightField, readonly runway: Runway, wind: Vec3 = vec3()) {
+  constructor(readonly spec: AircraftSpec, readonly mode: FlightMode, readonly place: StartPlace, readonly field: HeightField, readonly runway: Runway, wind: Vec3 = vec3(), readonly nr = 0) {
     this.env = { field, wind };
-    this.state = this.prev = startState(spec, place, field, runway);
+    this.state = this.prev = startState(spec, place, field, runway, nr);
     this.restart();
   }
 
   restart() {
-    this.state = startState(this.spec, this.place, this.field, this.runway);
+    this.state = startState(this.spec, this.place, this.field, this.runway, this.nr);
     this.prev = this.copy();
     this.throttle = this.place === 'runway' ? 0 : 0.6;
     this.turned = 1e9;

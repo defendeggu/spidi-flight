@@ -104,7 +104,9 @@ function shapes() {
 
 export class Trees {
   readonly group = new THREE.Group();
-  private patches = new Map<string, Patch>();
+  /** prepared patches and where the views are; shared by the views of a splitscreen */
+  private patches: Map<string, Patch>;
+  private centres: Map<Trees, [number, number]>;
   private meshes: Record<'spruceNear' | 'spruceFar' | 'beechNear' | 'beechFar', THREE.InstancedMesh>;
   private at = '';
   /** patches at the last filling */
@@ -112,7 +114,9 @@ export class Trees {
   private dir = new THREE.Vector2();
   private missing: [number, number][] = [];
 
-  constructor(private field: HeightField) {
+  constructor(private field: HeightField, other?: Trees) {
+    this.patches = other?.patches ?? new Map();
+    this.centres = other?.centres ?? new Map();
     const g = shapes(), mat = new THREE.MeshLambertMaterial({ vertexColors: true }), mk = (geo: THREE.BufferGeometry, max: number, shadow: boolean) => {
       const m = new THREE.InstancedMesh(geo, mat, max);
       m.count = 0;
@@ -124,6 +128,12 @@ export class Trees {
     };
     const near = 1600, far = lowGraphics ? 9000 : graphics === 'high' ? 26000 : 16000, shadow = graphics === 'high';
     this.meshes = { spruceNear: mk(g.spruceNear, near, shadow), beechNear: mk(g.beechNear, near, shadow), spruceFar: mk(g.spruceFar, far, false), beechFar: mk(g.beechFar, far, false) };
+  }
+
+  /** this view is not used any more: its patches may go */
+  forget() {
+    this.centres.delete(this);
+    this.at = '';
   }
 
   private build(px: number, pz: number): Patch {
@@ -160,9 +170,10 @@ export class Trees {
       this.missing = [];
       for (let j = -FAR; j <= FAR; j++) for (let i = -FAR; i <= FAR; i++) if (Math.hypot(i, j) <= FAR + 0.5 && !this.patches.has(`${cx + i}_${cz + j}`)) this.missing.push([cx + i, cz + j]);
       this.missing.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz));
+      this.centres.set(this, [cx, cz]);
       for (const k of this.patches.keys()) {
         const [x, z] = k.split('_').map(Number);
-        if (Math.hypot(x - cx, z - cz) > FAR + 5) this.patches.delete(k);
+        if ([...this.centres.values()].every(([a, b]) => Math.hypot(x - a, z - b) > FAR + 5)) this.patches.delete(k);
       }
       this.fill(cx, cz, f, steep);
     } else if (f.dot(this.dir) < TURN) this.fill(cx, cz, f, steep);
@@ -171,6 +182,7 @@ export class Trees {
     // patches whose heights are still on the way wait at the end of the list
     for (let tries = this.missing.length; tries > 0 && performance.now() < end; tries--) {
       const [x, z] = this.missing.shift()!;
+      if (this.patches.has(`${x}_${z}`)) continue;
       if (!this.field.ready((x + 0.5) * PATCH, (z + 0.5) * PATCH, PATCH / 2 + 15)) {
         this.missing.push([x, z]);
         continue;

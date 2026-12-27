@@ -3,17 +3,30 @@ import type { Prefs } from '../ui/prefs';
 import { gamepads } from './gamepads';
 import { rampSteer } from './keyRamp';
 import { readPad, type PadState } from './padMapping';
+import type { TouchControls } from './touch';
 
-/** Keyboard (concept 4.1), by position of the key. One player: both sets work. Slash is «-» on Swiss keyboards. */
+/**
+ * Keyboard (concept 4.1), by position of the key: right side for player 1, left side for player 2. Alone both sides work.
+ * Slash is «-» on Swiss keyboards.
+ */
 export const KEYS = {
-  left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
-  more: ['Period', 'KeyR', 'PageUp'], less: ['Slash', 'KeyF', 'PageDown'],
-  yawLeft: ['KeyN', 'KeyQ'], yawRight: ['KeyM', 'KeyE'],
-  boost: ['Enter', 'NumpadEnter', 'Tab'], brake: ['Space', 'KeyC'],
+  left: [['ArrowLeft'], ['KeyA']], right: [['ArrowRight'], ['KeyD']], up: [['ArrowUp'], ['KeyW']], down: [['ArrowDown'], ['KeyS']],
+  more: [['Period', 'PageUp'], ['KeyR']], less: [['Slash', 'PageDown'], ['KeyF']],
+  yawLeft: [['KeyN'], ['KeyQ']], yawRight: [['KeyM'], ['KeyE']],
+  boost: [['Enter', 'NumpadEnter'], ['Tab']], brake: [['Space'], ['KeyC']],
 } as const;
-/** single presses */
-export const ACTIONS = { flapsOut: ['KeyK', 'KeyX'], flapsIn: ['KeyJ', 'KeyZ'], camera: ['Comma', 'KeyV'], restart: ['Backspace', 'Digit1'], pause: ['Escape', 'KeyP'], debug: ['F3'] } as const;
+/** single presses; Escape pauses for everybody */
+export const ACTIONS = { flapsOut: [['KeyK'], ['KeyX']], flapsIn: [['KeyJ'], ['KeyZ']], camera: [['Comma'], ['KeyV']], restart: [['Backspace'], ['Digit1']], pause: [['Escape', 'KeyP'], ['Escape', 'KeyP']], debug: [['F3'], ['F3']] } as const;
 export type Action = keyof typeof ACTIONS;
+
+/** Which devices steer an aircraft: a side of the keyboard, a gamepad (its place), touch. Alone: all of them. */
+export interface DeviceSlot {
+  keys: number | null;
+  allKeys?: boolean;
+  pad: number | null;
+  touch?: boolean;
+}
+export const ALL_DEVICES: DeviceSlot = { keys: 0, allKeys: true, pad: 0, touch: true };
 
 /** fine around the middle, full at the end */
 export const expo = (v: number, k = 0.35) => v * (1 - k) + v * v * v * k;
@@ -27,7 +40,7 @@ export class FlightInput {
   /** off while a menu is open */
   enabled = true;
   /** last used device, for the hints */
-  device: 'keys' | 'pad' = 'keys';
+  device: 'keys' | 'pad' | 'touch' = 'keys';
   private keys = new Set<string>();
   private fired = new Set<Action>();
   private held = new Set<string>();
@@ -36,19 +49,19 @@ export class FlightInput {
   private yaw = 0;
   private off = new AbortController();
 
-  constructor(private prefs: Prefs) {
+  constructor(private prefs: Prefs, readonly slot: DeviceSlot = ALL_DEVICES, private touch: TouchControls | null = null) {
     const signal = this.off.signal;
     window.addEventListener('keydown', (e) => {
       // the menu in front gets the keys, also the one that closes it
       if (!this.enabled || e.defaultPrevented) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return;
-      const all = [...Object.values(KEYS), ...Object.values(ACTIONS)].flat() as string[];
+      const all = [...Object.values(KEYS), ...Object.values(ACTIONS)].flatMap((k) => this.codes(k));
       if (!all.includes(e.code)) return;
       e.preventDefault();
       this.device = 'keys';
       if (e.repeat) return;
       this.keys.add(e.code);
-      for (const [a, codes] of Object.entries(ACTIONS)) if ((codes as readonly string[]).includes(e.code)) this.fired.add(a as Action);
+      for (const [a, codes] of Object.entries(ACTIONS)) if (this.codes(codes).includes(e.code)) this.fired.add(a as Action);
     }, { signal });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code), { signal });
     window.addEventListener('blur', () => this.keys.clear(), { signal });
@@ -62,12 +75,19 @@ export class FlightInput {
     this.syncPads();
   }
 
+  /** the keys of this player */
+  private codes(k: readonly (readonly string[])[]): readonly string[] {
+    const { keys, allKeys } = this.slot;
+    return allKeys ? k.flat() : keys === null ? [] : k[keys];
+  }
+
   private down(k: keyof typeof KEYS) {
-    return KEYS[k].some((c) => this.keys.has(c)) ? 1 : 0;
+    return this.codes(KEYS[k]).some((c) => this.keys.has(c)) ? 1 : 0;
   }
 
   private pads() {
-    return gamepads().flatMap((p) => (p ? [readPad(p, this.prefs.deadZone)] : []));
+    const { allKeys, pad } = this.slot;
+    return gamepads().flatMap((p, i) => (p && (allKeys || i === pad) ? [readPad(p, this.prefs.deadZone)] : []));
   }
 
   /** Buttons still held from the menu do not count. */
@@ -113,6 +133,18 @@ export class FlightInput {
       brake ||= p.back;
       if (p.camX || p.camY) this.look = { x: p.camX, y: p.camY };
       else if (this.device === 'pad') this.look = { x: 0, y: 0 };
+    }
+    const t = this.touch;
+    if (t) {
+      const s = t.state;
+      if (s.x || s.y || s.gas) this.device = 'touch';
+      roll += expo(s.x);
+      pitch += expo(s.y);
+      gas += s.gas;
+      boost ||= s.gas > 0.95 && !pilot;
+      brake ||= s.brake;
+      if (t.take('flaps')) this.flaps = (this.flaps + 1) % 3;
+      for (const a of ['camera', 'pause'] as const) if (t.take(a)) this.fired.add(a);
     }
     if (this.fired.delete('flapsOut')) this.flaps = Math.min(2, this.flaps + 1);
     if (this.fired.delete('flapsIn')) this.flaps = Math.max(0, this.flaps - 1);

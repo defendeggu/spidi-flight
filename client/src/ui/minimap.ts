@@ -13,9 +13,15 @@ export class MiniMap {
   private x0: number;
   private z0: number;
 
-  constructor(private field: HeightField) {
+  /** `other`: takes over its finished background */
+  constructor(private field: HeightField, other?: MiniMap) {
     this.canvas.className = 'minimap';
     this.canvas.width = this.canvas.height = SIZE * 2;
+    if (other) {
+      this.back = other.back;
+      [this.x0, this.z0] = [other.x0, other.z0];
+      return;
+    }
     const b = field.bounds, w = (this.back.width = Math.ceil((b.x1 - b.x0) / POINT)), h = (this.back.height = Math.ceil((b.z1 - b.z0) / POINT));
     this.x0 = b.x0;
     this.z0 = b.z0;

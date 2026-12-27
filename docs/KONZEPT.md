@@ -326,7 +326,9 @@ Flugplätze nach OpenStreetMap (Stand 27.12.2026). Lage, Länge und Status prüf
 
 ### 6.2 Splitscreen
 
-**Ziel sind zwei Spieler**, geteilt übereinander, weil Fliegen Breite braucht. Vier Spieler sind ein Ausbau, falls die Messung in M5 genug Reserve zeigt.
+**Ziel sind zwei Spieler**, geteilt übereinander, weil Fliegen Breite braucht. Nebeneinander ist wählbar. Vier Spieler wären ein Ausbau, die Messung in M5 zeigt dafür aber zu wenig Reserve (Abschnitt 9).
+
+Die Spieler starten nebeneinander und fliegen durcheinander hindurch. Im Rennen zählen die Zeit und 5 Sekunden pro verfehlten Ring. Wer abstürzt, scheidet aus.
 
 Jede Ansicht hat eine eigene Auswahl der Geländekacheln. Der Kachelspeicher ist gemeinsam.
 
@@ -446,6 +448,16 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 **Gemessen am 27.12.2026** (Version 0.3.0, Laptop, Grafik Mittel, 1536 × 701): 53,6 Bilder/s, langsamstes 1 % 25,6, längstes Bild 117 ms, 18 von 14 614 Bildern über 50 ms, 690 000 Dreiecke. Das Ziel aus M2 war damit knapp verfehlt.
 
 **Mit 0.4.0** auf demselben Laptop: 59,8 Bilder/s, langsamstes 1 % 47,0, längstes Bild 50 ms, 1 von 16 324 Bildern über 50 ms, 529 000 Dreiecke, 198 Zeichenaufrufe, 113 MB. Die Bildrate stimmt, die Dreiecke liegen noch über dem Budget aus 7.4. Handy noch offen.
+
+**Mehrere Ansichten in 0.6.0** (gezählt im Headless-Browser, Grafik Mittel, 1280 × 720, Strecke ab 0 % und ab 35 % für jeweils knapp eine Minute). Dreiecke und Aufrufe hängen nicht von der Grafikkarte ab, die Bildrate schon:
+
+| Ansichten | Dreiecke, höchstens | Zeichenaufrufe, höchstens |
+| --- | --- | --- |
+| 1 | 386 000 | 194 |
+| 2 | 936 000 | 299 |
+| 4 | 1 690 000 | 524 |
+
+Zwei Ansichten liegen etwas über dem doppelten Budget aus 7.4, dafür hat jede nur die halbe Fläche, und die dynamische Auflösung gleicht aus. Vier Ansichten brauchen mehr als das Vierfache von einer. **Entscheid: Es bleibt bei zwei Spielern pro Gerät.** Die Bildrate auf dem Laptop misst `?messflug=1&ansichten=2` (oder `4`), noch offen.
 
 ---
 
@@ -613,7 +625,7 @@ Ohne andere Ansage gilt die Annahme.
 | --- | --- |
 | Echte Ortsnamen im Spiel? | Ja, für Orte und Flugplätze |
 | Stilisierte Farben oder Luftbild? | Stilisiert |
-| Vier Spieler im Splitscreen? | Erst zwei, Entscheid nach der Messung in M5 |
+| Vier Spieler im Splitscreen? | Nein, zwei pro Gerät (Messung in Abschnitt 9) |
 | Absturz auch bei «Einfach»? | Nein, «Einfach» fängt sich weiterhin selbst ab. «Game Over» gilt bei «Pilot» |
 | Jahreszeit | Sommer, Winter später |
 | Repo öffentlich? | Vorerst privat, später wie die Schwesterspiele |

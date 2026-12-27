@@ -45,7 +45,7 @@ export function courseLength(t: Task) {
 /** Times for three and two stars on a course (s); every finish earns one. */
 export function starTimes(t: Task, s: AircraftSpec): [number, number] {
   const best = courseLength(t) / topSpeed(s);
-  return [best * 1.2, best * 1.45];
+  return [best * 1.25, best * 1.5];
 }
 
 export type TaskEvent = 'hit' | 'miss' | 'done' | 'failed';

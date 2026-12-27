@@ -60,7 +60,18 @@ export interface Viewport {
   before?: () => void;
 }
 
+/** The picture divided for n players: two one above the other (flying needs width) or side by side, more in quarters. */
+export function layout(n: number, side = false): Viewport['rect'][] {
+  if (n <= 1) return [[0, 0, 1, 1]];
+  if (n === 2) return side ? [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]] : [[0, 0, 1, 0.5], [0, 0.5, 1, 0.5]];
+  return [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]].slice(0, n) as Viewport['rect'][];
+}
+
+// the numbers of triangles and calls count all viewports of a picture
+renderer.info.autoReset = false;
+
 export function renderViewports(scene: THREE.Scene, views: Viewport[]) {
+  renderer.info.reset();
   const size = renderer.getSize(new THREE.Vector2());
   renderer.setScissorTest(true);
   for (const v of views) {

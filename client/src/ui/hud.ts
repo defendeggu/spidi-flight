@@ -1,5 +1,6 @@
 import { attitude, EDGE_WARN, GLIDE_END, runwayAhead, type FlightSim, type Runway, type TaskRun, type Vec3 } from '@spidi-flight/shared';
 import type { FlightInput } from '../input/input';
+import { Cockpit } from './cockpit';
 import { html, setHtml } from './html';
 import type { MiniMap } from './minimap';
 import type { Prefs } from './prefs';
@@ -22,10 +23,12 @@ const pad3 = (n: number) => String(n).padStart(3, '0');
 export class Hud {
   private el: Record<string, HTMLElement> = {};
   private message = { text: '', until: 0 };
+  private cockpit: Cockpit;
+  private root: HTMLElement;
 
-  constructor(root: HTMLElement, private prefs: Prefs, private map: MiniMap, sim: FlightSim, private run: TaskRun | null, private best: Best | null) {
+  constructor(root: HTMLElement, private prefs: Prefs, private map: MiniMap, sim: FlightSim, private run: TaskRun | null, private best: Best | null, small = false) {
     const u = units(prefs.units), pilot = prefs.mode === 'pilot';
-    setHtml(root, html`<div class="flight">
+    setHtml(root, html`<div class="flight ${small ? 'small' : ''}">
       <div class="gauge speed"><b data-h="speed">0</b><small>${u.speedUnit}</small></div>
       <div class="gauge height"><b data-h="height">0</b><small>${u.heightUnit} über Boden</small></div>
       ${pilot && html`<div class="horizon"><div class="ball" data-h="ball"></div><i></i></div>
@@ -41,7 +44,10 @@ export class Hud {
       <div class="help" data-h="help"></div>
     </div>`);
     root.querySelectorAll<HTMLElement>('[data-h]').forEach((e) => (this.el[e.dataset.h!] = e));
-    root.querySelector('.flight')!.append(map.canvas);
+    this.root = root.querySelector('.flight')!;
+    this.root.append(map.canvas);
+    this.cockpit = new Cockpit(u);
+    this.root.prepend(this.cockpit.canvas);
   }
 
   private set(k: string, text: string) {
@@ -53,7 +59,9 @@ export class Hud {
     this.message = { text, until: performance.now() + seconds * 1000 };
   }
 
-  update(sim: FlightSim, input: FlightInput, seconds: number) {
+  update(sim: FlightSim, input: FlightInput, seconds: number, inside = false) {
+    this.root.classList.toggle('inside', inside);
+    if (inside) this.cockpit.draw(sim, input.look);
     const u = units(this.prefs.units), st = sim.state, info = sim.info(), a = attitude(st.q);
     const ground = sim.field.heightAt(st.pos.x, st.pos.z), pilot = sim.mode === 'pilot';
     this.set('speed', String(u.speed(info.speed)));
@@ -81,7 +89,7 @@ export class Hud {
     this.set('target', `${name} · ${ring ? `${Math.round((far * (this.prefs.units === 'metric' ? 1 : 3.28084)) / 10) * 10} ${u.heightUnit}` : this.prefs.units === 'metric' ? `${(far / 1000).toFixed(1)} km` : `${(far / 1852).toFixed(1)} NM`}`);
     this.set('warn', st.crashed ? '' : info.warning && pilot ? 'ABRISS – Nase runter, Gas geben!' : info.edge < EDGE_WARN && sim.turned > 300 ? 'Rand der Welt – bitte umkehren' : '');
     this.set('msg', performance.now() < this.message.until ? this.message.text : '');
-    this.set('help', seconds < 22 || (st.onGround && !pilot) ? help(sim, input.device, this.prefs) : '');
+    this.set('help', seconds < 22 || (st.onGround && !pilot) ? help(sim, input, this.prefs) : '');
     this.papi(sim, run && !run.task.land && run.task.id !== 'approach' ? null : run?.runway ?? (far < 5000 ? runway : null));
     this.map.draw(st.pos.x, st.pos.z, a.heading, run);
   }
@@ -111,7 +119,11 @@ export class Hud {
   }
 }
 
-function help(sim: FlightSim, device: 'keys' | 'pad', prefs: Prefs) {
+function help(sim: FlightSim, { device, slot }: FlightInput, prefs: Prefs) {
+  if (device === 'touch') return '';
+  // player 2 on the left side of the keyboard
+  if (slot.keys === 1 && !slot.allKeys && device === 'keys')
+    return sim.mode === 'easy' ? (sim.state.onGround ? 'Tabulator halten: losrollen und abheben' : 'WASD: fliegen · Tabulator schneller · F langsamer und landen') : 'WASD · R/F Gas · Q/E Seitenruder · X/Y Klappen · C Bremse · V Kamera';
   const pad = device === 'pad', ground = sim.state.onGround, flaps = !sim.spec.cdFlaps ? '' : pad ? ' · □ Klappen' : ' · K/J Klappen aus/ein';
   if (sim.mode === 'easy') {
     if (ground) return pad ? 'R2 halten: losrollen und abheben' : 'Enter halten: losrollen und abheben';

@@ -53,17 +53,17 @@ export class World {
   }
 
   /** Once per picture: loads tiles, ahead of the aircraft too. True when the physics has all it needs. */
-  stream(pos: { x: number; z: number }, vel: { x: number; z: number }) {
+  stream(places: { pos: { x: number; z: number }; vel: { x: number; z: number } }[]) {
     const { field, cache } = this.terrain;
-    for (const t of [0, 5, 10, 16]) for (const [k, i] of field.finest(pos.x + vel.x * t, pos.z + vel.z * t, PHYSICS_REACH)) cache.want(k, i, t ? 0.3 + t * 0.05 : -1);
+    for (const { pos, vel } of places) for (const t of [0, 5, 10, 16]) for (const [k, i] of field.finest(pos.x + vel.x * t, pos.z + vel.z * t, PHYSICS_REACH)) cache.want(k, i, t ? 0.3 + t * 0.05 : -1);
     cache.update();
-    return field.ready(pos.x, pos.z, PHYSICS_REACH);
+    return places.every(({ pos }) => field.ready(pos.x, pos.z, PHYSICS_REACH));
   }
 
   /** Before each picture: detail for the camera, sky around it, sharp shadow around `focus`. */
-  update(view: THREE.Camera, focus: THREE.Vector3, wind: Vec3 = CALM) {
+  update(view: THREE.Camera, focus: THREE.Vector3, wind: Vec3 = CALM, nr = 0) {
     const camera = view.position;
-    this.view.update(view, view.getWorldDirection(new THREE.Vector3()));
+    this.view.update(view, view.getWorldDirection(new THREE.Vector3()), nr);
     const time = performance.now() / 1000;
     this.sky.update(camera, time);
     for (const a of this.view.airfields) a.update(wind, time);

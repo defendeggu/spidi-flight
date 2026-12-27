@@ -102,7 +102,7 @@ export function runwayAhead(st: FlightState, runways: readonly Runway[]) {
   });
 }
 
-export const assistLimits = () => ({ bank: T.easyBank, climb: T.easyClimb });
+export const assistLimits = (s: AircraftSpec) => ({ bank: s.easyBank ?? T.easyBank, climb: T.easyClimb });
 
 /** «Einfach»: the sticks set bank and climb, everything else is automatic. */
 export function assist(st: FlightState, s: AircraftSpec, env: Env, input: PlayerInput): Controls {
@@ -127,7 +127,7 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
     // the sticks still count, on top of the way to the runway
     const g = glidePath(st, s, ahead);
     climb = g.climb + climb * 0.5;
-    stick += g.bank / T.easyBank;
+    stick += g.bank / assistLimits(s).bank;
   }
   // look ahead along the path and climb in time
   const v = Math.max(10, Math.hypot(st.vel.x, st.vel.z)), room = landing ? 0 : T.easyClearance;
@@ -139,7 +139,7 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
   // never slower than the wing allows
   climb = Math.min(climb, Math.max(-12 * DEG, (speed / vs - 1.12) * 1.1));
   // close to the ground the wings stay level enough
-  const bank = clamp(stick, -1, 1) * T.easyBank * clamp(height / 25, 0.12, 1);
+  const bank = clamp(stick, -1, 1) * assistLimits(s).bank * clamp(height / 25, 0.12, 1);
   const cruise = vs * (T.easyCruise + (T.easySlow - T.easyCruise) * slow);
   const c = follow(st, s, env, { climb, bank, speed: cruise, flaps: byHand ?? (slow > 0.3 ? (height < 150 ? 1 : 0.5) : speed < vs * 1.35 ? 0.5 : 0), boost: fast });
   if (landing && height < 4) c.throttle = 0;

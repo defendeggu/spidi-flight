@@ -51,11 +51,11 @@ html, body {
   line-height: 0.9;
   margin: 0;
   letter-spacing: -2px;
-  color: #fff;
-  text-shadow: 4px 4px 0 var(--accent), 8px 8px 0 rgba(0, 20, 60, 0.45);
+  color: var(--gold);
+  text-shadow: 4px 4px 0 #b3170f, 8px 8px 0 rgba(0, 0, 0, 0.5);
   transform: skewX(-8deg);
 }
-.logo span { display: block; color: var(--ice); font-size: 0.62em; margin-left: 0.9em; text-shadow: 3px 3px 0 #123a6b, 6px 6px 0 rgba(0, 20, 60, 0.45); }
+.logo span { display: block; color: #fff; font-size: 0.62em; margin-left: 0.9em; text-shadow: 3px 3px 0 #1d2b6b, 6px 6px 0 rgba(0, 0, 0, 0.5); }
 .tagline { font-style: italic; color: #fff; text-shadow: 0 2px 4px #0a2040; margin-bottom: 14px; }
 
 /* laptops: everything on one page */
@@ -149,6 +149,8 @@ kbd { background: #eef4ff; color: #111; border-radius: 3px; padding: 1px 6px; fo
 
 .loading { min-width: min(420px, 100%); align-items: center; }
 .loading .logo { font-size: 64px; }
+.loading .bar { width: min(320px, 80vw); height: 10px; background: rgba(10, 22, 48, 0.5); border-radius: 5px; overflow: hidden; }
+.loading .bar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #ff8a1f, var(--gold)); }
 .version { position: absolute; right: 14px; bottom: 10px; color: rgba(255, 255, 255, 0.85); font-size: 12px; text-shadow: 0 1px 2px #0a2040; }
 .credits { margin: 4px 0 8px; padding-left: 20px; line-height: 1.7; }
 .credits-head { line-height: 1.7; }
@@ -416,3 +418,31 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .flaps.moving { outline: 2px solid var(--gold); }
 @media (max-height: 520px) { .papi { top: 46px; } .task [data-h=time] { font-size: 20px; } }
 @media (max-width: 760px) { .minimap { width: 110px; height: 110px; } .flaps { bottom: 104px; right: 18px; } }
+
+/* several players, cockpit, touch */
+.hud-part { position: absolute; overflow: hidden; }
+.hud-part.whole { inset: 0; }
+.hud-part:not(.whole) { outline: 2px solid rgba(8, 18, 40, 0.85); outline-offset: -1px; }
+.flight.small { zoom: 0.72; }
+.cockpit { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
+.inside .cockpit { display: block; }
+.inside .gauge, .inside .horizon, .inside .panelbar, .inside .gas, .inside .help { display: none; }
+.inside .flaps { bottom: 40%; }
+.seats.two { grid-template-columns: repeat(2, minmax(180px, 1fr)); }
+.lobby kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; }
+.touch-stick { position: absolute; left: 26px; bottom: 26px; width: 150px; height: 150px; border-radius: 50%; background: rgba(10, 30, 70, 0.35); border: 3px solid rgba(255, 255, 255, 0.45); pointer-events: auto; touch-action: none; }
+.touch-stick i { position: absolute; left: 44px; top: 44px; width: 56px; height: 56px; border-radius: 50%; background: rgba(143, 220, 255, 0.85); border: 3px solid #fff; pointer-events: none; }
+.touch-zero { position: absolute; left: 24px; bottom: 30px; width: auto; padding: 0 14px; font-size: 14px; pointer-events: auto; }
+.touch-right { display: flex; align-items: flex-end; gap: 14px; }
+.touch-pair { display: grid; gap: 10px; }
+.touch-pair .touch-btn { width: 78px; height: 62px; font-size: 13px; }
+.touch-lever { position: relative; width: 70px; height: 190px; border-radius: 20px; background: rgba(10, 30, 70, 0.4); border: 3px solid rgba(255, 255, 255, 0.45); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 10px; touch-action: none; }
+.touch-lever i { position: absolute; left: 6px; right: 6px; top: calc(50% - 17px); height: 34px; border-radius: 10px; background: rgba(143, 220, 255, 0.85); border: 3px solid #fff; pointer-events: none; }
+.touch-lever small { pointer-events: none; }
+.touch-top { right: auto; left: 50%; top: 64px; transform: translateX(-50%); }
+.touch-on .gauge { bottom: 8px; padding: 4px 10px; min-width: 92px; }
+.touch-on .gauge b { font-size: 26px; }
+.touch-on .gauge.speed { left: calc(50% - 100px); }
+.touch-on .gauge.height { right: calc(50% - 100px); }
+.touch-on .minimap { width: 104px; height: 104px; }
+.touch-on .flaps, .touch-on .gas, .touch-on .horizon, .touch-on .panelbar { display: none; }
