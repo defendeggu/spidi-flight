@@ -146,6 +146,17 @@ Eigene Fantasienamen, keine Hersteller und keine echten Kennzeichen. **Ausnahmen
 
 Die Rollstrecken sind einfach gerechnet: Hartbelag, kein Wind, Abheben bei 1,15 × Abrissgeschwindigkeit. Auf Gras und 700 m Höhe wird es länger. Die Pisten der Welt (5.2) sind mit über 500 m trotzdem lang genug.
 
+**Grosse Flotte (M10)**, gerechnet auf 800 m ü. M.:
+
+| Wert | Air-Race-Flugzeug | PC-21 | Verkehrsflugzeug | F/A-18 | A400M |
+| --- | --- | --- | --- | --- | --- |
+| Masse | 700 kg | 3100 kg | 62 000 kg | 16 500 kg | 105 000 kg |
+| Antrieb | 255 kW | 1200 kW | 280 kN | 98 kN, mit Nachbrenner 158 kN | 32 800 kW |
+| Höchstgeschwindigkeit im Spiel | 407 km/h | 621 km/h | 808 km/h | 1025 km/h | 687 km/h |
+| Kürzeste Piste | – | 850 m | 1800 m | 1800 m | 1800 m |
+
+Die Flügel der drei grossen tragen mehr als in Wirklichkeit, damit der Anflug von Hand gelingt und auf 1880 m in Buochs endet. Der Widerstand steigt nahe der Höchstgeschwindigkeit steil an.
+
 Kurvenradien zur Planung der Ringe: bei 110 km/h und 30° Schräglage 165 m, bei 200 km/h und 60° Schräglage 182 m.
 
 ### 3.4 Landung bewerten
@@ -174,6 +185,8 @@ Ab 90 Punkten drei Sterne, ab 70 zwei, ab 40 einer. Über 4 m/s Sinkrate gilt di
 | Gas mehr / weniger | R2 / L2 (RT / LT) | `.` / `-` | `R` / `F` |
 | Seitenruder | L1 / R1 (LB / RB) | `N` / `M` | `Q` / `E` |
 | Klappen aus / ein | □ (X) reihum, Steuerkreuz ↓ ↑ | `K` / `J` | `X` / `Y` |
+| Fahrwerk («Pilot», ab M10) | L3 | `H` | `T` |
+| Fallschirmspringer (ab M10) | □ (X) halten | `B` halten | `G` halten |
 | Radbremse, in der Luft Luftbremse | ○ (B) | Leertaste | `C` |
 | Boost bei «Einfach», Winde beim Helikopter | ✕ (A) | Enter | Tab |
 | Helikopter: steigen / sinken (Stick: vorwärts und drehen) | R2 / L2 | . / - | R / F |
@@ -326,6 +339,8 @@ Flugplätze nach OpenStreetMap (Stand 27.12.2026), mit der Pistenlänge im Spiel
 | **Rettung** | mit dem Helikopter Wanderer am Berg abholen, ohne Verletzte zu zeigen | M7 |
 | **Rundflug** | Sehenswürdigkeiten finden und fotografieren, ohne Zeitdruck | M8 |
 | **Segelflug** | mit Hangaufwind möglichst weit kommen | M8 |
+| **Air Race** | zwölf Tore aus Pylonen in Emmen, 3 Strafsekunden für Berühren, 5 für Verfehlen | M10 |
+| **Fallschirmspringer** | aus PC-6 oder A400M nahe ans Ziel absetzen, Punkte für den Abstand | M10 |
 
 **Lektionen der Flugschule**: Geradeaus, Kurven, Steigen und Sinken, Ringe, Start, Anflug, Landung, Landen bei Seitenwind. Die ersten sieben gibt es in beiden Steuerungen, die achte nur für «Pilot».
 
@@ -453,7 +468,7 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 | Netzwerk | ungültige und unmögliche Nachrichten werden abgewiesen |
 | Bild | Screenshots fester Standorte im Headless-Browser |
 
-**Messflug**: `?messflug=2` fliegt die zweite Strecke, durch das Urner Reusstal. `?messflug=1` (oder über die Einstellungen) fliegt in rund vier Minuten eine feste Strecke von Buttwil über die Seen und Luzern zum Pilatus, dreimal so schnell wie ein echtes Flugzeug und ohne dynamische Auflösung. Er schreibt Bildrate, längste Bildzeit, Dreiecke und Speicher ins Overlay. Die Bildrate muss auf echten Geräten gemessen werden. Der Headless-Browser rechnet ohne Grafikkarte und taugt dafür nicht.
+**Messflug**: `?messflug=2` fliegt die zweite Strecke, durch das Urner Reusstal, `?messflug=3` dieselbe mit dem Tempo der Jets. `?messflug=1` (oder über die Einstellungen) fliegt in rund vier Minuten eine feste Strecke von Buttwil über die Seen und Luzern zum Pilatus, dreimal so schnell wie ein echtes Flugzeug und ohne dynamische Auflösung. Er schreibt Bildrate, längste Bildzeit, Dreiecke und Speicher ins Overlay. Die Bildrate muss auf echten Geräten gemessen werden. Der Headless-Browser rechnet ohne Grafikkarte und taugt dafür nicht.
 
 **Gemessen am 27.12.2026** (Version 0.3.0, Laptop, Grafik Mittel, 1536 × 701): 53,6 Bilder/s, langsamstes 1 % 25,6, längstes Bild 117 ms, 18 von 14 614 Bildern über 50 ms, 690 000 Dreiecke. Das Ziel aus M2 war damit knapp verfehlt.
 
@@ -566,6 +581,7 @@ Baut auf M9 auf, weil Emmen und Buochs dort erst als Flugplätze dazukommen.
 - **Air Race**: Strecke mit aufblasbaren Pylonen auf dem Flugplatz Emmen, Zeitmessung mit Strafsekunden, Geist der Bestzeit, Rangliste.
 - **Fallschirmspringer**: springen auf Knopfdruck aus PC-6 oder A400M, fallen, öffnen den Schirm und landen. Punkte für die Nähe zum Ziel.
 **Abnahme**: Der Bot startet und landet mit jedem Flugzeug auf den erlaubten Plätzen und fliegt die Air-Race-Strecke fehlerfrei. Bei der Höchstgeschwindigkeit der Jets fehlt nie Gelände: Der Messflug wird dafür auf ihr Tempo erhöht oder das Tempo begrenzt.
+**Ergebnis**: Der Bot startet und landet mit allen fünf auf den erlaubten Plätzen und fliegt das Air Race ohne Fehler. Das Tempo bleibt unter 290 m/s, `?messflug=3` fliegt das Reusstal so schnell. In zwei Abschnitten im Headless-Browser (vom eigenen Rechner geladen, 320 × 180): 0 von 5280 Bildern ohne feinsten Boden. Die Bildrate auf echten Geräten ist noch offen.
 
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Wasserflugzeug auf dem Hallwilersee, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.

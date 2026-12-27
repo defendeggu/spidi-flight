@@ -1,6 +1,6 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-1.3.0-ffcc00)
+![Version](https://img.shields.io/badge/version-1.4.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
@@ -20,6 +20,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | ![Luzern mit Kapellbrücke](docs/luzern.jpg) | ![Segelflug am Pilatus](docs/segelflug.jpg) |
 | **Rettung mit der Winde** | **Rennen im Netzwerk** |
 | ![Rettung mit der Winde](docs/rettung.jpg) | ![Rennen im Netzwerk](docs/netzwerk.jpg) |
+| **Air Race in Emmen** | **F/A-18 mit Nachbrenner** |
+| ![Air Race in Emmen](docs/airrace.jpg) | ![F/A-18 mit Nachbrenner](docs/fa18.jpg) |
 | **Vierwaldstättersee und Pilatus** | **Dörfer am echten Ort** |
 | ![Vierwaldstättersee und Pilatus](docs/pilatus.jpg) | ![Dorf mit Kirche](docs/dorf.jpg) |
 | **Altdorf am Urnersee** | **Andermatt und die Reuss** |
@@ -49,13 +51,15 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
   selbst, mit Strömungsabriss, Landeklappen und «Game Over».
 - **Flugschule**: acht kurze Lektionen, von «Geradeaus» bis «Landen bei Seitenwind».
 - **Ringe auf Zeit**: drei Parcours mit Sternen, Zwischenzeiten und dem Geist deiner Bestzeit.
+- **Air Race** in Emmen: zwölf Tore aus aufblasbaren Pylonen, tief und schnell. Berühren kostet 3 Sekunden, Verfehlen 5.
 - **Landewertung** auf acht Flugplätzen: bis zu 100 Punkte für Sinkrate, Mittellinie, Aufsetzpunkt, Schräglage und Hüpfer.
 - **Rettungseinsätze**: Mit dem Helikopter holst du Wanderer am Lindenberg und am Pilatus ab, mit der Winde oder durch Landen daneben.
 - **Segelflug**: Schleppstart in Buttwil, Steigen im Hangaufwind am Pilatus oder möglichst weit gleiten.
+- **Fallschirmspringer**: aus PC-6 oder A400M abspringen lassen, möglichst nahe beim Ziel. Der Wind trägt sie mit.
 - **Rundflug**: Kapellbrücke, Schlösser im Seetal oder die Gipfel am See suchen und fotografieren, ohne Zeitdruck.
 - **Zu zweit**: Rennen oder freier Flug im geteilten Bildschirm, jeder mit eigenem Flugzeug und eigener Steuerung.
 - **Im Netzwerk**: bis zu acht Flugzeuge im Heimnetz, ein oder zwei Spieler pro Gerät, als Rennen oder zum gemeinsamen Fliegen.
-- **Rangliste**: für Parcours, Landungen, Rettungen und Segelflug, pro Flugzeug und Steuerung. Der Server fliegt jedes Ergebnis nach, bevor es zählt.
+- **Rangliste**: für Parcours, Air Race, Landungen, Rettungen, Absprünge und Segelflug, pro Flugzeug und Steuerung. Der Server fliegt jedes Ergebnis nach, bevor es zählt.
   Die Besten kannst du mit ihrem Geist herausfordern.
 - **Profile**: Lackierungen, Abzeichen und Flugbuch für jeden Spieler.
 - **Freier Flug**: am Morgen, Mittag oder Abend, aus der Luft oder ab Piste, bei schönem Wetter, Nordwestwind, Föhn oder Hochnebel.
@@ -68,10 +72,17 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | Piper L-4 HB-ODH | Oldtimer mit Spornrad, langsam und leicht |
 | PC-6 «Felix» | Turbo Porter der Schweizer Luftwaffe, startet fast aus dem Stand |
 | Kunstflugzeug | klein, stark und wendig, für Ringe und Rennen |
+| Air-Race-Flugzeug | klein und extrem wendig, gebaut für die Pylonen |
+| PC-21 | Trainer der Schweizer Luftwaffe, bis 620 km/h, Einziehfahrwerk; ab 850 m Piste |
+| Verkehrsflugzeug | Jet mit 150 Plätzen aus Spidi Race, schwer und träge; ab Emmen und Buochs |
+| F/A-18 | Jet der Schweizer Luftwaffe ohne Waffen, mit Nachbrenner bis 1000 km/h; ab Emmen und Buochs |
+| A400M | Transporter der deutschen Luftwaffe mit vier Propellern und Fallschirmspringern; ab Emmen und Buochs |
 | Rettungshelikopter | schwebt, dreht auf der Stelle und hat eine Winde |
 | Segelflugzeug | ohne Motor: hinauf am Schleppseil, oben trägt der Wind am Hang |
 
-![Kunstflugzeug](docs/kunstflugzeug.jpg)
+| Kunstflugzeug | Fallschirmspringer |
+| --- | --- |
+| ![Kunstflugzeug](docs/kunstflugzeug.jpg) | ![Absprung über Buttwil](docs/absprung.jpg) |
 
 ## Steuerung
 
@@ -84,6 +95,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | Seitenruder | `N` / `M` | `Q` / `E` | L1 / R1 | LB / RB |
 | Klappen aus / ein | `K` / `J` | `X` / `Y` | □ oder Steuerkreuz | X oder Steuerkreuz |
 | Foto (nur Rundflug) | `B` | `G` | □ | X |
+| Fallschirmspringer (PC-6, A400M) | `B` halten | `G` halten | □ | X |
+| Fahrwerk (nur «Pilot») | `H` | `T` | L3 | linker Stick gedrückt |
 | Kamera (Verfolger, Cockpit, Bug) | `,` | `V` | △ | Y |
 | Umsehen | Maus ziehen | – | rechter Stick | rechter Stick |
 | Neustart | Rücktaste | `1` | Select | Back |
@@ -96,6 +109,9 @@ Bremse hält an. Boost halten lässt das Seil der Winde hinunter, loslassen zieh
 «schneller» Tempo auf Kosten der Höhe, «langsamer» oder die Bremse fährt die Bremsklappen aus.
 
 Wer allein fliegt, kann beide Tastensätze benutzen. In der Lobby für zwei tritt bei, wer `Enter`, Leertaste oder ✕ / A drückt.
+**Grosse Flugzeuge** brauchen Platz: Kurven früh beginnen und lange vor der Piste langsamer werden. Der Nachbrenner des F/A-18 zündet
+ganz oben am Gashebel. Auf dem Handy fährt das Fahrwerk auch bei «Pilot» selbst ein, und mit Klappen wieder aus.
+
 Auf **Handy und Tablet** erscheinen ein Stick, ein Gashebel und Tasten für Klappen und Bremse. In den Einstellungen lässt sich
 auf Neigen umstellen; dafür verlangen die meisten Browser HTTPS.
 
@@ -162,7 +178,7 @@ Hilfen in der Adresszeile:
 
 | Adresse | Wirkung |
 | --- | --- |
-| `?messflug=1` | feste Strecke durch das Seetal (`2`: durch das Urner Reusstal), misst Bildrate, längstes Bild, Dreiecke und Speicher; mit `&ansichten=2` oder `4` für mehrere Ansichten |
+| `?messflug=1` | feste Strecke durch das Seetal (`2`: durch das Urner Reusstal, `3`: dieselbe mit 1044 km/h), misst Bildrate, längstes Bild, Dreiecke und Speicher; mit `&ansichten=2` oder `4` für mehrere Ansichten |
 | `?blick=x,y,z,kurs,neigung` | fester Blickpunkt, um Bilder zu vergleichen |
 | `?tempo=8` | Zeitraffer |
 

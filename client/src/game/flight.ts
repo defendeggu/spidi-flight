@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aircraftById, aircraftFor, DropRun, FlightSim, ownAircraft, ROPE, runwayFor, TaskRun, taskWind, weatherById, type CrashCause, type FlightMode, type Logbook, type PlayerInput, JUMP_MIN, NO_INPUT, PENALTIES, type Task, type TaskEvent, type TaskResult, type Vec3, type Weather } from '@spidi-flight/shared';
+import { aircraftById, aircraftFor, DROP_FULL, DropRun, FlightSim, ownAircraft, ROPE, runwayFor, TaskRun, taskWind, weatherById, type CrashCause, type FlightMode, type Logbook, type PlayerInput, JUMP_MIN, NO_INPUT, PENALTIES, type Task, type TaskEvent, type TaskResult, type Vec3, type Weather } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FlightCamera } from '../camera/flightCamera';
 import { ALL_DEVICES, FlightInput, type DeviceSlot } from '../input/input';
@@ -306,7 +306,8 @@ export class Flight {
     this.rescue?.update(this.pos, this.quat, state.crashed ? 0 : (prev.flaps + (state.flaps - prev.flaps) * t) * ROPE, this.paused ? 0 : dt);
     this.tow?.update(this.pos, this.quat, state, this.paused ? 0 : dt);
     this.dust.update(this.paused ? 0 : dt);
-    this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.cam, input.look, this.prefs.calm, dt, sim.spec.rotor ? state.flaps * ROPE : 0);
+    this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.cam, input.look, this.prefs.calm, dt, sim.spec.rotor ? state.flaps * ROPE : this.jumpView?.below ? 3 : 0);
+    this.hud.now = (this.jumpView?.off ?? Infinity) < DROP_FULL * 2.5;
     this.hud.update(sim, input, this.time, this.cam === 'cockpit' && !state.crashed);
     if (this.paused || !ready) audio.quiet();
     else audio.flight(sim, this.cam !== 'chase', this.player?.nr, this.player?.count);

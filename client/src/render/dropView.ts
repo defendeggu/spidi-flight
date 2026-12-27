@@ -8,6 +8,8 @@ const SUITS = ['#f2542d', '#2fa8e0', '#f6c21b', '#3fb56b', '#c45ad6'];
 const SIZE = 2.2;
 /** seconds between two looks at where somebody would land */
 const AIM = 0.1;
+/** the camera looks down from this far before the target (m) and seconds of flight */
+const CLOSE = 350, AHEAD = 8;
 
 const joined = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!;
 
@@ -38,6 +40,10 @@ export class DropView {
   private mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   private people: { body: THREE.Mesh; canopy: THREE.Mesh; open: number }[] = [];
   private aim: THREE.Group | null = null;
+  /** ring around the target */
+  private halo: THREE.Mesh | null = null;
+  /** where the next one would land, seen from the target (m); Infinity: nobody can jump */
+  off = Infinity;
   private wait = 0;
   private time = 0;
 
@@ -59,11 +65,15 @@ export class DropView {
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 260, 12, 1, true).translate(0, 130, 0), this.glow(0xff5040, 0.26));
       beam.position.set(target.x, target.y, target.z);
       beam.renderOrder = 4;
-      this.group.add(beam);
+      this.halo = new THREE.Mesh(new THREE.RingGeometry(DROP_FULL, DROP_FULL * 1.25, 48).rotateX(-Math.PI / 2), this.glow(0xff3b3b, 0.8));
+      (this.halo.material as THREE.Material).depthTest = false;
+      this.halo.position.copy(beam.position);
+      this.halo.renderOrder = 5;
+      this.group.add(beam, this.halo);
     }
     if (sim.mode === 'easy' && run.plan) {
       this.aim = new THREE.Group();
-      const ring = new THREE.Mesh(new THREE.RingGeometry(13, 18, 40).rotateX(-Math.PI / 2), this.glow(0xffe14a, 0.85)), pole = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 70, 8, 1, true).translate(0, 35, 0), this.glow(0xffe14a, 0.4));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(9, 14, 40).rotateX(-Math.PI / 2), this.glow(0xffe14a, 0.85)), pole = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 70, 8, 1, true).translate(0, 35, 0), this.glow(0xffe14a, 0.4));
       // always visible, also behind a hump
       for (const m of [ring, pole]) {
         m.material.depthTest = false;
@@ -105,6 +115,11 @@ export class DropView {
       p.canopy.visible = j.phase === 'chute';
       p.canopy.scale.setScalar(Math.max(0.05, p.open));
     });
+    // both marks grow with the height, to be seen from up there
+    const size = Math.max(1, (st.pos.y - sim.field.heightAt(st.pos.x, st.pos.z)) / 300);
+    this.halo?.scale.setScalar(size);
+    this.aim?.scale.setScalar(size);
+    this.off = this.aim?.visible ? this.off : Infinity;
     if (!this.aim) return;
     this.wait -= dt;
     const high = st.pos.y - sim.field.heightAt(st.pos.x, st.pos.z) >= JUMP_MIN;
@@ -113,7 +128,14 @@ export class DropView {
       this.wait = AIM;
       const p = landingPlace(st, sim.field, sim.env.wind);
       this.aim.position.set(p.x, p.y + 1.5, p.z);
+      this.off = Math.hypot(p.x - run.plan!.target.x, p.z - run.plan!.target.z);
     }
+  }
+
+  /** Target and landing place lie below the picture: time to look down. */
+  get below() {
+    const { run, sim: { state: st } } = this, t = run.plan?.target;
+    return !!t && run.left > 0 && !st.crashed && Math.hypot(t.x - st.pos.x, t.z - st.pos.z) < CLOSE + AHEAD * Math.hypot(st.vel.x, st.vel.z);
   }
 
   dispose() {

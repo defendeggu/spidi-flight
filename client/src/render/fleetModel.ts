@@ -189,10 +189,11 @@ export class FleetModel {
       this.root.add(stab);
       this.stabs.push(stab);
       // flame of the afterburner
-      const flame = this.add(new THREE.ConeGeometry(0.36, 4.2, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 2.1), new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), this.root, true);
-      const core = this.add(new THREE.ConeGeometry(0.2, 2.4, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, 1.2), new THREE.MeshBasicMaterial({ color: 0xbfd8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }), flame, true);
+      const flame = this.add(new THREE.ConeGeometry(0.36, 3.4, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 1.7), new THREE.MeshBasicMaterial({ color: 0xff7a22, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), this.root, true);
+      const core = this.add(new THREE.ConeGeometry(0.2, 2.4, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, 1.2), new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }), flame, true);
       core.renderOrder = 3;
       flame.position.set(s * 0.48, -0.06, 8.1);
+      flame.visible = false;
       this.flames.push(flame);
     }
     this.add(joined(parts), mat);

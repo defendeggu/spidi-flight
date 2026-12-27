@@ -29,6 +29,8 @@ export class Hud {
   private el: Record<string, HTMLElement> = {};
   private shown = 0;
   private message = { text: '', until: 0 };
+  /** the next jumper would hit the target */
+  now = false;
   private cockpit: Cockpit;
   private root: HTMLElement;
 
@@ -131,7 +133,7 @@ export class Hud {
     // on the slope the way home does not matter yet
     this.el.target.parentElement!.classList.toggle('off', !!run?.soar);
     const low = st.gear !== undefined && st.gear < 0.95 && input.gearUp && !st.onGround && st.vel.y < -1 && sim.throttle < 0.6 && st.pos.y - ground < 150;
-    this.set('warn', st.crashed ? '' : pilot && low ? 'Fahrwerk ausfahren!' : info.warning && pilot ? 'ABRISS – Nase runter, Gas geben!' : info.edge < EDGE_WARN && sim.turned > 300 ? 'Rand der Welt – bitte umkehren' : '');
+    this.set('warn', st.crashed ? '' : this.now ? 'Jetzt springen!' : pilot && low ? 'Fahrwerk ausfahren!' : info.warning && pilot ? 'ABRISS – Nase runter, Gas geben!' : info.edge < EDGE_WARN && sim.turned > 300 ? 'Rand der Welt – bitte umkehren' : '');
     this.set('msg', performance.now() < this.message.until ? this.message.text : '');
     this.set('help', seconds < 22 || (st.onGround && !pilot) ? help(sim, input, this.prefs) + (input.jumpers && input.device !== 'touch' && !st.onGround ? ` · ${input.device === 'pad' && input.jumpButton ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Absprung` : '') + (tour && input.device !== 'touch' ? ` · ${input.device === 'pad' ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Foto` : '') : '');
     if (this.el.rope) this.set('rope', st.flaps > 0.01 ? `Seil ${u.height(st.flaps * ROPE)} ${u.heightUnit}` : '');

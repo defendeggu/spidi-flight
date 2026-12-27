@@ -219,7 +219,7 @@ function drops(field: (id: string) => Runway): Task[] {
     return {
       id, kind: 'drop', name, info, modes: BOTH, runway: r.spec.id, rings: [], land: false, crosswind, drop: { target: vec3(p.x, r.surface(0), p.z), jumpers: 5 },
       start: { x: from.x, y: r.surface(0) + up, z: from.z, heading: r.spec.heading },
-      hint: { easy: 'Der helle Kreis am Boden zeigt, wo jemand landet, der jetzt springt. B halten: Einer nach dem anderen springt.', pilot: 'Springen lassen mit B, vor dem Ziel: Der Schwung und der Wind tragen alle weiter.' },
+      hint: { easy: 'Bring den gelben Kreis auf den roten: Dort landet, wer jetzt springt. B halten, dann springt einer nach dem anderen.', pilot: 'Springen lassen mit B, vor dem Ziel: Der Schwung und der Wind tragen alle weiter.' },
     };
   };
   return [

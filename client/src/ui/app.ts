@@ -648,7 +648,7 @@ export class App {
     } else if (this.free) this.free.update(dt);
     if (!this.survey && !flights.length && !this.free) {
       // menu: slow circle around the parked aircraft, which stands on the right half of the picture
-      const spec = this.plane(), at = this.parked!.model.root.position, a = 2.2 + time * 0.12, r = 9 + Math.sqrt(spec.wingArea * spec.aspect) * 0.75;
+      const spec = this.plane(), at = this.parked!.model.root.position, a = 2.2 + time * 0.12, span = Math.sqrt(spec.wingArea * spec.aspect), r = spec.needs ? 14 + span * 1.15 : 9 + span * 0.75;
       this.camera.fov = 42;
       this.camera.updateProjectionMatrix();
       this.camera.position.set(at.x + Math.cos(a) * r, at.y + 2.4 + (spec.needs ? r * 0.06 : 0), at.z + Math.sin(a) * r);
