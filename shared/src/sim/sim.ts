@@ -1,4 +1,4 @@
-import type { AircraftSpec } from '../aircraft/spec';
+import { isBig, type AircraftSpec } from '../aircraft/spec';
 import { assist, type PlayerInput } from '../flight/assist';
 import { hoverPower, isHeli } from '../flight/heli';
 import { airData, density, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
@@ -32,12 +32,12 @@ export function startPlace(place: StartPlace, nr = 0) {
 
 /** `nr`: place of the player in a group, 0 = first */
 export function startState(s: AircraftSpec, place: StartPlace, field: HeightField, runway: Runway, nr = 0): FlightState {
-  const base = { rate: vec3(), flaps: 0, crashed: false, touchdown: -1, airTicks: 0 };
+  const base = { rate: vec3(), flaps: 0, crashed: false, touchdown: -1, airTicks: 0, ...(s.gearDrag !== undefined && { gear: place === 'runway' ? 1 : 0 }) };
   if (place !== 'runway') {
     const { x, y, z, heading } = startPlace(place, nr), v = !isHeli(s) ? stallSpeed(s, density(y)) * T.easyCruise : place === 'air' ? 30 : 0;
     return { ...base, pos: vec3(x, y, z), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: isHeli(s) ? hoverPower(s, y) : 0.5, onGround: false };
   }
-  const from = runway.pad ? 26 * nr : -runway.spec.length / 2 + 25 + 24 * nr, p = runway.world(from), ahead = runway.world(from + 10);
+  const from = runway.pad ? 26 * nr : -runway.spec.length / 2 + (isBig(s) ? 45 : 25) + (isBig(s) ? 60 : 24) * nr, p = runway.world(from), ahead = runway.world(from + 10);
   const y = field.heightAt(p.x, p.z), slope = Math.atan2(field.heightAt(ahead.x, ahead.z) - y, 10);
   // all three wheels on the ground
   const [main, , free] = s.wheels, sit = Math.atan2(free.y - main.y, free.z - main.z);
@@ -54,6 +54,8 @@ export class FlightSim {
   throttle = 0;
   controls: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0, flaps: 0, brake: false };
   tick = 0;
+  /** a parachutist was sent out with the last inputs */
+  drop = false;
   /** inputs since the start, for the replay */
   log: number[] = [];
   /** of this flight, up to the crash: ticks and metres */
@@ -91,6 +93,7 @@ export class FlightSim {
   step(wanted: PlayerInput) {
     const packed = packInput(wanted), input = unpackInput(packed);
     if (this.log.length < LOG_MAX) this.log.push(packed);
+    this.drop = !!input.drop;
     // the assistant feels the air of this tick
     this.blow();
     if (this.mode === 'easy') this.fly(assist(this.state, this.spec, this.env, input));
@@ -99,7 +102,7 @@ export class FlightSim {
       // the tow plane has no lever: it pulls as soon as the glider is ready
       if (this.spec.glider) this.throttle = this.state.tow && (!this.state.onGround || input.gas > 0.1 || input.boost || this.throttle > 0) ? 1 : 0;
       else this.throttle = input.boost && !heli ? 1 : clamp(this.throttle + input.gas * 0.6 / 60, 0, 1);
-      this.fly({ roll: input.roll, pitch: input.pitch, yaw: input.yaw, throttle: this.throttle, flaps: heli ? Number(input.boost) : input.flaps / 2, brake: input.brake });
+      this.fly({ roll: input.roll, pitch: input.pitch, yaw: input.yaw, throttle: this.throttle, flaps: heli ? Number(input.boost) : input.flaps / 2, brake: input.brake, gear: !input.gearUp });
     }
   }
 

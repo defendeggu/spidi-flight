@@ -5,7 +5,15 @@ import type { Vec3 } from '../math';
 export interface Ring extends Vec3 {
   heading: number;
   r: number;
+  /** two pylons instead: half the distance between them, lowest and highest height for passing (m, seen from y) */
+  gate?: { half: number; low: number; high: number };
 }
+/** pylon: through, but touched one */
+export type Pass = 'hit' | 'miss' | 'pylon';
+/** seconds that a mistake costs */
+export const PENALTIES: Record<Pass, number> = { hit: 0, miss: 5, pylon: 3 };
+/** thickness of a pylon (m) */
+export const PYLON = 6;
 
 /** Rings along a path; each one stands halfway between the directions of arriving and leaving. `from`: start of the path. */
 export function ringsAlong(from: Vec3, points: readonly (readonly [x: number, y: number, z: number])[], r: number): Ring[] {
@@ -20,10 +28,14 @@ export function ringsAlong(from: Vec3, points: readonly (readonly [x: number, y:
 export const beyond = (g: Ring, p: Vec3) => (p.x - g.x) * Math.sin(g.heading) - (p.z - g.z) * Math.cos(g.heading);
 
 /** What happened between two ticks: flown through, past it, or nothing. */
-export function passRing(g: Ring, a: Vec3, b: Vec3): 'hit' | 'miss' | null {
+export function passRing(g: Ring, a: Vec3, b: Vec3): Pass | null {
   const da = beyond(g, a), db = beyond(g, b);
   if (da > 0 || db <= 0) return null;
   const t = da / (da - db), x = a.x + (b.x - a.x) * t - g.x, y = a.y + (b.y - a.y) * t - g.y, z = a.z + (b.z - a.z) * t - g.z;
+  if (g.gate) {
+    const { half, low, high } = g.gate, side = Math.abs(x * Math.cos(g.heading) + z * Math.sin(g.heading)) - half;
+    return y > high || y < low || side > PYLON ? 'miss' : side > 0 ? 'pylon' : 'hit';
+  }
   return Math.hypot(x, y, z) <= g.r ? 'hit' : 'miss';
 }
 

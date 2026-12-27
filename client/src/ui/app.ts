@@ -287,7 +287,7 @@ export class App {
 
   /** runway of the chosen start */
   home() {
-    return runwayFor(this.world!.terrain.runways, this.prefs.start, !!this.plane().rotor);
+    return runwayFor(this.world!.terrain.runways, this.prefs.start, this.plane());
   }
 
   /** Another player on this device: his own best results. */

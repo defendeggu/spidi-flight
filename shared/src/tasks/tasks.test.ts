@@ -29,13 +29,18 @@ describe('rings', () => {
     expect(passRing(ring, vec3(5, 105, 9), vec3(5, 105, 8))).toBeNull();
   });
 
+  it('pylons: between them, touched, over them and past them', () => {
+    const gate: Ring = { ...ring, gate: { half: 18, low: -16, high: 14 } }, at = (x: number, y: number) => passRing(gate, vec3(x, y, 1), vec3(x, y, -1));
+    expect([at(17, 100), at(-21, 100), at(21, 100), at(0, 115), at(0, 83), at(25, 100)]).toEqual(['hit', 'pylon', 'pylon', 'miss', 'miss', 'miss']);
+  });
+
   it.each(tasks.filter((t) => t.rings.length).map((t) => [t.id, t] as const))('%s: turns are wide enough, nothing stands in the way', (_, t) => {
     let from = typeof t.start === 'object' ? t.start : null;
     for (const g of t.rings) {
-      expect(g.y - g.r - field.topAt(g.x, g.z), `${g.x}`).toBeGreaterThan(1);
-      if (from) for (const s of PLANES) {
+      expect(g.y - (g.gate ? -g.gate.low : g.r) - field.topAt(g.x, g.z), `${g.x}`).toBeGreaterThan(1);
+      if (from) for (const s of PLANES.filter((p) => fits(t, p))) {
         const v = stallSpeed(s, density(g.y)) * T.easyCruise;
-        expect(turnNeeded(from, g)).toBeGreaterThan((v * v) / (G * Math.tan(T.easyBank)) * 1.5);
+        expect(turnNeeded(from, g)).toBeGreaterThan((v * v) / (G * Math.tan(t.pylons ? s.easyBank! : T.easyBank)) * (t.pylons ? 1.1 : 1.5));
       }
       from = g;
     }
@@ -43,15 +48,15 @@ describe('rings', () => {
 });
 
 describe('the bot solves every task', () => {
-  it.each(tasks.filter((t) => fits(t, TRAINER) && !t.tour).flatMap((t) => t.modes.map((m) => [t.id, m, t] as const)))('%s, %s', (_, mode, t) => {
-    for (const s of PLANES) for (const fast of t.kind === 'rings' ? [false, true] : [false]) {
+  it.each(tasks.filter((t) => PLANES.some((p) => fits(t, p)) && !t.tour).flatMap((t) => t.modes.map((m) => [t.id, m, t] as const)))('%s, %s', (_, mode, t) => {
+    for (const s of PLANES.filter((p) => fits(t, p))) for (const fast of t.kind === 'rings' && !t.pylons ? [false, true] : [false]) {
       const run = start(t, s, mode), bot = new TaskBot(run, fast);
       while (!run.over && run.ticks < 400 * 60) bot.step();
       const what = `${s.id} ${fast}`;
       expect(run.failed, what).toBe(false);
       expect(run.result, what).not.toBeNull();
       expect(run.missed, what).toBe(0);
-      expect(run.result!.stars, what).toBeGreaterThanOrEqual(t.kind === 'rings' ? (fast ? 3 : 1) : 2);
+      expect(run.result!.stars, what).toBeGreaterThanOrEqual(t.kind === 'rings' ? (fast ? 3 : t.pylons ? 2 : 1) : 2);
       if (t.kind === 'lesson') expect(run.ticks / 60, what).toBeLessThan(180);
     }
   });

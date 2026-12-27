@@ -1,9 +1,11 @@
+import type { AircraftSpec } from '../aircraft/spec';
 import { angleDiff, attitude, clamp, DEG } from '../math';
 import type { FlightState } from '../flight/model';
 import type { Runway } from '../terrain/runway';
 
 /** the wheels should touch this far behind the beginning of the runway (m) */
 export const TOUCH_POINT = 160;
+export const touchPoint = (s: AircraftSpec) => s.touch ?? TOUCH_POINT;
 /** share, full points up to, no points from (concept 3.4) */
 const RULES = {
   sink: [40, 0.5, 3],
@@ -47,7 +49,7 @@ export class LandingJudge {
   private inside = false;
   private air = 0;
 
-  constructor(private runway: Runway) {}
+  constructor(private runway: Runway, private touch = TOUCH_POINT) {}
 
   /** the wheels have touched the ground */
   get touched() {
@@ -65,7 +67,7 @@ export class LandingJudge {
       const slip = Math.abs(angleDiff(heading, Math.atan2(st.vel.x, -st.vel.z)));
       this.inside = this.runway.contains(st.pos.x, st.pos.z, 3);
       this.values = {
-        sink: Math.max(0, st.touchdown), centre: Math.abs(across), point: Math.abs(along + this.runway.spec.length / 2 - TOUCH_POINT),
+        sink: Math.max(0, st.touchdown), centre: Math.abs(across), point: Math.abs(along + this.runway.spec.length / 2 - this.touch),
         straight: Math.max(Math.abs(bank), slip), bounces: 0,
       };
     } else if (this.air > HOP) this.values.bounces++;

@@ -149,7 +149,7 @@ export class Flight {
     [this.world, this.prefs, this.map, this.root, this.task, this.results, this.calls, this.player] = [world, prefs, o.map, o.root, task, o.results, o.calls, player ?? null];
     this.cam = prefs.camera;
     const spec = aircraftFor(task, prefs.aircraft), air = weatherById(o.weather ?? 'fair'), { field, runways } = world.terrain;
-    const home = task?.runway ?? prefs.start, runway = runwayFor(runways, home, !!spec.rotor);
+    const home = task?.runway ?? prefs.start, runway = runwayFor(runways, home, spec);
     this.sim = new FlightSim(spec, prefs.mode, task?.start ?? (prefs.start === 'air' ? 'air' : 'runway'), field, runway, task ? taskWind(task, runway) : air.wind, player?.place ?? player?.nr, task ? !!task.weather : air.id !== 'fair');
     this.input = new FlightInput(prefs, player?.slot ?? ALL_DEVICES, o.touch);
     this.input.winch = spec.rotor !== undefined;

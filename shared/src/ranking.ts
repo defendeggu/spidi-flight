@@ -32,7 +32,7 @@ export interface BoardEntry {
   /** time with penalties */
   ticks: number;
   missed: number;
-  /** landing, or hundreds of metres of a glider, otherwise 0 */
+  /** landing, parachutists, or hundreds of metres of a glider, otherwise 0 */
   points: number;
   splits: number[];
   /** ISO date */
@@ -74,7 +74,7 @@ export interface SubmitResult {
 }
 
 /** Tasks with a ranking; lessons and tours have none. */
-export const ranked = (t: Task) => ['rings', 'landing', 'rescue'].includes(t.kind) || t.soar !== undefined;
+export const ranked = (t: Task) => ['rings', 'landing', 'rescue', 'drop'].includes(t.kind) || t.soar !== undefined;
 
 /** Checks the form of a submission; the result is checked by flying it again. */
 export function parseSubmission(v: unknown, tasks: readonly Task[]): CleanSubmission | null {

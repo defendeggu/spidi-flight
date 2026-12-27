@@ -19,6 +19,12 @@ export const TUNING = {
   /** rates follow the stick (1/s); full control from `controlSpeed` × stall speed */
   rateLag: 6,
   controlSpeed: 1.25,
+  /** how steeply the drag of a jet rises towards its greatest speed */
+  waveDrag: 3,
+  /** share of the lever from which the afterburner burns */
+  burner: 0.9,
+  /** retracting the wheels (1/s) */
+  gearSpeed: 0.35,
   /** the nose turns into the airflow (1/s per rad) */
   weathervane: 2.6,
   /** beyond the stall the nose drops and a wing dips */
@@ -40,6 +46,8 @@ export const TUNING = {
   /** easy: ground clearance (m) and how far it looks ahead (s) */
   easyClearance: 22,
   easyLook: 7,
+  /** … and the fast ones at full speed */
+  easyLookFar: 14,
   /** easy: cruise and slow flight as multiples of the stall speed */
   easyCruise: 1.75,
   easySlow: 1.3,

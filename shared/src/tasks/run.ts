@@ -1,28 +1,28 @@
 import type { AircraftSpec } from '../aircraft/spec';
-import { density, dragCoefficient, G, liftSlope, thrust } from '../flight/model';
+import { density, dragCoefficient, G, liftSlope, thrust, waveDrag } from '../flight/model';
 import type { FlightSim } from '../sim/sim';
 import { vec3, type Vec3 } from '../math';
 import type { Runway } from '../terrain/runway';
 import { TUNING as T } from '../flight/tuning';
 import { GhostRecorder } from './ghost';
-import { LandingJudge, starsFor, TOUCH_POINT, type LandingScore } from './landing';
+import { LandingJudge, starsFor, touchPoint, type LandingScore } from './landing';
 import { parTime, RescueRun } from './rescue';
-import { passRing } from './rings';
+import { passRing, PENALTIES, type Pass } from './rings';
+import { DropRun, type DropEvent } from './drop';
 import { SoarRun } from './soar';
 import { TourRun, type Photo } from './sights';
 import type { Task } from './tasks';
 import { isHeli } from '../flight/heli';
 
-/** a missed ring costs this much on a course (s) */
-export const PENALTY = 5;
-
 export interface TaskResult {
   /** with the penalties */
   ticks: number;
   missed: number;
+  /** pylons touched */
+  pylons?: number;
   stars: number;
   landing: LandingScore | null;
-  /** points of a landing, hundreds of metres of a glider, otherwise 0 */
+  /** points of a landing or of parachutists, hundreds of metres of a glider, otherwise 0 */
   points: number;
 }
 
@@ -30,10 +30,10 @@ export interface TaskResult {
 export function topSpeed(s: AircraftSpec, height = 800) {
   if (isHeli(s)) return s.rotor.speed;
   const rho = density(height);
-  let lo = 20, hi = 150;
+  let lo = 20, hi = s.needs ? 400 : 150;
   for (let i = 0; i < 40; i++) {
     const v = (lo + hi) / 2, q = 0.5 * rho * v * v * s.wingArea, cl = (s.mass * G) / q;
-    if (thrust(s, v, 1) > q * dragCoefficient(s, cl, cl / liftSlope(s) - T.alpha0, 0)) lo = v;
+    if (thrust(s, v, 1) > q * (dragCoefficient(s, cl, cl / liftSlope(s) - T.alpha0, 0) + waveDrag(s, v))) lo = v;
     else hi = v;
   }
   return lo;
@@ -49,21 +49,24 @@ export function courseLength(t: Task) {
   return sum;
 }
 
+/** The speed that counts on a course: turns limit the fast ones (m/s). */
+export const pace = (t: Task, s: AircraftSpec) => Math.min(topSpeed(s), t.pylons ? 64 : s.pull ? 105 : Infinity);
+
 /** Times for three and two stars on a course (s); every finish earns one. */
 export function starTimes(t: Task, s: AircraftSpec): [number, number] {
   if (t.rescue) return [parTime(t.rescue) * 1.15, parTime(t.rescue) * 1.6];
-  const best = courseLength(t) / topSpeed(s);
+  const best = courseLength(t) / pace(t, s);
   return [best * 1.25, best * 1.5];
 }
 
-export type TaskEvent = 'hit' | 'miss' | 'hook' | 'aboard' | 'done' | 'failed';
+export type TaskEvent = 'hit' | 'miss' | 'pylon' | DropEvent | 'hook' | 'aboard' | 'done' | 'failed';
 
 /** Watches one attempt: call `step` after each tick of the simulation. */
 export class TaskRun {
   /** next ring */
   next = 0;
   /** one entry per passed ring */
-  passed: ('hit' | 'miss')[] = [];
+  passed: Pass[] = [];
   ticks = 0;
   /** ticks at each ring, with the penalties */
   splits: number[] = [];
@@ -74,14 +77,16 @@ export class TaskRun {
   readonly rescue: RescueRun | null;
   readonly soar: SoarRun | null;
   readonly tour: TourRun | null;
+  readonly drop: DropRun | null;
   private judge: LandingJudge;
 
   constructor(readonly task: Task, readonly sim: FlightSim) {
     this.runway = sim.runway;
     this.rescue = task.rescue ? new RescueRun(task.rescue) : null;
     this.soar = task.soar ? new SoarRun(task.soar, { ...sim.state.pos }) : null;
+    this.drop = task.drop ? new DropRun(task.drop, task.drop.jumpers) : null;
     this.tour = task.tour ? new TourRun(task.tour) : null;
-    this.judge = new LandingJudge(sim.runway);
+    this.judge = new LandingJudge(sim.runway, touchPoint(sim.spec));
   }
 
   get missed() {
@@ -90,7 +95,7 @@ export class TaskRun {
 
   /** time so far with the penalties (ticks) */
   get time() {
-    return this.ticks + (this.task.kind === 'rings' ? this.missed * PENALTY * 60 : 0);
+    return this.ticks + (this.task.kind === 'rings' ? this.passed.reduce((sum, p) => sum + PENALTIES[p], 0) * 60 : 0);
   }
 
   get over() {
@@ -114,9 +119,9 @@ export class TaskRun {
   target(): Vec3 {
     const next = this.tour?.nearest(this.sim.state.pos, this.seconds) ?? -1;
     if (next >= 0) return this.tour!.place(next, this.seconds);
-    const g = this.rescue?.target(this.sim.state.pos) ?? this.task.rings[this.next];
+    const g = this.drop?.plan!.target ?? this.rescue?.target(this.sim.state.pos) ?? this.task.rings[this.next];
     if (g) return g;
-    const { runway } = this, along = -runway.spec.length / 2 + TOUCH_POINT, p = runway.world(along);
+    const { runway } = this, along = -runway.spec.length / 2 + touchPoint(this.sim.spec), p = runway.world(along);
     return vec3(p.x, runway.surface(along), p.z);
   }
 
@@ -133,6 +138,10 @@ export class TaskRun {
       const e = this.rescue.step(st, sim.field);
       if (e === 'aboard') this.splits.push(this.ticks);
       return e === 'done' ? this.finish(null) : e;
+    }
+    if (this.drop) {
+      const e = this.drop.step(st, sim.drop, sim.field, sim.env.wind);
+      return this.drop.done ? this.finish(null) : e;
     }
     if (this.tour) return null;
     if (this.soar) return this.soar.step(st) ? this.finish(null) : null;
@@ -156,8 +165,9 @@ export class TaskRun {
   private finish(landing: LandingScore | null): TaskEvent {
     const { task, missed, time: ticks } = this, [three, two] = starTimes(task, this.sim.spec);
     // on a course the time counts, in the lessons the rings; three missed ones are too many
-    const stars = this.soar ? this.soar.stars(ticks) : this.tour ? this.tour.stars : landing ? starsFor(landing.total) : task.kind === 'rings' || task.rescue ? (missed > task.rings.length / 2 ? 0 : ticks <= three * 60 ? 3 : ticks <= two * 60 ? 2 : 1) : Math.max(0, 3 - missed);
-    this.result = { ticks, missed, stars, landing, points: this.soar?.points ?? landing?.total ?? 0 };
+    const stars = this.drop ? this.drop.stars : this.soar ? this.soar.stars(ticks) : this.tour ? this.tour.stars : landing ? starsFor(landing.total) : task.kind === 'rings' || task.rescue ? (missed > task.rings.length / 2 ? 0 : ticks <= three * 60 ? 3 : ticks <= two * 60 ? 2 : 1) : Math.max(0, 3 - missed);
+    const pylons = this.passed.filter((p) => p === 'pylon').length;
+    this.result = { ticks, missed, ...(pylons && { pylons }), stars, landing, points: this.drop?.points ?? this.soar?.points ?? landing?.total ?? 0 };
     return 'done';
   }
 }

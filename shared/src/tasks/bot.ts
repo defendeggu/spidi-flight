@@ -4,15 +4,20 @@ import { isHeli, type HeliSpec } from '../flight/heli';
 import { density, stallSpeed } from '../flight/model';
 import { CircuitBot } from '../sim/bot';
 import { angleDiff, attitude, clamp, DEG, type Vec3 } from '../math';
+import { landingPlace } from './drop';
 import { beyond } from './rings';
-import type { TaskRun } from './run';
+import { pace, topSpeed, type TaskRun } from './run';
 
 /** Solves a task, with the sticks of «Einfach» or like a pilot. `boost`: as fast as possible. */
 export class TaskBot {
   private circuit: CircuitBot;
+  /** no more power above this speed */
+  private fastest: number;
 
   constructor(private run: TaskRun, private boost = false) {
     const { sim } = run;
+    const limit = pace(run.task, sim.spec);
+    this.fastest = limit < topSpeed(sim.spec) ? limit * 1.08 : Infinity;
     this.circuit = new CircuitBot(sim.spec, sim.env, sim.runway);
   }
 
@@ -20,6 +25,7 @@ export class TaskBot {
   step() {
     const { run } = this, { sim, task } = run, { state: st, spec } = sim, easy = sim.mode === 'easy', ring = task.rings[run.next];
     if (task.tour) this.tour();
+    else if (task.drop) this.jump();
     else if (task.soar) this.sail();
     else if (isHeli(spec)) this.hover(spec, ring);
     else if (task.start === 'runway' && this.circuit.phase === 'takeoff') {
@@ -40,7 +46,7 @@ export class TaskBot {
       const dx = ring.x - st.pos.x, dz = ring.z - st.pos.z, d = Math.hypot(dx, dz), bearing = Math.atan2(dx, -dz), track = Math.atan2(st.vel.x, -st.vel.z);
       // arrives in the direction of the ring: swings out a little
       const lead = beyond(ring, st.pos) < 0 ? clamp(0.35 * angleDiff(ring.heading, bearing), -0.4, 0.4) : 0;
-      const off = 3 * angleDiff(track, bearing + lead), bank = clamp(off, -max, max), boost = this.boost && Math.abs(off) < max * 1.15, climb = clamp(Math.atan2(ring.y - st.pos.y, Math.max(60, d * 0.8)), -12 * DEG, 12 * DEG);
+      const off = 3 * angleDiff(track, bearing + lead), bank = clamp(off, -max, max), boost = this.boost && Math.hypot(st.vel.x, st.vel.z) < this.fastest && Math.abs(off) < max * 1.15, climb = clamp(Math.atan2(ring.y - st.pos.y, Math.max(60, d * 0.8)), -12 * DEG, 12 * DEG);
       if (easy) sim.step({ ...NO_INPUT, ...stick(spec, climb, bank), boost });
       else sim.fly(follow(st, spec, sim.env, { climb, bank, speed: stallSpeed(spec, density(st.pos.y)) * 1.7, flaps: 0, boost }));
     } else sim.step(NO_INPUT);
@@ -50,7 +56,10 @@ export class TaskBot {
   private fly(climb: number, course: number, more: Partial<PlayerInput> = {}) {
     const { sim } = this.run, { state: st, spec } = sim, max = assistLimits(spec).bank - 3 * DEG, bank = clamp(2 * angleDiff(Math.atan2(st.vel.x, -st.vel.z), course), -max, max);
     if (sim.mode === 'easy') sim.step({ ...NO_INPUT, ...stick(spec, climb, bank), ...more });
-    else sim.fly(follow(st, spec, sim.env, { climb, bank, speed: stallSpeed(spec, density(st.pos.y)) * 1.7, flaps: 0 }));
+    else {
+      sim.fly(follow(st, spec, sim.env, { climb, bank, speed: stallSpeed(spec, density(st.pos.y)) * 1.7, flaps: 0 }));
+      sim.drop = !!more.drop;
+    }
   }
 
   /** To the nearest sight and a picture as soon as it is a good one; after a pass far enough out to turn. */
@@ -59,6 +68,16 @@ export class TaskBot {
     if (good?.stars === 3) return void run.photo();
     this.fly(clamp(Math.atan2(at.y + 180 - pos.y, Math.max(300, Math.hypot(at.x - pos.x, at.z - pos.z))), -10 * DEG, 10 * DEG), Math.atan2(at.x - pos.x, pos.z - at.z));
   }
+
+  /** Over the place from which the wind carries the jumpers to the target. */
+  private jump() {
+    const { run } = this, { sim } = run, { target } = run.drop!.plan!, { pos, vel } = sim.state, land = landingPlace(sim.state, sim.field, sim.env.wind);
+    const dx = target.x - land.x, dz = target.z - land.z, d = Math.hypot(dx, dz), v = Math.hypot(vel.x, vel.z), ahead = (dx * vel.x + dz * vel.z) / v;
+    if (d < 1500 && ahead < -150) this.away = true;
+    else if (d > 2200) this.away = false;
+    this.fly(clamp((run.runway.surface(0) + 850 - pos.y) * 0.002, -0.1, 0.1), this.away ? Math.atan2(vel.x, -vel.z) : Math.atan2(dx, -dz), { drop: d < 110 });
+  }
+  private away = false;
 
   /** Glider with «Einfach»: to and fro along the north side of the Pilatus, or straight away over the lowlands. */
   private back = false;

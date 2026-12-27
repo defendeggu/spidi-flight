@@ -43,18 +43,17 @@ describe('rescues', () => {
   });
 
   it('only the helicopter flies them, and it does not take lessons', () => {
-    for (const t of tasks) expect(fits(t, HELICOPTER), t.id).toBe(['rescue', 'rings', 'tour'].includes(t.kind));
-    for (const t of tasks) expect(fits(t, TRAINER), t.id).toBe(t.kind !== 'rescue' && t.kind !== 'soar');
+    for (const t of tasks) expect(fits(t, HELICOPTER), t.id).toBe(['rescue', 'rings', 'tour'].includes(t.kind) && !t.pylons);
+    for (const t of tasks) expect(fits(t, TRAINER), t.id).toBe(!['rescue', 'soar', 'drop'].includes(t.kind) && !t.pylons);
     const sub = { physics: PHYSICS, name: 'Anna', task: 'rescue-hike', mode: 'easy', nr: 0, ticks: 100, points: 0, inputs: encodeInputs([1, 2, 3]) };
     expect(parseSubmission({ ...sub, aircraft: 'helicopter' }, tasks)).not.toBeNull();
     expect(parseSubmission({ ...sub, aircraft: 'trainer' }, tasks)).toBeNull();
   });
 
-  it.each(tasks.filter((t) => t.kind === 'rings').map((t) => [t.id, t] as const))('%s: rings with the helicopter', (_, t) => {
+  it.each(tasks.filter((t) => t.kind === 'rings' && !t.pylons).map((t) => [t.id, t] as const))('%s: rings with the helicopter', (_, t) => {
     for (const fast of [false, true]) {
       const run = attempt(field, t, 'helicopter', 'easy'), bot = new TaskBot(run, fast);
       while (!run.over && run.ticks < 400 * 60) bot.step();
-      console.log(t.id, fast, run.ticks / 60, run.missed, run.result?.stars);
       expect(run.missed).toBeLessThan(2);
       expect(run.result!.stars).toBeGreaterThanOrEqual(1);
     }
