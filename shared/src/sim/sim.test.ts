@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { AIRCRAFT, TRAINER } from '../aircraft/index';
 import { NO_INPUT, type PlayerInput } from '../flight/assist';
 import { DT, stepFlight } from '../flight/model';
-import { attitude, DEG, vec3 } from '../math';
+import { attitude, DEG, quatFromAttitude, vec3 } from '../math';
+import { LAND, TOWER } from '../terrain/landuse';
 import { loadTestField } from '../terrain/testField';
 import { CircuitBot } from './bot';
 import { FlightSim, startState } from './sim';
 
-const { field, runway } = loadTestField();
+const { index, field, runway } = loadTestField();
 const planes = AIRCRAFT.map((a) => [a.id, a] as const);
 
 /** seeded random numbers */
@@ -128,5 +129,44 @@ describe('world', () => {
       return JSON.stringify(sim.state);
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe('obstacles', () => {
+  const fly = (mode: 'pilot' | 'easy', x: number, y: number, z: number, heading: number, seconds = 12) => {
+    const sim = new FlightSim(TRAINER, mode, 'air', field, runway), v = 50;
+    sim.state.pos = vec3(x, y, z);
+    sim.state.vel = vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v);
+    sim.state.q = quatFromAttitude(heading);
+    for (let i = 0; i < seconds / DT && !sim.state.crashed; i++) sim.step(NO_INPUT);
+    return sim;
+  };
+  const towerTop = field.heightAt(TOWER.x, TOWER.z) + TOWER.height;
+
+  it('«Pilot» crashes into the tower, «Einfach» slides past it', () => {
+    expect(fly('pilot', TOWER.x, towerTop - 90, TOWER.z + 250, 0).state.cause).toBe('tower');
+    for (const off of [0, 5, -5, 25, -25, 60]) {
+      const sim = fly('easy', TOWER.x + off, towerTop - 90, TOWER.z + 250, 0);
+      expect(sim.state.crashed).toBe(false);
+      expect(sim.state.pos.z, `${off}`).toBeLessThan(TOWER.z - 50);
+    }
+    expect(fly('pilot', TOWER.x, towerTop + 60, TOWER.z + 250, 0, 7).state.crashed).toBe(false);
+  });
+
+  it('knows the reason of a crash and how far the flight went', () => {
+    // straight down onto a wood, a lake and a village
+    const drop = (x: number, z: number) => {
+      const sim = new FlightSim(TRAINER, 'pilot', 'air', field, runway);
+      sim.state.pos = vec3(x, field.heightAt(x, z) + 80, z);
+      sim.state.vel = vec3(0, -30, 0);
+      for (let i = 0; i < 600 && !sim.state.crashed; i++) sim.step(NO_INPUT);
+      return sim;
+    };
+    const lake = index.lakes.find((l) => l.name === 'Hallwilersee')!, wet = drop(lake.x, lake.z);
+    expect(wet.state.cause).toBe('water');
+    expect(wet.flown.metres).toBeGreaterThan(50);
+    let wood: [number, number] | null = null;
+    for (let x = 3000; x < 6000 && !wood; x += 50) if ([-60, 0, 60].every((d) => field.landAt(x + d, -12000) === LAND.forest)) wood = [x, -12000];
+    expect(drop(...wood!).state.cause).toBe('trees');
   });
 });

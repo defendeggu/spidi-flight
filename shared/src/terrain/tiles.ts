@@ -1,3 +1,4 @@
+import type { HouseGrid } from './landuse';
 import type { RunwaySpec } from './runway';
 
 /** One level of detail; tiles cover x0..x0+nx, y0..y0+ny, counted from the raster origin. */
@@ -43,6 +44,9 @@ export interface Tile {
   heights: Uint16Array;
   /** one bit per point */
   water: Uint8Array;
+  /** land use class per point (LAND), if known */
+  cover?: Uint8Array;
+  houses?: HouseGrid;
 }
 
 /** Undoes the row-wise delta coding of an unpacked tile. */

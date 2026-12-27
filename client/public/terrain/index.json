@@ -88,6 +88,20 @@
     2.81,
     -1.275
    ]
+  },
+  {
+   "id": "beromuenster",
+   "name": "Flugplatz Beromünster",
+   "x": -3939.442,
+   "z": -6343.792,
+   "heading": 2.74242,
+   "length": 510,
+   "width": 30,
+   "profile": [
+    652.331,
+    1.743,
+    -0.118
+   ]
   }
  ],
  "levels": [

@@ -1,6 +1,7 @@
 import { span, type AircraftSpec } from '../aircraft/spec';
-import { clamp, cross, dot, inverse, normalize3, quatIntegrate, rotate, vec3, type Quat, type Vec3 } from '../math';
-import type { HeightField } from '../terrain/heightField';
+import { clamp, cross, dot, inverse, normalize3, quatIntegrate, quatMul, rotate, vec3, type Quat, type Vec3 } from '../math';
+import type { HeightField, Obstacle } from '../terrain/heightField';
+import { TOWER, towerHalf } from '../terrain/landuse';
 import { TUNING as T } from './tuning';
 
 export const G = 9.81;
@@ -22,6 +23,9 @@ export interface Controls {
   brake: boolean;
 }
 
+/** ground: flown into it, hard: came down too fast on the wheels */
+export type CrashCause = 'ground' | 'water' | 'hard' | Obstacle;
+
 export interface FlightState {
   pos: Vec3;
   vel: Vec3;
@@ -34,6 +38,8 @@ export interface FlightState {
   flaps: number;
   onGround: boolean;
   crashed: boolean;
+  /** why, once crashed */
+  cause?: CrashCause;
   /** sink rate of the last touchdown (m/s), −1 before the first one */
   touchdown: number;
   /** ticks in the air since the last contact */
@@ -105,15 +111,47 @@ export function stepFlight(st: FlightState, c: Controls, s: AircraftSpec, env: E
     if (wasAir > 30) {
       // sink rate towards the ground, also on a slope
       st.touchdown = Math.max(0, sinkBefore * n.y - st.vel.x * n.x - st.vel.z * n.z);
-      if (!gentle && (st.touchdown > T.crashSink || field.isWater(st.pos.x, st.pos.z))) crash(st);
+      if (!gentle && field.isWater(st.pos.x, st.pos.z)) crash(st, 'water');
+      else if (!gentle && st.touchdown > T.crashSink) crash(st, 'hard');
     }
     st.airTicks = 0;
   } else st.airTicks++;
   st.onGround = touched;
+  if (gentle) avoidTower(st, field);
+  else if (!st.crashed) {
+    const wing = rotate(st.q, vec3(span(s) * 0.48, 0, 0)), { x, y, z } = st.pos;
+    for (const k of [0, 1, -1]) {
+      const hit = field.obstacleAt(x + wing.x * k, y + wing.y * k, z + wing.z * k);
+      if (hit) return crash(st, hit);
+    }
+  }
 }
 
-function crash(st: FlightState) {
+/** «Einfach»: the aircraft is led around the tower, and pushed away if it still gets too close. */
+function avoidTower(st: FlightState, field: HeightField) {
+  const dx = st.pos.x - TOWER.x, dz = st.pos.z - TOWER.z, d = Math.hypot(dx, dz);
+  if (d > 160) return;
+  const h = st.pos.y - field.heightAt(TOWER.x, TOWER.z);
+  if (h > TOWER.height + 15) return;
+  const keep = towerHalf(Math.min(h, TOWER.height)) * 1.42 + 14, v = Math.hypot(st.vel.x, st.vel.z) || 1, ux = st.vel.x / v, uz = st.vel.z / v;
+  // side on which the tower is passed: miss > 0 leaves it on the left
+  const ahead = -(dx * ux + dz * uz), miss = dz * ux - dx * uz;
+  if (ahead > 0 && Math.abs(miss) < keep + 8) {
+    const a = (miss < 0 ? 1 : -1) * 1.2 * DT, c = Math.cos(a), k = Math.sin(a);
+    st.vel = vec3(st.vel.x * c + st.vel.z * k, st.vel.y, st.vel.z * c - st.vel.x * k);
+    st.q = quatMul({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }, st.q);
+  }
+  if (d >= keep || d < 0.01) return;
+  const nx = dx / d, nz = dz / d, into = Math.min(0, st.vel.x * nx + st.vel.z * nz);
+  st.pos.x = TOWER.x + nx * keep;
+  st.pos.z = TOWER.z + nz * keep;
+  st.vel.x -= nx * into;
+  st.vel.z -= nz * into;
+}
+
+function crash(st: FlightState, cause: CrashCause) {
   st.crashed = true;
+  st.cause = cause;
   st.vel = vec3();
   st.rate = vec3();
 }
@@ -202,7 +240,7 @@ function substep(st: FlightState, c: Controls, s: AircraftSpec, field: HeightFie
       deep = Math.max(deep, field.heightAt(st.pos.x + p.x, st.pos.z + p.z) - st.pos.y - p.y);
     }
     if (deep > 0.05) {
-      if (!gentle) crash(st);
+      if (!gentle) crash(st, field.isWater(st.pos.x, st.pos.z) ? 'water' : 'ground');
       else {
         // pushed out, bounces and levels off
         st.pos.y += deep;

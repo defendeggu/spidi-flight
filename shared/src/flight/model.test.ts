@@ -6,7 +6,7 @@ import { follow } from './assist';
 import { airData, dragCoefficient, DT, G, stallAngle, stallSpeed, stepFlight, type Env, type FlightState } from './model';
 
 /** flat ground far below, sea level air */
-const env: Env = { field: { heightAt: () => -5000, normalAt: () => vec3(0, 1, 0), isWater: () => false } as unknown as HeightField, wind: vec3() };
+const env: Env = { field: { heightAt: () => -5000, normalAt: () => vec3(0, 1, 0), isWater: () => false, topAt: () => -5000, obstacleAt: () => null } as unknown as HeightField, wind: vec3() };
 const flying = (v: number, pitch = 0): FlightState => ({ pos: vec3(), vel: vec3(0, 0, -v), q: quatFromAttitude(0, pitch), rate: vec3(), power: 0, flaps: 0, onGround: false, crashed: false, touchdown: -1, airTicks: 0 });
 const kmh = (v: number) => v * 3.6;
 const within = (value: number, want: number, share = 0.05) => expect(Math.abs(value - want), `${value} statt ${want}`).toBeLessThan(Math.abs(want) * share);

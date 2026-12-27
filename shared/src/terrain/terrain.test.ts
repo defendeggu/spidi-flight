@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { LAND } from './landuse';
 import { loadTestField } from './testField';
 
-const { index, field, runway, read } = loadTestField();
+const { index, field, runway, read, readLand } = loadTestField();
 const at = (e: number, n: number) => field.groundAt(e - index.origin.e, index.origin.n - n);
 
 describe('terrain', () => {
@@ -99,4 +100,32 @@ it('Pilatus can be seen from above Buttwil', () => {
   expect(top.y).toBeLessThan(2135);
   const eye = field.heightAt(x, z) + 150;
   for (let t = 0.005; t < 0.99; t += 0.002) expect(field.heightAt(x + (top.x - x) * t, z + (top.z - z) * t), `${t}`).toBeLessThan(eye + (top.y - eye) * t);
+});
+
+describe('land use', () => {
+  const kinds = (x: number, z: number, r: number) => {
+    const n: Record<number, number> = {};
+    for (let dz = -r; dz <= r; dz += 20) for (let dx = -r; dx <= r; dx += 20) n[field.landAt(x + dx, z + dz)] = (n[field.landAt(x + dx, z + dz)] ?? 0) + 1;
+    return n;
+  };
+  it('Hochdorf is built up, the far zone unknown', () => {
+    // village centre: E 2664500, N 1224500
+    const n = kinds(2500, -4000, 500), sum = Object.values(n).reduce((a, b) => a + b, 0);
+    expect(((n[LAND.built] ?? 0) + (n[LAND.paved] ?? 0)) / sum).toBeGreaterThan(0.5);
+    expect(field.landAt(field.bounds.x0 + 100, 0)).toBe(LAND.unknown);
+  });
+
+  it('houses stand on dry land beside the runways', () => {
+    let count = 0, wet = 0;
+    index.levels[0].files.forEach((_, i) => {
+      for (const h of readLand(0, i)!.houses) {
+        count++;
+        if (field.isWater(h.x, h.z)) wet++;
+        for (const r of field.runways) expect(r.contains(h.x, h.z, 10)).toBe(false);
+      }
+    });
+    expect(count).toBeGreaterThan(80000);
+    // boat houses
+    expect(wet / count).toBeLessThan(0.002);
+  });
 });
