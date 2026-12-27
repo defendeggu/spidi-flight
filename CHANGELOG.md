@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 – 27.12.2026 (M8, Segelflug, Rundflug, Wetter)
+
+- Segelflugzeug: Schleppstart am Seil hinter der Piper, danach ohne Motor. Wo der Wind auf einen Hang trifft, trägt er; dahinter sinkt die Luft. Anzeige für Steigen und Sinken, Bremsklappen zum Landen
+- Drei Aufgaben im Segelflug: Schleppstart, Hangaufwind am Pilatus und «Weit hinaus», mit Sternen und Rangliste
+- Drei Rundflüge ohne Uhr: Sehenswürdigkeiten suchen und fotografieren (`B`, links `G`, am Gamepad □ / X). Die Fotos erscheinen als Album
+- Wetter für den freien Flug: Schön, Nordwestwind, Föhn und Hochnebel mit Nebelmeer auf 1050 m
+- Luzern mit Kapellbrücke, Wasserturm und Museggmauer; auf dem Vierwaldstättersee fährt ein Raddampfer, auf der Rigi steht der Sendemast
+- Flüsse wie die Reuss sind jetzt Wasser, Strassen und Bahnlinien führen darüber
+- Neue Abzeichen «Aufwind» und «Fotoalbum»
+
 ## 1.1.0 – 27.12.2026 (M7, Rettungshelikopter)
 
 - Rettungshelikopter aus Spidi Ski zum Selberfliegen, mit eigenem Flugmodell: schweben, auf der Stelle drehen, seitwärts und rückwärts fliegen

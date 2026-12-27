@@ -152,11 +152,13 @@ export function terrainMaterial(runways: Runway[], cache: TileCache, origin: THR
           gUp = normalize(vec3(tilt.x, sqrt(max(0.02, 1.0 - dot(tilt, tilt))), tilt.y));
           float dist = distance(vWorld, cameraPosition), slope = length(gUp.xz) / max(0.1, gUp.y);
           float wet = s.b + (vnoise(p / 11.0) - 0.5) * 0.12;
-          gWater = smoothstep(0.47, 0.53, wet);
+          // roads and railways cross the rivers
+          float bridge = smoothstep(0.22, 0.5, max(lines.x, lines.y));
+          gWater = smoothstep(0.47, 0.53, wet) * (1.0 - bridge);
           // open water needs no ground
-          vec3 c = wet > 0.56 ? vec3(0.0) : ground(p, slope, dist, vWorld.y, px, land, lines);
+          vec3 c = wet > 0.56 && bridge <= 0.0 ? vec3(0.0) : ground(p, slope, dist, vWorld.y, px, land, lines);
           // reeds and a light strip along the shore
-          c = mix(c, vec3(0.33, 0.33, 0.17), smoothstep(0.12, 0.45, wet) * 0.7);
+          c = mix(c, vec3(0.33, 0.33, 0.17), smoothstep(0.12, 0.45, wet) * 0.7 * (1.0 - bridge));
           diffuseColor.rgb = mix(c, mix(vec3(0.10, 0.22, 0.20), vec3(0.012, 0.075, 0.115), smoothstep(0.5, 0.95, wet)), gWater);
         }`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(mix(gUp, vec3(0.0, 1.0, 0.0), gWater), 0.0)).xyz); vec3 nonPerturbedNormal = normal;')

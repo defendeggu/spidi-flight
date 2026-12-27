@@ -53,7 +53,17 @@ export const HELICOPTER: AircraftSpec = {
   hull: [{ x: 0, y: 0.9, z: 6.5 }],
 };
 
-/** the ones with wings */
+/** Single-seat glider with 15 m of span: glides 35 m far for every metre it sinks. */
+export const GLIDER: AircraftSpec = {
+  id: 'glider', name: 'Segelflugzeug', info: 'Ohne Motor: Schleppstart, dann trägt der Wind am Hang',
+  mass: 380, wingArea: 11, aspect: 20.5, oswald: 0.9, cd0: 0.011, clMax: 1.5, clMaxFlaps: 1.5, cdFlaps: 0,
+  power: 33000, eta: 0.75, thrustMax: 1300,
+  rollRate: 55 * DEG, pitchRate: 36 * DEG, yawRate: 24 * DEG, glider: true,
+  wheels: [{ x: -0.7, y: -0.8, z: -0.3 }, { x: 0.7, y: -0.8, z: -0.3 }, { x: 0, y: -0.42, z: 4 }],
+  hull: [{ x: -7.4, y: 0.55, z: 0 }, { x: 7.4, y: 0.55, z: 0 }, { x: 0, y: -0.4, z: -2.6 }],
+};
+
+/** the ones with wings and an engine */
 export const PLANES = [TRAINER, PIPER, PORTER, AEROBAT] as const;
-export const AIRCRAFT = [...PLANES, HELICOPTER] as const;
+export const AIRCRAFT = [...PLANES, HELICOPTER, GLIDER] as const;
 export const aircraftById = (id: string) => AIRCRAFT.find((a) => a.id === id);

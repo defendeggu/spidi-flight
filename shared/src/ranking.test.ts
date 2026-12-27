@@ -16,7 +16,7 @@ function fly(id: string, aircraft = 'trainer', nr = 0) {
   return run;
 }
 const claim = (run: TaskRun, o: Partial<Submission> = {}): Submission => ({
-  physics: PHYSICS, name: 'Mia', task: run.task.id, aircraft: run.sim.spec.id, mode: run.sim.mode, nr: run.sim.nr, ticks: run.result!.ticks, points: run.result!.landing?.total ?? 0, inputs: encodeInputs(run.sim.log), ...o,
+  physics: PHYSICS, name: 'Mia', task: run.task.id, aircraft: run.sim.spec.id, mode: run.sim.mode, nr: run.sim.nr, ticks: run.result!.ticks, points: run.result!.points, inputs: encodeInputs(run.sim.log), ...o,
 });
 function again(s: Submission) {
   const sub = parseSubmission(s, tasks)!, g = flyAgain(field, sub, () => {});
@@ -41,7 +41,7 @@ describe('replay of a flight', () => {
    */
   it('has not changed since the last PHYSICS', () => {
     const h = createHash('sha256');
-    h.update(JSON.stringify([fly('lake'), fly('land-beromuenster', 'porter')].map((r) => [r.result, place(r)])));
+    h.update(JSON.stringify([fly('lake'), fly('land-beromuenster', 'porter')].map((r) => { const { points: _, ...result } = r.result!; return [result, place(r)]; })));
     // «Pilot», with a stick that moves all the time
     const run = attempt(field, task('ridge'), 'trainer', 'pilot');
     for (let i = 0; i < 480; i++) run.sim.step({ ...NO_INPUT, roll: Math.sin(i / 50) * 0.3, pitch: 0.12 + Math.sin(i / 70) * 0.1, yaw: Math.sin(i / 90) * 0.2, gas: i < 60 ? 1 : 0 });

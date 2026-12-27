@@ -41,6 +41,8 @@ export interface AircraftSpec {
   easyBank?: number;
   /** a helicopter: flown by flight/heli.ts, the values of the wing do not count */
   rotor?: RotorSpec;
+  /** a glider: power and thrust are those of the tow, and only as long as the rope holds */
+  glider?: boolean;
   /** ground contact points of the wheels, the free one (nose or tail) last */
   wheels: [Vec3, Vec3, Vec3];
   /** points of the body that must not touch the ground */

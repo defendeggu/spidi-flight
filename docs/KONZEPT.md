@@ -455,6 +455,8 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 
 **Mit 0.4.0** auf demselben Laptop: 59,8 Bilder/s, langsamstes 1 % 47,0, längstes Bild 50 ms, 1 von 16 324 Bildern über 50 ms, 529 000 Dreiecke, 198 Zeichenaufrufe, 113 MB. Die Bildrate stimmt, die Dreiecke liegen noch über dem Budget aus 7.4. Handy noch offen.
 
+**Mit 1.1.0** auf demselben Laptop in einem grösseren Fenster (1920 × 917, 64 % mehr Bildpunkte): 55,7 Bilder/s, langsamstes 1 % 23,7, längstes Bild 50 ms, 18 von 15 226 Bildern über 50 ms, 521 000 Dreiecke, 199 Zeichenaufrufe, 113 MB, Rechenzeit 3,4 ms (vorher 5,8 ms). Die Grenze ist hier die Grafikkarte, nicht das Spiel. Der Messflug rechnet ohne dynamische Auflösung, im Spiel gleicht sie das aus.
+
 **Mehrere Ansichten in 0.6.0** (gezählt im Headless-Browser, Grafik Mittel, 1280 × 720, Strecke ab 0 % und ab 35 % für jeweils knapp eine Minute). Dreiecke und Aufrufe hängen nicht von der Grafikkarte ab, die Bildrate schon:
 
 | Ansichten | Dreiecke, höchstens | Zeichenaufrufe, höchstens |
@@ -544,7 +546,9 @@ Der Helikopter aus Spidi Ski (`render/helicopter.ts`) wird steuerbar. Eigenes Fl
 ### M8 – Segelflug, Rundflug, Wetter (1.2.0)
 Segelflugzeug mit Schleppstart, Hangaufwind, Fotoaufgaben, Föhn und Hochnebel.
 **Sehenswürdigkeiten in Luzern**, als eigene Modelle am echten Ort: Kapellbrücke mit Wasserturm und Museggmauer mit ihren Türmen. Auf dem Vierwaldstättersee fährt ein Raddampfer nach Art der SGV auf einer festen Route.
-**Abnahme**: Bei Wind lässt sich am Pilatus ohne Motor Höhe gewinnen.
+**Hangaufwind** (`shared/src/flight/weather.ts`): Der Wind folgt dem Gelände. Er steigt vor dem Hang, sinkt dahinter und verliert sich mit der Höhe über Boden. Gerechnet wird das nur mit gewähltem Wetter oder in Segelflugaufgaben, die übrigen Aufgaben und ihre Ranglisten bleiben gleich.
+**Flüsse** kommen neu als Flächen aus OpenStreetMap ins Gelände, sonst stünde die Kapellbrücke auf einer Wiese.
+**Abnahme**: Bei Wind lässt sich am Pilatus ohne Motor Höhe gewinnen. *Erfüllt: Der Bot steigt im Test mit «Einfach» in rund 270 Sekunden vom Nordhang auf 2300 m.*
 
 ### M9 – Innerschweiz (1.3.0)
 Welt auf die Kantone LU, SZ, UR, NW, OW und ZG erweitern, mit allen Flugplätzen und Heliports aus 5.5, Platzwahl im Menü und Karte mit allen Plätzen.
@@ -561,6 +565,11 @@ Baut auf M9 auf, weil Emmen und Buochs dort erst als Flugplätze dazukommen.
 
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Wasserflugzeug auf dem Hallwilersee, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
+
+**Echter Flugfunk (ATC)**: Funksprüche zwischen Lotsen und Flugzeugen, die während des Flugs zufällig eingespielt werden.
+- Die Aufnahmen liefert Adrian später aus einer laufenden Instanz des Projekts «Radio-Monitoring».
+- Vorgesehen: kurze Clips als eigene Dateien, zufällige Abstände, leiser als Motor und Hinweise, eigener Schalter «Funk» in den Einstellungen. Das Spiel lädt sie vom eigenen Server, nichts aus dem Internet.
+- Vorher zu klären: ob solche Aufnahmen weitergegeben werden dürfen (Fernmelderecht, Stimmen und Rufzeichen echter Personen). Bis dahin gehören sie nicht ins Repo und nicht in ein Release, sondern nur in den lokalen Datenordner.
 
 ---
 

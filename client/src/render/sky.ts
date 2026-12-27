@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FOG_TOP, type Weather } from '@spidi-flight/shared';
 import type { DayTime } from '../ui/prefs';
 import { lowGraphics } from '../renderer';
 import { hash, NOISE_GLSL, noiseTexture } from './noise';
@@ -24,11 +25,32 @@ export const DAY_TIMES: Record<DayTime, Light> = {
   evening: { sun: [-0.88, 0.27, 0.2], colour: 0xffb070, strength: 3.1, haze: 0xeec09a, zenith: 0x4a6eae, sky: 1.15, cloud: 0xffdcc0 },
 };
 
+/** How a kind of weather looks: clear air or haze, share of the clouds, deeper sky. */
+export const LOOKS: Record<Weather['id'], { density: number; clouds: number; flat: number; zenith: number; haze: number }> = {
+  fair: { density: 1 / 46000, clouds: 1, flat: 1, zenith: 0, haze: 0 },
+  northwest: { density: 1 / 52000, clouds: 1, flat: 1, zenith: 0, haze: 0 },
+  // few long clouds like lenses, and the Alps close enough to touch
+  foehn: { density: 1 / 95000, clouds: 0.35, flat: 0.34, zenith: 0.35, haze: 0.15 },
+  fog: { density: 1 / 50000, clouds: 0, flat: 1, zenith: 0.1, haze: 0 },
+};
+const GREY = new THREE.Color(0xb4bec6), LOW = new THREE.Color(), HIGH = new THREE.Color();
+
+/** Under the sea of fog everything turns grey (0..1); called for every view. */
+export function setGloom(k: number) {
+  HAZE.copy(LOW).lerp(GREY, k);
+  ZENITH.copy(HIGH).lerp(GREY, k);
+}
+
 /** Changes sun, haze and sky for everything that shares these colours. */
-export function setLight(l: Light) {
+export function setLight(l: Light, weather: Weather['id'] = 'fair') {
   SUN_DIR.set(...l.sun).normalize();
   HAZE.setHex(l.haze);
   ZENITH.setHex(l.zenith);
+  const look = LOOKS[weather];
+  ZENITH.lerp(new THREE.Color(0x174f9e), look.zenith);
+  HAZE.lerp(new THREE.Color(0xa9cbe8), look.haze);
+  LOW.copy(HAZE);
+  HIGH.copy(ZENITH);
 }
 
 /** Colour of the sky in a direction, shared by dome and water. */
@@ -53,6 +75,7 @@ export class Sky {
   private puffs: THREE.InstancedMesh;
   private centers: { p: THREE.Vector3; size: number; tone: number }[] = [];
   private lastTurn = new THREE.Vector3(1e9, 0, 0);
+  private look = LOOKS.fair;
 
   constructor() {
     this.dome = new THREE.Mesh(
@@ -117,6 +140,13 @@ export class Sky {
     (this.puffs.material as THREE.MeshBasicMaterial).color.setHex(cloud);
   }
 
+  /** Number and shape of the clouds. */
+  weather(id: Weather['id']) {
+    this.look = LOOKS[id];
+    this.lastTurn.set(1e9, 0, 0);
+    this.clouds.visible = this.look.clouds > 0;
+  }
+
   update(camera: THREE.Vector3, time: number) {
     this.dome.position.copy(camera);
     skyUniforms.uTime.value = time;
@@ -134,7 +164,8 @@ export class Sky {
       q.setFromRotationMatrix(look.lookAt(camera, p, up));
       // fade near ones out instead of flying through a sheet of paper
       const d = p.distanceTo(camera), near = Math.min(1, Math.max(0.001, (d - 150) / 350), Math.max(0.001, (FIELD / 2 - d) / 2500));
-      this.puffs.setMatrixAt(i, m.compose(p, q, new THREE.Vector3(size * 1.9 * near, size * 1.25 * near, 1)));
+      const { flat, clouds } = this.look, there = near * (hash(Math.round(p.y * 7), 5) < clouds ? 1 : 0.001);
+      this.puffs.setMatrixAt(i, m.compose(p, q, new THREE.Vector3((size * 1.9 * there) / Math.sqrt(flat), size * 1.25 * there * flat, 1)));
       this.puffs.setColorAt(i, tone.setScalar(t));
     });
     this.puffs.instanceMatrix.needsUpdate = true;
@@ -154,5 +185,43 @@ export class Sky {
     ground.geometry.dispose();
     ground.material.dispose();
     return texture;
+  }
+}
+
+/** Sea of fog: a few thin sheets above each other, so that hills rise out of it softly. Only seen from above. */
+export class FogSea {
+  readonly group = new THREE.Group();
+
+  constructor() {
+    const g = new THREE.CircleGeometry(95000, 72).rotateX(-Math.PI / 2);
+    [[0, 1], [9, 0.55], [18, 0.4], [28, 0.28], [40, 0.18]].forEach(([up, alpha], i) => {
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+        transparent: i > 0, depthWrite: i === 0, uniforms: { ...skyUniforms, uAlpha: { value: alpha }, uFar: { value: LOOKS.fog.density } },
+        vertexShader: 'varying vec3 vAt; varying float vFar; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xyz; vec4 v = viewMatrix * w; vFar = length(v.xyz); gl_Position = projectionMatrix * v; }',
+        fragmentShader: `${NOISE_GLSL} uniform float uTime; uniform float uAlpha; uniform float uFar; uniform vec3 uSun; uniform vec3 uLow; varying vec3 vAt; varying float vFar;
+          void main() {
+            vec2 p = vAt.xz + uTime * vec2(-2.3, 1.9);
+            float n = vnoise(p / 900.0) * 0.5 + vnoise(p / 310.0) * 0.32 + vnoise(p / 95.0) * 0.18 * smoothstep(9000.0, 1500.0, vFar);
+            float a = uAlpha > 0.99 ? 1.0 : uAlpha * smoothstep(0.3, 0.75, n) * smoothstep(26000.0, 9000.0, vFar);
+            if (a < 0.01) discard;
+            vec3 c = mix(vec3(0.40, 0.48, 0.62), vec3(0.95, 0.93, 0.90), smoothstep(0.28, 0.68, n)) * (0.72 + 0.28 * uSun.y);
+            float far = 1.0 - exp(-uFar * uFar * vFar * vFar);
+            gl_FragColor = vec4(mix(c, uLow, far), a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+      }));
+      m.position.y = FOG_TOP + up;
+      // after the ground (1), the upper sheets one after the other
+      m.renderOrder = 2 + i * 0.1;
+      m.frustumCulled = false;
+      this.group.add(m);
+    });
+    this.group.visible = false;
+  }
+
+  update(camera: THREE.Vector3) {
+    this.group.position.set(camera.x, 0, camera.z);
+    this.group.children.forEach((m) => (m.visible = camera.y > m.position.y + 1.5));
   }
 }

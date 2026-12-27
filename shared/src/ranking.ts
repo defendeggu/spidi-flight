@@ -32,7 +32,7 @@ export interface BoardEntry {
   /** time with penalties */
   ticks: number;
   missed: number;
-  /** landing, otherwise 0 */
+  /** landing, or hundreds of metres of a glider, otherwise 0 */
   points: number;
   splits: number[];
   /** ISO date */
@@ -73,8 +73,8 @@ export interface SubmitResult {
   error?: string;
 }
 
-/** Tasks with a ranking; the lessons have none. */
-export const ranked = (t: Task) => t.kind !== 'lesson';
+/** Tasks with a ranking; lessons and tours have none. */
+export const ranked = (t: Task) => ['rings', 'landing', 'rescue'].includes(t.kind) || t.soar !== undefined;
 
 /** Checks the form of a submission; the result is checked by flying it again. */
 export function parseSubmission(v: unknown, tasks: readonly Task[]): CleanSubmission | null {
@@ -90,7 +90,7 @@ export function parseSubmission(v: unknown, tasks: readonly Task[]): CleanSubmis
 /** The simulation of an attempt at a task, the same in the browser and on the server. */
 export function attempt(field: HeightField, task: Task, aircraft: string, mode: FlightMode, nr = 0) {
   const runway = field.runways.find((r) => r.spec.id === task.runway) ?? field.runways[0];
-  return new TaskRun(task, new FlightSim(aircraftById(aircraft)!, mode, task.start, field, runway, taskWind(task, runway), nr));
+  return new TaskRun(task, new FlightSim(aircraftById(aircraft)!, mode, task.start, field, runway, taskWind(task, runway), nr, task.weather !== undefined));
 }
 
 /**

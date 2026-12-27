@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aircraftById, FlightSim, HELICOPTER, ROPE, TaskRun, taskWind, TRAINER, type CrashCause, type FlightMode, type Logbook, type PlayerInput, NO_INPUT, type Task, type TaskResult } from '@spidi-flight/shared';
+import { aircraftById, aircraftFor, FlightSim, ROPE, TaskRun, taskWind, weatherById, type CrashCause, type FlightMode, type Logbook, type PlayerInput, NO_INPUT, type Task, type TaskResult, type Vec3, type Weather } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FlightCamera } from '../camera/flightCamera';
 import { ALL_DEVICES, FlightInput, type DeviceSlot } from '../input/input';
@@ -8,9 +8,11 @@ import { createModel, type Model } from '../render/model';
 import { dropTag, nameTag } from '../render/nameTag';
 import { RescueView } from '../render/rescueView';
 import { RingView } from '../render/ringView';
+import { TowView } from '../render/towView';
 import type { World } from '../render/world';
+import { snapshot } from '../renderer';
 import { Debug } from '../ui/debug';
-import { Hud } from '../ui/hud';
+import { Hud, scoreText } from '../ui/hud';
 import type { MiniMap } from '../ui/minimap';
 import { CAMERAS, savePrefs, type CameraMode, type Prefs } from '../ui/prefs';
 import { Dust } from './dust';
@@ -30,12 +32,22 @@ export interface Crash {
   metres: number;
 }
 
+/** A picture of a tour. */
+export interface Shot {
+  name: string;
+  stars: number;
+  /** data: address */
+  url: string;
+}
+
 export interface Outcome {
   task: Task;
   result: TaskResult;
   /** the best attempt before this one */
   before: Best | null;
   record: boolean;
+  /** album of a tour */
+  shots: Shot[];
 }
 
 interface Calls {
@@ -67,6 +79,8 @@ export interface FlightSetup {
   /** for the instruments */
   root: HTMLElement;
   task: Task | null;
+  /** of a free flight */
+  weather?: Weather['id'];
   /** best results to beat and to keep; none in a splitscreen */
   results: Results | null;
   calls: Calls;
@@ -112,6 +126,11 @@ export class Flight {
   private dust: Dust;
   private rings: RingView | null = null;
   private rescue: RescueView | null = null;
+  private tow: TowView | null = null;
+  private wasTow = false;
+  private shots: Shot[] = [];
+  /** a picture to be taken with the next frame */
+  private aim: { name: string; stars: number; at: Vec3; near: number } | null = null;
   private best: Best | null = null;
   private ended = 0;
   private outcome: Outcome | null = null;
@@ -129,12 +148,15 @@ export class Flight {
     const { world, player, task } = o, prefs = player ? { ...o.prefs, aircraft: player.aircraft, mode: player.mode } : o.prefs;
     [this.world, this.prefs, this.map, this.root, this.task, this.results, this.calls, this.player] = [world, prefs, o.map, o.root, task, o.results, o.calls, player ?? null];
     this.cam = prefs.camera;
-    const spec = task?.rescue ? HELICOPTER : aircraftById(prefs.aircraft) ?? TRAINER, { field, runways } = world.terrain;
+    const spec = aircraftFor(task, prefs.aircraft), air = weatherById(o.weather ?? 'fair'), { field, runways } = world.terrain;
     const home = task?.runway ?? prefs.start, runway = runways.find((r) => r.spec.id === home) ?? runways[0];
-    this.sim = new FlightSim(spec, prefs.mode, task?.start ?? (prefs.start === 'air' ? 'air' : 'runway'), field, runway, task ? taskWind(task, runway) : undefined, player?.place ?? player?.nr);
+    this.sim = new FlightSim(spec, prefs.mode, task?.start ?? (prefs.start === 'air' ? 'air' : 'runway'), field, runway, task ? taskWind(task, runway) : air.wind, player?.place ?? player?.nr, task ? !!task.weather : air.id !== 'fair');
     this.input = new FlightInput(prefs, player?.slot ?? ALL_DEVICES, o.touch);
     this.input.winch = spec.rotor !== undefined;
     if (spec.rotor) o.touch?.helicopter();
+    this.input.shutter = !!task?.tour;
+    if (task?.tour) o.touch?.rename('Foto');
+    if (spec.glider) this.tow = new TowView(world.scene, (x, z) => field.heightAt(x, z));
     this.model = createModel(spec, player?.livery ?? o.livery);
     this.camera = new FlightCamera(this.view, spec, field);
     this.dust = new Dust(world.scene);
@@ -154,7 +176,9 @@ export class Flight {
     this.rings?.dispose();
     this.rings = null;
     this.ended = 0;
-    this.outcome = null;
+    this.outcome = this.aim = null;
+    this.shots = [];
+    this.wasTow = !!sim.state.tow;
     if (task) {
       this.best = this.setup.rival ?? this.results?.best(task.id, sim.mode, sim.spec.id) ?? null;
       this.run = new TaskRun(task, sim);
@@ -164,7 +188,10 @@ export class Flight {
     this.rescue?.dispose();
     this.rescue = sim.spec.rotor ? new RescueView(world.scene, sim.field, this.run?.rescue ?? null) : null;
     const hud = new Hud(this.root, prefs, this.map, sim, this.run, this.best, (this.player?.count ?? 1) > 1);
-    if (task) hud.say(task.hint[sim.mode], 9);
+    if (task) {
+      const chosen = aircraftById(prefs.aircraft);
+      hud.say(chosen?.glider && !sim.spec.glider && !sim.spec.rotor ? `Dafür braucht es einen Motor: Du fliegst «${sim.spec.name}»` : task.hint[sim.mode], 9);
+    }
     return hud;
   }
 
@@ -235,6 +262,7 @@ export class Flight {
       }
       this.camera.reset();
     }
+    if (input.take('photo') && ready && !this.paused && !this.hold) this.photo();
     if (!ready) this.hud.say('Gelände wird geladen …', 0.3);
     if (!this.paused && ready && !this.hold) {
       this.time += dt;
@@ -260,12 +288,44 @@ export class Flight {
     this.model.root.quaternion.copy(this.quat);
     if (!this.paused) this.model.animate(state, sim.controls, dt);
     this.rescue?.update(this.pos, this.quat, state.crashed ? 0 : (prev.flaps + (state.flaps - prev.flaps) * t) * ROPE, this.paused ? 0 : dt);
+    this.tow?.update(this.pos, this.quat, state, this.paused ? 0 : dt);
     this.dust.update(this.paused ? 0 : dt);
     this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.cam, input.look, this.prefs.calm, dt, sim.spec.rotor ? state.flaps * ROPE : 0);
     this.hud.update(sim, input, this.time, this.cam === 'cockpit' && !state.crashed);
     if (this.paused || !ready) audio.quiet();
     else audio.flight(sim, this.cam !== 'chase', this.player?.nr, this.player?.count);
     this.debug?.update(sim, dt);
+  }
+
+  /** Takes a picture of what lies ahead, if it is one of the sights. */
+  private photo() {
+    const { run } = this;
+    if (!run?.tour || run.over) return;
+    const p = run.photo();
+    if (!p) return this.hud.say('Kein Motiv im Bild: näher heran, Nase darauf', 2.5);
+    const s = run.tour.sights[p.sight];
+    this.aim = { name: s.name, stars: p.stars, at: run.tour.place(p.sight, run.seconds), near: s.near };
+    audio.shutter();
+    if (run.result) this.finish(run);
+  }
+
+  /** Draws the picture just taken; right before the frame itself is drawn. */
+  develop() {
+    const { aim, world } = this;
+    if (!aim) return;
+    this.aim = null;
+    const cam = new THREE.PerspectiveCamera(40, 1.5, 1.5, 160000), at = new THREE.Vector3(aim.at.x, aim.at.y, aim.at.z);
+    cam.position.copy(this.pos);
+    // far away the lens zooms in
+    cam.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan((aim.near * 0.25) / this.pos.distanceTo(at))), 5, 50);
+    cam.updateProjectionMatrix();
+    cam.lookAt(at);
+    cam.updateMatrixWorld();
+    this.model.root.visible = false;
+    world.update(cam, this.pos, this.sim.env.wind, 0, this.run?.seconds);
+    const shot = { name: aim.name, stars: aim.stars, url: snapshot(world.scene, cam) };
+    this.shots.push(shot);
+    this.hud.polaroid(shot);
   }
 
   /** place of the aircraft, for the shadow */
@@ -294,6 +354,11 @@ export class Flight {
       }
       return;
     }
+    if (this.wasTow && !st.tow) {
+      audio.release();
+      this.hud.say('Ausgeklinkt! Jetzt trägt dich nur noch die Luft', 4);
+    }
+    this.wasTow = !!st.tow;
     if (st.onGround && this.wasTicks > 30) audio.touchdown(st.touchdown);
     this.wasTicks = st.airTicks;
     if (this.setup.log && !st.onGround) this.setup.log.seconds += TICK;
@@ -354,19 +419,24 @@ export class Flight {
       audio.ring(4);
       this.hud.say(run.rescue!.where.includes('waiting') ? 'An Bord! Weiter zur nächsten Person' : 'Alle an Bord! Zurück zum Landeplatz', 4);
     } else if (e === 'done') {
-      const result = run.result!;
-      this.solved(run.task, result);
-      audio.done(result.stars);
-      this.hud.say(run.rescue ? 'Alle in Sicherheit!' : run.task.land ? 'Gelandet' : 'Geschafft!', 3);
-      this.outcome = { task: run.task, result, before: this.best, record: this.results?.add(run, result) ?? false };
+      this.finish(run);
     }
     return false;
+  }
+
+  private finish(run: TaskRun) {
+    const { task, soar } = run, result = run.result!;
+    this.solved(task, result);
+    audio.done(result.stars);
+    this.hud.say(run.rescue ? 'Alle in Sicherheit!' : run.tour ? 'Alle Motive im Kasten!' : soar?.plan.climb ? 'Höhe erreicht!' : soar ? `${scoreText(task, result.points)} weit gekommen` : task.land ? 'Gelandet' : 'Geschafft!', 3);
+    this.outcome = { task, result, before: this.best, record: this.results?.add(run, result) ?? false, shots: this.shots };
   }
 
   dispose() {
     audio.quiet();
     this.rings?.dispose();
     this.rescue?.dispose();
+    this.tow?.dispose();
     this.input.dispose();
     if (this.tag) dropTag(this.tag);
     this.world.scene.remove(this.model.root);

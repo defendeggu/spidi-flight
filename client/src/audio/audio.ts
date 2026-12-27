@@ -113,7 +113,9 @@ class Audio {
       to(crew.engine.b.frequency, turbine ? f * 2.3 : f / 2);
     }
     to(crew.engine.filter.frequency, (inside ? 260 : 380) + st.power * (inside ? 420 : 900));
-    to(crew.engine.gain.gain, 0.1 + st.power * 0.2);
+    // a glider is silent, behind the tow plane one hears its engine
+    const loud = sim.spec.glider ? (st.tow ? 0.4 : 0) : 1;
+    to(crew.engine.gain.gain, (0.1 + st.power * 0.2) * loud);
     to(crew.engine.whine.frequency, 2300 + st.power * 1100, 0.3);
     to(crew.engine.whineGain.gain, turbine ? 0.035 : 0);
     to(crew.wind.filter.frequency, 250 + speed * 13);
@@ -195,6 +197,17 @@ class Audio {
   }
 
   /** a ring: rising the more there have been */
+  /** Click of a camera. */
+  shutter() {
+    this.burst('bandpass', 3900, 3200, 0.05, 0.5);
+    setTimeout(() => this.burst('bandpass', 2500, 1900, 0.06, 0.4), 90);
+  }
+
+  /** The rope lets go. */
+  release() {
+    this.burst('bandpass', 1100, 500, 0.12, 0.7);
+  }
+
   ring(nr: number) {
     const f = 659 * 2 ** (Math.min(nr, 12) / 12);
     this.notes([[f, 0, 0.35], [f * 1.5, 0.08, 0.5]], 'triangle', 0.3);

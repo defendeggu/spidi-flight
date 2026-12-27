@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIRCRAFT, badgesOf, createTasks, encodeInputs, fits, PHYSICS, ranked, startState, timed, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun } from '@spidi-flight/shared';
+import { AIRCRAFT, aircraftFor, badgesOf, createTasks, encodeInputs, fits, ownAircraft, PHYSICS, ranked, startState, timed, WEATHERS, weatherById, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun, type Weather } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FreeCamera } from '../camera/freeCamera';
 import { Flight, type Crash, type Outcome, type Player } from '../game/flight';
@@ -18,7 +18,7 @@ import { RenderScale } from '../render/renderScale';
 import { World } from '../render/world';
 import { layout, renderViewports, setRenderScale, targetFps, viewAspect } from '../renderer';
 import { html, setHtml, type SafeHtml } from './html';
-import { clock, units } from './hud';
+import { clock, polaroid, scoreText, units } from './hud';
 import { COLOURS, Lobby } from './lobby';
 import { MenuNav } from './menuNav';
 import { MiniMap } from './minimap';
@@ -45,7 +45,7 @@ const CAUSES: Record<CrashCause, string> = {
   trees: 'Die Bäume waren höher als du.', house: 'Da stand ein Haus im Weg.', tower: 'Der Sendeturm stand im Weg.',
 };
 
-const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe auf Zeit'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter']];
+const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe auf Zeit'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter'], ['soar', 'Segelflug'], ['tour', 'Rundflug mit Fotos']];
 const PARTS: [LandingPart, string, number][] = [['sink', 'Sinkrate', 40], ['centre', 'Mittellinie', 20], ['point', 'Aufsetzpunkt', 20], ['straight', 'Schräglage und Schieben', 10], ['bounces', 'Hüpfer', 10]];
 const stars = (n: number) => html`<span class="stars">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
 
@@ -112,7 +112,7 @@ export class App {
       this.world = w;
       this.tasks = createTasks(w.terrain.runways);
       void this.profiles.sync().then((news) => news && this.screen === 'main' && this.menu());
-      w.setTime(this.prefs.time);
+      this.light();
       audio.setVolume(this.prefs.volume);
       this.map = new MiniMap(w.terrain.field);
       const query = new URLSearchParams(location.search), view = query.get('blick')?.split(',').map(Number);
@@ -137,6 +137,16 @@ export class App {
     });
   }
 
+  /** Time of day and weather: of the task, or as chosen for free flights and the menu. */
+  private light(weather: Weather['id'] = this.prefs.weather) {
+    this.world!.setTime(this.prefs.time, weather);
+  }
+
+  /** Weather of the next flight; a common free flight in the network is always fair. */
+  private get air(): Weather['id'] {
+    return this.task ? this.task.weather ?? 'fair' : this.net ? 'fair' : this.prefs.weather;
+  }
+
   /** `actions`: buttons only this screen has; they come before the common ones */
   show(screen: Screen, content: SafeHtml, actions: Actions = {}) {
     this.screen = screen;
@@ -155,13 +165,14 @@ export class App {
     this.survey?.dispose();
     this.free = this.survey = this.lobby = null;
     this.ui.classList.remove('dim');
+    this.light();
     this.park();
     setHtml(this.hud, html``);
     this.show('main', html`<div class="menu main">
       ${LOGO}
       <div class="tagline">Über den Lindenberg und das Seetal</div>
       <button class="big" data-a="fly" autofocus>Losfliegen<small>${this.plane().name} · ${MODES.find(([m]) => m === this.prefs.mode)![1]}</small></button>
-      <button class="big" data-a="tasks">Aufgaben<small>Flugschule, Ringe auf Zeit, Landewertung</small></button>
+      <button class="big" data-a="tasks">Aufgaben<small>Flugschule, Ringe, Rettung, Segelflug, Fotos</small></button>
       <div class="pair">${!isTouchDevice() && html`<button class="big" data-a="lobby">Zu zweit<small>Geteilter Bildschirm</small></button>`}
         <button class="big" data-a="network">Netzwerk<small>Bis zu acht Flugzeuge im Heimnetz</small></button></div>
       <div class="toggle"><span>Spieler</span><button data-a="profiles" class="who">${this.profiles.active ? html`<b>${this.profiles.active.name}</b> · ${badgesOf(this.profiles.active.log).length} Abzeichen` : 'Profil wählen'}</button><button data-a="board">Rangliste</button></div>
@@ -170,6 +181,8 @@ export class App {
       ${this.modes()}
       <div class="toggle"><span>Start</span>${STARTS.map(([id, name]) => html`<button data-a="start" data-id="${id}" class="${id === this.prefs.start ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Tageszeit</span>${TIMES.map(([id, name]) => html`<button data-a="time" data-id="${id}" class="${id === this.prefs.time ? 'on' : ''}">${name}</button>`)}</div>
+      <div class="toggle"><span>Wetter</span>${WEATHERS.map((w) => html`<button data-a="weather" data-id="${w.id}" class="${w.id === this.prefs.weather ? 'on' : ''}">${w.name}</button>`)}</div>
+      <div class="hint shade">${weatherById(this.prefs.weather).info}</div>
       <div class="pair"><button class="big secondary" data-a="settings">Einstellungen</button>
         <button class="big secondary" data-a="free">Landschaft ansehen</button>
         <button class="big secondary" data-a="credits">Credits</button>
@@ -190,8 +203,8 @@ export class App {
     this.menu();
     const { mode, aircraft } = this.prefs;
     const card = (t: Task) => {
-      const best = this.results.best(t.id, mode, t.rescue ? 'helicopter' : aircraft), wings = fits(t, this.plane()) || !!t.rescue, ok = t.modes.includes(mode) && wings;
-      const note = !wings ? 'nicht mit dem Helikopter' : !ok ? 'nur mit «Pilot»' : t.kind === 'lesson' || !best ? t.info : timed(t) ? `Bestzeit ${clock(best.ticks)}` : `Bestwert ${best.points} Punkte`;
+      const best = this.results.best(t.id, mode, ownAircraft(t)?.id ?? aircraft), wings = fits(t, this.plane()) || !!ownAircraft(t), ok = t.modes.includes(mode) && wings;
+      const note = !wings ? `nicht mit «${this.plane().name}»` : !ok ? 'nur mit «Pilot»' : t.kind === 'lesson' || t.kind === 'tour' || !best || (!timed(t) && !best.points) ? t.info : timed(t) ? `Bestzeit ${clock(best.ticks)}` : `Bestwert ${scoreText(t, best.points)}`;
       return html`<button class="card" data-a="task" data-id="${t.id}" ${!ok && 'disabled'}><b>${t.name}</b>${stars(this.earned(t.id))}<small>${note}</small></button>`;
     };
     this.show('tasks', html`<div class="panel wide tasks"><h2>Aufgaben</h2>${this.modes()}${this.planes()}
@@ -209,13 +222,13 @@ export class App {
     if (!ranked(task) || !result?.stars) return;
     if (!name) return say('Mit einem Profil kommt dein Ergebnis in die Rangliste.');
     say('Rangliste: Der Server prüft den Flug …');
-    submitFlight({ physics: PHYSICS, name, task: task.id, aircraft: sim.spec.id, mode: sim.mode, nr: sim.nr, ticks: result.ticks, points: result.landing?.total ?? 0, inputs: encodeInputs(sim.log.slice(0, run.ticks)) })
+    submitFlight({ physics: PHYSICS, name, task: task.id, aircraft: sim.spec.id, mode: sim.mode, nr: sim.nr, ticks: result.ticks, points: result.points, inputs: encodeInputs(sim.log.slice(0, run.ticks)) })
       .then((r) => say(r.rank ? `Rangliste: Platz ${r.rank}` : r.error ?? ''), (e: Error) => say(`Rangliste: ${e.message}`));
   }
 
   /** A ghost from the ranking: the same task, aircraft and controls. */
   challenge(task: Task, aircraft: string, mode: FlightMode, name: string, best: Best) {
-    Object.assign(this.prefs, task.rescue ? { mode } : { aircraft, mode });
+    Object.assign(this.prefs, ownAircraft(task) ? { mode } : { aircraft, mode });
     savePrefs(this.prefs);
     this.players = [];
     this.task = task;
@@ -229,7 +242,8 @@ export class App {
     this.ui.classList.add('dim');
     this.show('result', html`<div class="menu"><div class="panel over"><h2>${praise}</h2><div class="result-stars">${stars(r.stars)}</div>
       <p><b>${task.name}</b>${o.record && before ? ' · neue Bestleistung' : ''}</p>
-      ${r.landing ? this.landing(r.landing) : task.rescue ? html`<p class="hint">Alle in Sicherheit · Zeit ${clock(r.ticks)}</p>` : html`<p class="hint">${r.missed ? `${r.missed} Ringe verfehlt` : 'Alle Ringe getroffen'}${task.kind === 'rings' ? ` · Zeit ${clock(r.ticks)}` : ''}</p>`}
+      ${r.landing ? this.landing(r.landing) : task.rescue ? html`<p class="hint">Alle in Sicherheit · Zeit ${clock(r.ticks)}</p>` : o.shots.length ? html`<div class="album">${o.shots.map(polaroid)}</div>` : task.soar ? html`<p class="hint">${task.soar.climb ? `Höhe erreicht · Zeit ${clock(r.ticks)}` : `${scoreText(task, r.points)} weit gekommen`}</p>`
+        : html`<p class="hint">${r.missed ? `${r.missed} Ringe verfehlt` : 'Alle Ringe getroffen'}${task.kind === 'rings' ? ` · Zeit ${clock(r.ticks)}` : ''}</p>`}
       ${timed(task) && before && html`<p class="hint">${this.rival ? this.rival.name : 'Bisher'} ${clock(before.ticks)}</p>`}
       ${ranked(task) && html`<p class="hint" id="rank"></p>`}
       <div class="menu">${follows && r.stars > 0 && html`<button class="big" data-a="task" data-id="${next.id}" autofocus>Weiter: ${next.name}</button>`}
@@ -335,6 +349,7 @@ export class App {
     this.show('none', html``);
     this.ui.classList.remove('dim');
     this.net = net;
+    this.light(this.air);
     this.counted = 4;
     this.finished = players.map(() => null);
     this.raceEnd = 0;
@@ -346,7 +361,7 @@ export class App {
       Object.assign(root.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
       this.hud.append(root);
       const flight: Flight = new Flight({
-        world: this.world!, prefs: this.prefs, map: new MiniMap(this.world!.terrain.field, this.map!), root, task, results: null, player, touch: this.touch, log: this.profiles.get(player.profile)?.log,
+        world: this.world!, prefs: this.prefs, map: new MiniMap(this.world!.terrain.field, this.map!), root, task, weather: this.air, results: null, player, touch: this.touch, log: this.profiles.get(player.profile)?.log,
         clock: net ? () => net.tick() : undefined,
         ticked: net ? (n) => net.report(i, flight.sim, flight.run, n) : undefined,
         calls: {
@@ -369,7 +384,7 @@ export class App {
     });
     this.countdown = task && !net ? new Countdown() : null;
     if (!net) return;
-    for (const s of net.others) this.remotes.set(s.idx, new RemoteFlight(s, pilotColour(s.idx), this.world!.scene));
+    for (const s of net.others) this.remotes.set(s.idx, new RemoteFlight({ ...s, aircraft: aircraftFor(task, s.aircraft).id }, pilotColour(s.idx), this.world!.scene));
     net.onRow = (idx, row) => this.remotes.get(idx)?.push(row);
     net.onFinish = (f) => {
       const own = net.own.findIndex((s) => s.idx === f.idx);
@@ -473,6 +488,7 @@ export class App {
     if (this.rival && this.rival.task !== this.task?.id) this.rival = null;
     this.land();
     this.unpark();
+    this.light(this.air);
     this.show('none', html``);
     this.ui.classList.remove('dim');
     const root = document.createElement('div');
@@ -480,7 +496,7 @@ export class App {
     this.hud.append(root);
     if (isTouchDevice()) this.touch = new TouchControls(document.getElementById('app')!, this.prefs.tilt);
     this.flights = [new Flight({
-      world: this.world!, prefs: this.prefs, map: this.map!, root, task: this.task, results: this.results, touch: this.touch, livery: this.profiles.active?.livery, log: this.profiles.active?.log, rival: this.rival?.best,
+      world: this.world!, prefs: this.prefs, map: this.map!, root, task: this.task, weather: this.air, results: this.results, touch: this.touch, livery: this.profiles.active?.livery, log: this.profiles.active?.log, rival: this.rival?.best,
       calls: { pause: () => this.pause(), crash: (c) => this.over(c), done: (o) => this.showResult(o) },
     })];
   }
@@ -497,6 +513,8 @@ export class App {
   private measure() {
     this.survey?.dispose();
     this.unpark();
+    // every measurement under the same sky
+    this.light('fair');
     this.show('none', html``);
     this.ui.classList.remove('dim');
     setHtml(this.hud, html``);
@@ -562,9 +580,9 @@ export class App {
     else if (a === 'mode') change({ mode: id as FlightMode }, here);
     else if (a === 'start') change({ start: id as Start }, () => this.menu());
     else if (a === 'time') change({ time: id as DayTime }, () => {
-      this.world!.setTime(this.prefs.time);
       this.menu();
     });
+    else if (a === 'weather') change({ weather: id as Weather['id'] }, () => this.menu());
     else if (a === 'volume') change({ volume: Number(id) }, () => {
       audio.setVolume(this.prefs.volume);
       this.settings();
@@ -628,14 +646,15 @@ export class App {
     // before drawing: a new size clears the canvas
     const scale = flights.length && !flights[0].paused ? this.scale.frame(dt) : null;
     if (scale !== null) setRenderScale(scale);
-    const views = survey ? survey.views : flights.length ? flights.map((f) => ({ camera: f.view, focus: f.focus, wind: f.sim.env.wind })) : [{ camera: this.camera, focus: this.parked?.model.root.position ?? this.camera.position, wind: undefined }];
+    const views = survey ? survey.views.map((v) => ({ ...v, seconds: undefined })) : flights.length ? flights.map((f) => ({ camera: f.view, focus: f.focus, wind: f.sim.env.wind, seconds: f.run?.seconds })) : [{ camera: this.camera, focus: this.parked?.model.root.position ?? this.camera.position, wind: undefined, seconds: undefined }];
     const rects = layout(views.length, this.prefs.split === 'side');
     w.view.only(views.length);
+    flights.forEach((f) => f.develop());
     renderViewports(w.scene, views.map((v, i) => ({
       camera: v.camera, rect: rects[i],
       before: () => {
         flights.forEach((f, k) => f.show(k === i));
-        w.update(v.camera, v.focus, v.wind, i);
+        w.update(v.camera, v.focus, v.wind, i, v.seconds);
       },
     })));
   }
@@ -652,7 +671,7 @@ export function credits() {
     <p class="hint"><b>Höhendaten:</b> swissALTIRegio, ©swisstopo. Quellen: Bundesamt für Landestopografie swisstopo; Tarquini S., I. Isola, M. Favalli,
       A. Battistini, G. Dotta (2023), TINITALY (doi.org/10.13127/tinitaly/1.1); DGM Österreich (geoland.at); DGM1 Bayern (www.geodaten.bayern.de);
       DGM1 Baden-Württemberg (LGL, www.lgl-bw.de, dl-de/by-2-0); RGEAlti (IGN France, geoservices.ign.fr/rgealti)</p>
-    <p class="hint"><b>Pisten, Landnutzung, Strassen, Häuser, Sendeturm:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
+    <p class="hint"><b>Pisten, Landnutzung, Flüsse, Strassen, Häuser, Sendeturm, Bauwerke von Luzern:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
     <p class="hint"><b>Technik:</b> Three.js, ws, in der Windows-App Electron (alle MIT). Code: MIT, Adrian S.</p>
     <div class="row"><button data-a="back">Zurück</button></div>
   </div>`;

@@ -45,7 +45,7 @@ export class Verifier {
   private enter(sub: CleanSubmission, run: TaskRun): SubmitResult {
     const none = (error: string): SubmitResult => ({ rank: 0, id: '', error }), { result: r } = run;
     if (!r) return none('Der Flug endet nicht im Ziel');
-    const points = r.landing?.total ?? 0;
+    const { points } = r;
     if (Math.abs(r.ticks - sub.ticks) > TICK_TOLERANCE || Math.abs(points - sub.points) > POINT_TOLERANCE) return none('Das Ergebnis passt nicht zum Flug');
     if (!r.stars) return none('Dafür gibt es noch keinen Stern');
     const ghost = timed(sub.task);

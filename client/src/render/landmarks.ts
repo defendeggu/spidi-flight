@@ -3,19 +3,19 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { TOWER, towerHalf, type HeightField, type Runway, type Vec3 } from '@spidi-flight/shared';
 import { hash } from './noise';
 
-const paint = (g: THREE.BufferGeometry, colour: number) => {
+export const paint = (g: THREE.BufferGeometry, colour: number) => {
   const out = g.index ? g.toNonIndexed() : g, c = new THREE.Color(colour), n = out.attributes.position.count;
   out.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
   out.deleteAttribute('uv');
   return out;
 };
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, colour: number, turn = 0) => paint(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z), colour);
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number, colour: number, turn = 0) => paint(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z), colour);
 /** thin beam between two points */
-function beam(a: THREE.Vector3, b: THREE.Vector3, r: number, colour: number) {
+export function beam(a: THREE.Vector3, b: THREE.Vector3, r: number, colour: number) {
   const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), 4, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
   return paint(g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), colour);
 }
-const mesh = (parts: THREE.BufferGeometry[]) => {
+export const mesh = (parts: THREE.BufferGeometry[]) => {
   const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   m.castShadow = m.receiveShadow = true;
   return m;

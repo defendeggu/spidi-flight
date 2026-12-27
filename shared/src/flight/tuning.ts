@@ -50,6 +50,16 @@ export const TUNING = {
   heliVane: 1.4,
   /** «Einfach»: height above trees and roofs in fast flight (m) */
   heliClearance: 16,
+  /** glider: the tow lets go at this height above the ground (m); «Einfach»: speeds as multiples of the stall speed */
+  towHeight: 500,
+  towClimb: 9 * DEG,
+  soarSlow: 1.2,
+  soarCruise: 1.5,
+  soarFast: 2.4,
+  /** «Einfach»: how strongly the glider trades height for speed (rad per m/s) */
+  soarGain: 0.025,
+  /** … and its path with the air brakes out */
+  soarSink: 5 * DEG,
   /** winch (m/s) */
   ropeDown: 8,
   ropeUp: 9,

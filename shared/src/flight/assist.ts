@@ -124,11 +124,17 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
   const { height, rise } = groundBelow(st, s, env), overWater = field.isWater(st.pos.x, st.pos.z);
   const landing = slow > 0.3 && !overWater;
   let climb = input.pitch * T.easyClimb, stick = input.roll;
+  const free = s.glider && !st.tow, sail = vs * (slow > 0.3 ? T.easySlow : T.soarCruise + (input.pitch > 0 ? T.soarSlow - T.soarCruise : T.soarCruise - T.soarFast) * input.pitch);
+  // without an engine the sticks set the speed; rising air carries the glider up on top
+  const hold = clamp((speed - sail) * T.soarGain - 0.03 + env.wind.y / Math.max(15, speed), -12 * DEG, 16 * DEG);
+  // «slower» opens the air brakes and comes down
+  if (free) climb = slow > 0.3 ? Math.min(hold, -T.soarSink + climb * 0.3) : hold;
+  else if (s.glider) climb = T.towClimb + climb * 0.4;
   const ahead = landing && input.guide ? runwayAhead(st, field.runways) : undefined;
   if (ahead) {
     // the sticks still count, on top of the way to the runway
     const g = glidePath(st, s, ahead);
-    climb = g.climb + climb * 0.5;
+    climb = free ? Math.min(g.climb, hold + 2 * DEG) : g.climb + climb * 0.5;
     stick += g.bank / assistLimits(s).bank;
   }
   // look ahead along the path and climb in time
@@ -136,6 +142,14 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
   for (let t = 0.5; t <= T.easyLook; t += 0.5) {
     const h = field.topAt(st.pos.x + st.vel.x * t, st.pos.z + st.vel.z * t) + room * Math.min(1, t / 2) - s.wheels[0].y;
     if (!landing || t <= 3) climb = Math.max(climb, Math.min(20 * DEG, Math.atan2(h - st.pos.y, v * t)));
+  }
+  // a glider cannot climb over a mountain: it turns to the lower side
+  if (free && !landing && climb > hold + 3 * DEG) {
+    const side = (a: number) => {
+      const c = Math.cos(a), k = Math.sin(a), t = 4;
+      return field.topAt(st.pos.x + (st.vel.x * c - st.vel.z * k) * t, st.pos.z + (st.vel.z * c + st.vel.x * k) * t);
+    };
+    stick += (side(0.9) < side(-0.9) ? 1 : -1) * clamp((climb - hold) / (12 * DEG), 0, 1.5);
   }
   if (landing && height < 80) climb = Math.max(climb, Math.atan2(rise + flareSink(height), v));
   // never slower than the wing allows
@@ -145,7 +159,12 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
   const cruise = vs * (T.easyCruise + (T.easySlow - T.easyCruise) * slow);
   const c = follow(st, s, env, { climb, bank, speed: cruise, flaps: byHand ?? (slow > 0.3 ? (height < 150 ? 1 : 0.5) : speed < vs * 1.35 ? 0.5 : 0), boost: fast });
   if (landing && height < 4) c.throttle = 0;
-  c.brake = slow > 0.3 && speed > vs * 1.6;
+  c.brake = slow > 0.3 && speed > vs * (free ? T.easySlow : 1.6);
+  if (s.glider) {
+    c.throttle = 1;
+    // letting go of the rope
+    if (st.tow) c.brake = input.brake || slow > 0.5;
+  }
   c.yaw = clamp(c.yaw + input.yaw * 0.5, -1, 1);
   return c;
 }

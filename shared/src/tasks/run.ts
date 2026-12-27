@@ -8,6 +8,8 @@ import { GhostRecorder } from './ghost';
 import { LandingJudge, starsFor, TOUCH_POINT, type LandingScore } from './landing';
 import { parTime, RescueRun } from './rescue';
 import { passRing } from './rings';
+import { SoarRun } from './soar';
+import { TourRun, type Photo } from './sights';
 import type { Task } from './tasks';
 import { isHeli } from '../flight/heli';
 
@@ -20,6 +22,8 @@ export interface TaskResult {
   missed: number;
   stars: number;
   landing: LandingScore | null;
+  /** points of a landing, hundreds of metres of a glider, otherwise 0 */
+  points: number;
 }
 
 /** Fastest level flight at full power (m/s). */
@@ -68,11 +72,15 @@ export class TaskRun {
   readonly ghost = new GhostRecorder();
   readonly runway: Runway;
   readonly rescue: RescueRun | null;
+  readonly soar: SoarRun | null;
+  readonly tour: TourRun | null;
   private judge: LandingJudge;
 
   constructor(readonly task: Task, readonly sim: FlightSim) {
     this.runway = sim.runway;
     this.rescue = task.rescue ? new RescueRun(task.rescue) : null;
+    this.soar = task.soar ? new SoarRun(task.soar, { ...sim.state.pos }) : null;
+    this.tour = task.tour ? new TourRun(task.tour) : null;
     this.judge = new LandingJudge(sim.runway);
   }
 
@@ -89,8 +97,23 @@ export class TaskRun {
     return this.failed || this.result !== null;
   }
 
+  /** seconds since the start, for the steamer */
+  get seconds() {
+    return this.ticks / 60;
+  }
+
+  /** Takes a picture along the nose; the last sight ends the tour. */
+  photo(): Photo | null {
+    if (this.over || !this.tour) return null;
+    const { pos, q } = this.sim.state, p = this.tour.snap(pos, q, this.seconds);
+    if (this.tour.done) this.finish(null);
+    return p;
+  }
+
   /** where the arrow points */
   target(): Vec3 {
+    const next = this.tour?.nearest(this.sim.state.pos, this.seconds) ?? -1;
+    if (next >= 0) return this.tour!.place(next, this.seconds);
     const g = this.rescue?.target(this.sim.state.pos) ?? this.task.rings[this.next];
     if (g) return g;
     const { runway } = this, along = -runway.spec.length / 2 + TOUCH_POINT, p = runway.world(along);
@@ -111,6 +134,8 @@ export class TaskRun {
       if (e === 'aboard') this.splits.push(this.ticks);
       return e === 'done' ? this.finish(null) : e;
     }
+    if (this.tour) return null;
+    if (this.soar) return this.soar.step(st) ? this.finish(null) : null;
     const ring = task.rings[this.next], pass = ring && passRing(ring, prev.pos, st.pos);
     if (pass) {
       this.next++;
@@ -131,8 +156,8 @@ export class TaskRun {
   private finish(landing: LandingScore | null): TaskEvent {
     const { task, missed, time: ticks } = this, [three, two] = starTimes(task, this.sim.spec);
     // on a course the time counts, in the lessons the rings; three missed ones are too many
-    const stars = landing ? starsFor(landing.total) : task.kind === 'rings' || task.rescue ? (missed > task.rings.length / 2 ? 0 : ticks <= three * 60 ? 3 : ticks <= two * 60 ? 2 : 1) : Math.max(0, 3 - missed);
-    this.result = { ticks, missed, stars, landing };
+    const stars = this.soar ? this.soar.stars(ticks) : this.tour ? this.tour.stars : landing ? starsFor(landing.total) : task.kind === 'rings' || task.rescue ? (missed > task.rings.length / 2 ? 0 : ticks <= three * 60 ? 3 : ticks <= two * 60 ? 2 : 1) : Math.max(0, 3 - missed);
+    this.result = { ticks, missed, stars, landing, points: this.soar?.points ?? landing?.total ?? 0 };
     return 'done';
   }
 }

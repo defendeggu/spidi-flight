@@ -19,7 +19,9 @@ export class TaskBot {
   /** One tick of the simulation and of the task. */
   step() {
     const { run } = this, { sim, task } = run, { state: st, spec } = sim, easy = sim.mode === 'easy', ring = task.rings[run.next];
-    if (isHeli(spec)) this.hover(spec, ring);
+    if (task.tour) this.tour();
+    else if (task.soar) this.sail();
+    else if (isHeli(spec)) this.hover(spec, ring);
     else if (task.start === 'runway' && this.circuit.phase === 'takeoff') {
       if (easy) {
         sim.step({ ...NO_INPUT, gas: 1 });
@@ -43,6 +45,31 @@ export class TaskBot {
       else sim.fly(follow(st, spec, sim.env, { climb, bank, speed: stallSpeed(spec, density(st.pos.y)) * 1.7, flaps: 0, boost }));
     } else sim.step(NO_INPUT);
     return run.step();
+  }
+
+  private fly(climb: number, course: number, more: Partial<PlayerInput> = {}) {
+    const { sim } = this.run, { state: st, spec } = sim, max = assistLimits(spec).bank - 3 * DEG, bank = clamp(2 * angleDiff(Math.atan2(st.vel.x, -st.vel.z), course), -max, max);
+    if (sim.mode === 'easy') sim.step({ ...NO_INPUT, ...stick(spec, climb, bank), ...more });
+    else sim.fly(follow(st, spec, sim.env, { climb, bank, speed: stallSpeed(spec, density(st.pos.y)) * 1.7, flaps: 0 }));
+  }
+
+  /** To the nearest sight and a picture as soon as it is a good one; after a pass far enough out to turn. */
+  private tour() {
+    const { run } = this, { sim } = run, tour = run.tour!, { pos, q } = sim.state, at = run.target(), good = tour.look(pos, q, run.seconds);
+    if (good?.stars === 3) return void run.photo();
+    this.fly(clamp(Math.atan2(at.y + 180 - pos.y, Math.max(300, Math.hypot(at.x - pos.x, at.z - pos.z))), -10 * DEG, 10 * DEG), Math.atan2(at.x - pos.x, pos.z - at.z));
+  }
+
+  /** Glider with «Einfach»: to and fro along the north side of the Pilatus, or straight away over the lowlands. */
+  private back = false;
+  private sail() {
+    const { sim, task } = this.run, { pos } = sim.state;
+    if (task.soar!.climb === undefined) return this.fly(-5 * DEG, -0.6);
+    if (pos.x < -1700) this.back = true;
+    else if (pos.x > 100) this.back = false;
+    // the line of the slope: from the Widderfeld to the Esel, a little north of the summits
+    const line = 16800 - (pos.x - 100) * 0.36, off = clamp((pos.z - line) / 400, -0.6, 0.6);
+    this.fly(4 * DEG, this.back ? 1.17 - off : 1.17 + Math.PI + off);
   }
 
   /** Helicopter with «Einfach»: through a ring, or to the next person, over it, down with the rope, home. */
