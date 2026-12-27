@@ -28,7 +28,9 @@ type Patch = { x: number; z: number; parts: [Part, Part, Part, Part] };
 /** Houses around the camera: walls, saddle roofs and spires, each one draw call. */
 export class Houses {
   readonly group = new THREE.Group();
-  private tiles = new Map<number, Patch[]>();
+  /** prepared tiles and the ones each view needs; shared by the views of a splitscreen */
+  private tiles: Map<number, Patch[]>;
+  private needs: Map<Houses, Set<number>>;
   /** tile under construction */
   private work: { tile: number; next: number; out: Map<string, Patch> } | null = null;
   private meshes: THREE.InstancedMesh[];
@@ -36,7 +38,9 @@ export class Houses {
   private dir = new THREE.Vector2();
   private known = 0;
 
-  constructor(private field: HeightField) {
+  constructor(private field: HeightField, other?: Houses) {
+    this.tiles = other?.tiles ?? new Map();
+    this.needs = other?.needs ?? new Map();
     const box = new THREE.BoxGeometry(2, 1, 2).translate(0, 0.5, 0);
     // the bottom is never seen
     box.setIndex([...Array.from(box.index!.array).slice(0, 18), ...Array.from(box.index!.array).slice(24)]);
@@ -53,6 +57,10 @@ export class Houses {
     };
     const plain = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     this.meshes = [mk(box, walls(), MAX), mk(saddle(), plain, MAX), mk(new THREE.ConeGeometry(Math.SQRT2, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.5, 0), plain, 400), mk(box.clone(), new THREE.MeshLambertMaterial(), 2500)];
+  }
+
+  forget() {
+    this.needs.delete(this);
   }
 
   /** One portion of a tile: house `from` and the following ones. */
@@ -113,7 +121,8 @@ export class Houses {
         }
       }
     }
-    for (const i of this.tiles.keys()) if (!near.has(i)) this.tiles.delete(i);
+    this.needs.set(this, near);
+    for (const i of this.tiles.keys()) if (![...this.needs.values()].some((n) => n.has(i))) this.tiles.delete(i);
     const f = new THREE.Vector2(forward.x, forward.z), steep = f.length() < 0.35;
     f.normalize();
     if (!fresh && this.known === this.tiles.size && this.at.distanceToSquared(camera) < 150 * 150 && f.dot(this.dir) > TURN) return;

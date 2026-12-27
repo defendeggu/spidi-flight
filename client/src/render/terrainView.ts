@@ -12,8 +12,8 @@ export class TerrainView {
   readonly group = new THREE.Group();
   readonly tree: Quadtree;
   private ground: THREE.Mesh;
-  private trees: Trees;
-  private houses: Houses;
+  /** trees and houses per view of a splitscreen */
+  private views: { trees: Trees; houses: Houses }[] = [];
   readonly airfields: Airfield[];
 
   constructor(private terrain: Terrain) {
@@ -24,10 +24,8 @@ export class TerrainView {
     this.ground.receiveShadow = true;
     // the ground is the most expensive per pixel: last, so that trees, houses and hills hide what they cover
     this.ground.renderOrder = 1;
-    this.trees = new Trees(field);
-    this.houses = new Houses(field);
     this.airfields = runways.map((r, i) => new Airfield(field, r, i));
-    this.group.add(this.ground, this.trees.group, this.houses.group, transmitter(field), ...this.airfields.map((a) => a.group), ...runways.map((r) => this.markers(r)));
+    this.group.add(this.ground, transmitter(field), ...this.airfields.map((a) => a.group), ...runways.map((r) => this.markers(r)));
   }
 
   /** White markers beside the grass runway (its mown stripes are part of the ground, see terrainMaterial.ts). */
@@ -45,11 +43,27 @@ export class TerrainView {
     return box;
   }
 
+  /** Number of views from now on: the others give their trees and houses back. */
+  only(n: number) {
+    this.views.forEach((v, i) => {
+      if (i < n) return;
+      v.trees.forget();
+      v.houses.forget();
+    });
+  }
+
   /** Before each picture (and each viewport): the pieces of ground for this camera. */
-  update(camera: THREE.Camera, forward: THREE.Vector3) {
+  update(camera: THREE.Camera, forward: THREE.Vector3, view = 0) {
+    const { field } = this.terrain, first = this.views[0];
+    if (!this.views[view]) {
+      this.views[view] = { trees: new Trees(field, first?.trees), houses: new Houses(field, first?.houses) };
+      this.group.add(this.views[view].trees.group, this.views[view].houses.group);
+    }
+    this.views.forEach((v, i) => (v.trees.group.visible = v.houses.group.visible = i === view));
+    const { trees, houses } = this.views[view];
     this.tree.update(camera);
     this.ground.position.copy(this.tree.origin);
-    this.trees.update(camera.position, forward);
-    this.houses.update(camera.position, forward);
+    trees.update(camera.position, forward);
+    houses.update(camera.position, forward);
   }
 }

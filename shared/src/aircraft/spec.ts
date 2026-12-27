@@ -22,6 +22,8 @@ export interface AircraftSpec {
   rollRate: number;
   pitchRate: number;
   yawRate: number;
+  /** «Einfach»: greatest bank if not the usual one (rad) */
+  easyBank?: number;
   /** ground contact points of the wheels, the free one (nose or tail) last */
   wheels: [Vec3, Vec3, Vec3];
   /** points of the body that must not touch the ground */

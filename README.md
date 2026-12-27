@@ -1,14 +1,122 @@
 # Spidi Flight ✈️
 
-Arcade-Flugspiel im Browser über dem echten Gelände des Seetals, mit Luzern, Pilatus und den Alpen am Horizont. Schwesterprojekt von Spidi Race, Spidi Run und Spidi Ski.
+![Version](https://img.shields.io/badge/version-0.6.0-ffcc00)
+![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
+![Docker](https://img.shields.io/badge/docker-ready-2496ED)
+
+Arcade-Flugspiel im Browser über dem **echten Gelände der Zentralschweiz**: vom Lindenberg über das Seetal bis nach Luzern
+und zum Pilatus, mit den Alpen am Horizont. Schwesterprojekt von [Spidi Race](https://github.com/defendeggu/spidi-race),
+[Spidi Run](https://github.com/defendeggu/spidi-run) und [Spidi Ski](https://github.com/defendeggu/spidi-ski), im gleichen Stil
+und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
+
+![Hauptmenü](docs/menu.jpg)
+
+| Rennen zu zweit | Cockpit |
+| --- | --- |
+| ![Rennen zu zweit](docs/splitscreen.jpg) | ![Cockpit](docs/cockpit.jpg) |
+| **Ringe über dem Hallwilersee** | **Landessender Beromünster** |
+| ![Ringe über dem Hallwilersee](docs/ringe.jpg) | ![Landessender Beromünster](docs/landessender.jpg) |
+| **Vierwaldstättersee und Pilatus** | **Dörfer am echten Ort** |
+| ![Vierwaldstättersee und Pilatus](docs/pilatus.jpg) | ![Dorf mit Kirche](docs/dorf.jpg) |
+
+Änderungen: [CHANGELOG.md](CHANGELOG.md) · Konzept und Meilensteine: [docs/KONZEPT.md](docs/KONZEPT.md)
+
+## Inhalt
+
+- [Das Spiel](#das-spiel)
+- [Flugzeuge](#flugzeuge)
+- [Steuerung](#steuerung)
+- [Mit Docker starten](#mit-docker-starten)
+- [Entwicklung](#entwicklung)
+- [Daten und Lizenz](#daten-und-lizenz)
+
+## Das Spiel
+
+- **Echtes Gelände**: 123 × 123 km aus den Höhendaten von swisstopo. Wälder, Seen, Strassen, Bahnlinien und rund 92 000 Häuser,
+  Hallen und Kirchen stehen dort, wo sie wirklich sind (OpenStreetMap). Dazu die Flugplätze Buttwil und Beromünster.
+- **Zwei Steuerungen**: «Einfach» hält sich selbst in der Luft und führt auf Wunsch zur Piste. Bei «Pilot» steuerst du alles
+  selbst, mit Strömungsabriss, Landeklappen und «Game Over».
+- **Flugschule**: acht kurze Lektionen, von «Geradeaus» bis «Landen bei Seitenwind».
+- **Ringe auf Zeit**: drei Parcours mit Sternen, Zwischenzeiten und dem Geist deiner Bestzeit.
+- **Landewertung**: bis zu 100 Punkte für Sinkrate, Mittellinie, Aufsetzpunkt, Schräglage und Hüpfer.
+- **Zu zweit**: Rennen oder freier Flug im geteilten Bildschirm, jeder mit eigenem Flugzeug und eigener Steuerung.
+- **Freier Flug**: am Morgen, Mittag oder Abend, aus der Luft oder ab Piste.
+
+## Flugzeuge
+
+| Flugzeug | Charakter |
+| --- | --- |
+| Schulflugzeug | gutmütiger Hochdecker mit Bugrad |
+| Piper L-4 HB-ODH | Oldtimer mit Spornrad, langsam und leicht |
+| PC-6 «Felix» | Turbo Porter der Schweizer Luftwaffe, startet fast aus dem Stand |
+| Kunstflugzeug | klein, stark und wendig, für Ringe und Rennen |
+
+![Kunstflugzeug](docs/kunstflugzeug.jpg)
+
+## Steuerung
+
+| Aktion | Tastatur | Tastatur, Spieler 2 | PlayStation | Xbox |
+| --- | --- | --- | --- | --- |
+| Rollen, Nicken | Pfeiltasten | `W` `A` `S` `D` | linker Stick | linker Stick |
+| Gas mehr / weniger | `.` / `-` | `R` / `F` | R2 / L2 | RT / LT |
+| Boost («Einfach») | `Enter` | `Tab` | ✕ | A |
+| Bremse, in der Luft Luftbremse | Leertaste | `C` | ○ | B |
+| Seitenruder | `N` / `M` | `Q` / `E` | L1 / R1 | LB / RB |
+| Klappen aus / ein | `K` / `J` | `X` / `Y` | □ oder Steuerkreuz | X oder Steuerkreuz |
+| Kamera (Verfolger, Cockpit, Bug) | `,` | `V` | △ | Y |
+| Umsehen | Maus ziehen | – | rechter Stick | rechter Stick |
+| Neustart | Rücktaste | `1` | Select | Back |
+| Pause | `Esc` | `Esc` | Start | Start |
+
+Wer allein fliegt, kann beide Tastensätze benutzen. In der Lobby für zwei tritt bei, wer `Enter`, Leertaste oder ✕ / A drückt.
+Auf **Handy und Tablet** erscheinen ein Stick, ein Gashebel und Tasten für Klappen und Bremse. In den Einstellungen lässt sich
+auf Neigen umstellen; dafür verlangen die meisten Browser HTTPS.
+
+## Mit Docker starten
 
 ```bash
 docker compose up -d --build
-# → http://localhost:8093   (anderer Port: SPIDI_FLIGHT_PORT=9000)
+# → http://localhost:8093   (anderer Port: SPIDI_FLIGHT_PORT=9000 docker compose up -d)
 ```
 
-Entwicklung (Node 22): `npm install`, `npm run dev` (Client :5173, Server :8093), `npm test`, `npm run typecheck`.
+**Nur im Heimnetz:** Der Server antwortet nur Geräten mit privater Adresse. Besucher aus dem Internet bekommen eine Absage (403).
+Zur Laufzeit lädt das Spiel nichts aus dem Internet.
 
-Messflug: `http://localhost:8093/?messflug=1` fliegt eine feste Strecke und zeigt Bildrate, längstes Bild, Dreiecke und Speicher.
+## Entwicklung
 
-Das Spiel läuft nur im Heimnetz. Konzept: [docs/KONZEPT.md](docs/KONZEPT.md), Quellen: [CREDITS.md](CREDITS.md). Keine Navigations- oder Schulungshilfe.
+Node 22:
+
+```bash
+npm install
+npm run dev        # Client http://localhost:5173, Server :8093
+npm test
+npm run typecheck
+npm run build && npm start
+```
+
+Gelände und Landnutzung liegen fertig im Repo. Neu erzeugen (nur bei Bedarf, braucht die Rohdaten in `data-src/`):
+
+```bash
+node scripts/import-terrain.mjs   # Höhenkacheln
+node scripts/import-landuse.mjs   # Wald, Strassen, Häuser
+```
+
+Hilfen in der Adresszeile:
+
+| Adresse | Wirkung |
+| --- | --- |
+| `?messflug=1` | feste Strecke, misst Bildrate, längstes Bild, Dreiecke und Speicher; mit `&ansichten=2` oder `4` für mehrere Ansichten |
+| `?blick=x,y,z,kurs,neigung` | fester Blickpunkt, um Bilder zu vergleichen |
+| `?tempo=8` | Zeitraffer |
+
+`F3` zeigt im Flug Messwerte und Regler für das Fluggefühl.
+
+Die Fluglogik liegt in `shared/` und läuft ohne Browser, mit festen 60 Schritten pro Sekunde. `client/` zeichnet und liest die
+Eingaben, `server/` liefert das Spiel aus.
+
+## Daten und Lizenz
+
+- **Höhen**: swissALTIRegio, ©swisstopo, mit Quellen aus den Nachbarländern. **Landnutzung, Strassen, Häuser**:
+  © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL 1.0. Alle Angaben: [CREDITS.md](CREDITS.md).
+- **Keine Navigations- oder Schulungshilfe.** Flugplätze und Flugzeuge sind nachempfunden, es gibt keine Verbindung zu Betreibern oder Herstellern.
+- **Code**: MIT, siehe [LICENSE](LICENSE). Created by Adrian S. and Anthropic Claude.

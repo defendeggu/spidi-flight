@@ -15,7 +15,9 @@ interface Look {
   wing: { z: number; y: number; chord: number; span: number; tip: number; round: boolean; dihedral: number };
   tail: { z: number; y: number; span: number; chord: number; finHeight: number; finChord: number; finSweep: number; round: boolean };
   prop: { z: number; r: number; blades: number; spinner: number; y: number };
-  strut: { x: number; z: number };
+  strut: { x: number; z: number } | null;
+  /** fairings around the main wheels */
+  pants?: boolean;
   wheel: number;
   freeWheel: number;
   paint: (c: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -68,7 +70,7 @@ const LOOKS: Record<string, Look> = {
     tail: { z: 4.2, y: 0.05, span: 3.4, chord: 0.95, finHeight: 1.5, finChord: 1.1, finSweep: 0.75, round: false },
     prop: { z: -2.45, r: 0.95, blades: 2, spinner: 0.2, y: -0.18 },
     strut: { x: 2.4, z: -0.15 },
-    wheel: 0.24, freeWheel: 0.22,
+    wheel: 0.24, freeWheel: 0.22, pants: true,
     tailColor: '#ffffff',
     paint(c, w, h) {
       c.fillStyle = '#fbfbf7';
@@ -210,6 +212,52 @@ const LOOKS: Record<string, Look> = {
   },
 };
 
+/** Rays of the sun behind the wing, for the aerobatic aircraft. */
+function rays(c: CanvasRenderingContext2D, x: number, y: number, r: number, n: number, color: string) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, b = a + Math.PI / n;
+    fill(c, color, [[x, y], [x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(b) * r, y + Math.sin(b) * r]]);
+  }
+}
+LOOKS.aerobat = {
+  box: 2.5,
+  body: [
+    { z: -2.05, w: 0.34, top: 0.1, bottom: -0.36 }, { z: -1.85, w: 0.44, top: 0.2, bottom: -0.46 }, { z: -1.4, w: 0.47, top: 0.27, bottom: -0.52 }, { z: -0.8, w: 0.46, top: 0.3, bottom: -0.54 },
+    { z: 0.9, w: 0.42, top: 0.3, bottom: -0.48 }, { z: 2.3, w: 0.26, top: 0.24, bottom: -0.3 }, { z: 4.15, w: 0.06, top: 0.12, bottom: -0.08 },
+  ],
+  glass: { z0: -0.75, z1: 1.5, y0: 0.26, y1: 0.74, w: 0.34, wBack: 0.24, front: 0.6 },
+  wing: { z: -0.75, y: -0.12, chord: 1.62, span: 7.6, tip: 0.6, round: false, dihedral: 0 },
+  tail: { z: 3.5, y: 0.1, span: 2.7, chord: 0.95, finHeight: 1.25, finChord: 1.1, finSweep: 0.45, round: false },
+  prop: { z: -2.2, r: 0.98, blades: 3, spinner: 0.24, y: -0.12 },
+  strut: null, pants: true,
+  wheel: 0.2, freeWheel: 0.09,
+  tailColor: '#ffd21f',
+  paint(c, w, h) {
+    c.fillStyle = '#ffd21f';
+    c.fillRect(0, 0, w, h);
+    fill(c, '#123a6b', [[0, h * 0.62], [w * 0.4, h * 0.6], [w, h * 0.2], [w, h], [0, h]]);
+    fill(c, '#ff3b3b', [[0, h * 0.54], [w * 0.4, h * 0.52], [w, h * 0.1], [w, h * 0.2], [w * 0.4, h * 0.6], [0, h * 0.62]]);
+    c.fillStyle = '#ffffff';
+    c.font = `italic 900 ${h * 0.24}px Arial Black, Arial, sans-serif`;
+    c.fillText('SPIDI', w * 0.5, h * 0.82);
+  },
+  fin(c, w, h) {
+    c.fillStyle = '#123a6b';
+    c.fillRect(0, 0, w, h);
+    fill(c, '#ff3b3b', [[0, h], [w, h * 0.35], [w, h * 0.6], [w * 0.4, h]]);
+    cross(c, w * 0.6, h * 0.32, h * 0.26);
+  },
+  wingTop(c, w, h) {
+    c.fillStyle = '#ffd21f';
+    c.fillRect(0, 0, w, h);
+    for (const s of [0, 1]) {
+      const x = s ? w : 0;
+      fill(c, '#123a6b', [[x, 0], [x + (s ? -1 : 1) * w * 0.2, 0], [x + (s ? -1 : 1) * w * 0.1, h], [x, h]]);
+    }
+    rays(c, w / 2, h, w * 0.32, 26, '#ff3b3b');
+  },
+};
+
 /** Panel joints, rivets and a door over the paint: small things that show the size. */
 function details(c: CanvasRenderingContext2D, w: number, h: number, joints: number[], door: [number, number] | null) {
   c.strokeStyle = 'rgba(20, 28, 45, 0.28)';
@@ -239,6 +287,7 @@ function details(c: CanvasRenderingContext2D, w: number, h: number, joints: numb
 const JOINTS: Record<string, { at: number[]; door: [number, number] | null }> = {
   trainer: { at: [0.17, 0.31, 0.5, 0.64, 0.78, 0.9], door: [0.2, 0.33] },
   piper: { at: [0.09, 0.17], door: null },
+  aerobat: { at: [0.12, 0.24, 0.6, 0.78], door: null },
   porter: { at: [0.13, 0.24, 0.42, 0.6, 0.72, 0.84], door: [0.27, 0.34] },
 };
 
@@ -377,9 +426,11 @@ export class AircraftModel {
       this.flaps.push(hinged(0.74, mid - 0.02));
       this.ailerons.push(hinged(mid, out - 0.02));
       // struts with fairings
-      const foot = V(s * (look.body[3].w * 0.92), look.body[3].bottom + 0.14, look.strut.z), top = V(s * look.strut.x, w.y + 0.02 + look.strut.x * w.dihedral, look.strut.z);
-      root.add(rod(foot, top, 0.035, m.white, 2.4));
-      if (spec.id === 'piper') root.add(rod(foot, top.clone().add(V(0, 0, 0.85)), 0.03, m.white, 2));
+      if (look.strut) {
+        const foot = V(s * (look.body[3].w * 0.92), look.body[3].bottom + 0.14, look.strut.z), top = V(s * look.strut.x, w.y + 0.02 + look.strut.x * w.dihedral, look.strut.z);
+        root.add(rod(foot, top, 0.035, m.white, 2.4));
+        if (spec.id === 'piper') root.add(rod(foot, top.clone().add(V(0, 0, 0.85)), 0.03, m.white, 2));
+      }
       // lamps: red on the left, green on the right
       add(new THREE.SphereGeometry(0.05, 10, 8).scale(1.6, 0.8, 2), new THREE.MeshBasicMaterial({ color: s < 0 ? 0xff2a2a : 0x2aff66 }), s * (b + 0.0), b * w.dihedral + 0.03, w.chord * 0.3, wing);
     }
@@ -560,7 +611,7 @@ export class AircraftModel {
       add(new THREE.CylinderGeometry(r * 0.54, r * 0.54, r * 0.5, 20).rotateZ(Math.PI / 2), spec.id === 'piper' && main ? m.white : m.metal, p.x, y, p.z);
       add(new THREE.CylinderGeometry(r * 0.16, r * 0.16, r * 0.62, 12).rotateZ(Math.PI / 2), m.dark, p.x, y, p.z);
       const axle = V(p.x - s * r * 0.3, y, p.z), belly = look.body[3].bottom + 0.12;
-      if (spec.id === 'trainer') {
+      if (look.pants && (main || spec.id === 'trainer')) {
         // wheel pants
         const pants = smoothStations([{ z: -r * 1.45, w: r * 0.16, top: r * 0.3, bottom: -r * 0.2 }, { z: -r * 0.8, w: r * 0.5, top: r * 0.92, bottom: -r * 0.45 }, { z: 0.02, w: r * 0.58, top: r * 1.12, bottom: -r * 0.42 }, { z: r * 1.3, w: r * 0.36, top: r * 0.75, bottom: -r * 0.25 }, { z: r * 2.5, w: r * 0.06, top: r * 0.36, bottom: r * 0.16 }], 5);
         add(fuselage(pants, 2.4, [r * 0.12, 0.01]), m.white, p.x, y, p.z);

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 – 27.12.2026 (M5, Splitscreen und Kunstflugzeug)
+
+- Zu zweit auf einem Bildschirm, übereinander oder nebeneinander: Rennen durch die Ringe oder freier Flug
+- Lobby mit Gerätezuweisung: Wer seine Taste drückt, ist dabei; zwei Gamepads, zwei Tastaturhälften oder gemischt. Jeder wählt Flugzeug und Steuerung
+- Rennen mit Countdown, Namensschildern, Rangliste im Ziel und Revanche
+- Kunstflugzeug: klein, stark und wendig
+- Cockpitansicht mit sechs Instrumenten (Kamera wechseln: `,` oder △ / Y)
+- Touch-Steuerung für Handy und Tablet: Stick oder Neigen, Gashebel, Klappen und Bremse
+- Logo wie bei den anderen Spidi-Spielen, auch beim Laden, mit Ladebalken
+- README mit Bildern
+- Messflug mit zwei oder vier Ansichten (`?messflug=1&ansichten=2`)
+
 ## 0.5.0 – 27.12.2026 (M4, Flugschule, Ringe, Landewertung)
 
 - Flugschule mit acht Lektionen, von «Geradeaus» bis «Landen bei Seitenwind» (nur «Pilot»)

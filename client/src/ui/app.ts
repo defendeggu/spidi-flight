@@ -2,22 +2,27 @@ import * as THREE from 'three';
 import { AIRCRAFT, createTasks, startState, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FreeCamera } from '../camera/freeCamera';
-import { Flight, type Crash, type Outcome } from '../game/flight';
+import { Flight, type Crash, type Outcome, type Player } from '../game/flight';
+import { Countdown, ranking, type Finish } from '../game/race';
 import { Results } from '../game/results';
 import { Survey } from '../game/survey';
+import { Seats } from '../input/seats';
+import { isTouchDevice, requestTilt, TouchControls } from '../input/touch';
 import { AircraftModel } from '../render/aircraftModel';
 import { RenderScale } from '../render/renderScale';
 import { World } from '../render/world';
-import { renderViewports, setRenderScale, targetFps, viewAspect } from '../renderer';
+import { layout, renderViewports, setRenderScale, targetFps, viewAspect } from '../renderer';
 import { html, setHtml, type SafeHtml } from './html';
 import { clock, units } from './hud';
+import { Lobby } from './lobby';
 import { MenuNav } from './menuNav';
 import { MiniMap } from './minimap';
 import { loadPrefs, savePrefs, type DayTime, type GraphicsLevel, type Start } from './prefs';
 
+const LOGO = html`<h1 class="logo">SPIDI<span>FLIGHT</span></h1>`;
 const GRAPHICS: [GraphicsLevel, string][] = [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']];
 
-type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'none';
+type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'lobby' | 'none';
 
 const MODES: [FlightMode, string, string][] = [['easy', 'Einfach', 'Hält sich selbst in der Luft'], ['pilot', 'Pilot', 'Du steuerst alles selbst']];
 const STARTS: [Start, string][] = [['air', 'In der Luft, über dem Hallwilersee'], ['buttwil', 'Piste Buttwil'], ['beromuenster', 'Piste Beromünster']];
@@ -40,7 +45,17 @@ export class App {
   private camera = new THREE.PerspectiveCamera(55, viewAspect(), 1.5, 160000);
   private world: World | null = null;
   private free: FreeCamera | null = null;
-  private flight: Flight | null = null;
+  /** one per player */
+  private flights: Flight[] = [];
+  private touch: TouchControls | null = null;
+  private lobby: Lobby | null = null;
+  private seats = new Seats();
+  private course = { id: 'lake' };
+  private players: Player[] = [];
+  private countdown: Countdown | null = null;
+  /** results of a race so far, by player; `raceEnd`: seconds since the last one */
+  private finished: (Finish | null)[] = [];
+  private raceEnd = 0;
   private survey: Survey | null = null;
   private report = '';
   private results = new Results();
@@ -57,7 +72,7 @@ export class App {
   private nav: MenuNav;
 
   constructor() {
-    this.nav = new MenuNav(this.ui, () => this.screen !== 'none');
+    this.nav = new MenuNav(this.ui, () => this.screen !== 'none' && this.screen !== 'lobby');
     this.ui.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]');
       if (b) this.action(b.dataset.a!, b.dataset.id ?? '');
@@ -65,10 +80,11 @@ export class App {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && (this.free || this.survey)) this.menu();
     });
-    setHtml(this.ui, html`<div class="panel"><h2>Spidi Flight</h2><p class="hint" id="load">Gelände wird geladen …</p></div>`);
+    setHtml(this.ui, html`<div class="menu loading">${LOGO}<div class="hint shade" id="load">Gelände wird geladen …</div><div class="bar"><i></i></div></div>`);
     World.load((s) => {
       const el = document.getElementById('load');
       if (el) el.textContent = `Gelände wird geladen … ${Math.round(s * 100)} %`;
+      this.ui.querySelector<HTMLElement>('.loading .bar i')?.style.setProperty('width', `${s * 100}%`);
     }).then((w) => {
       this.world = w;
       this.tasks = createTasks(w.terrain.runways);
@@ -92,7 +108,7 @@ export class App {
       requestAnimationFrame(loop);
     }, (e: unknown) => {
       console.error(e);
-      setHtml(this.ui, html`<div class="panel"><h2>Spidi Flight</h2><p class="error">Das Gelände konnte nicht geladen werden. Bitte Seite neu laden.</p></div>`);
+      setHtml(this.ui, html`<div class="menu loading">${LOGO}<p class="error shade">Das Gelände konnte nicht geladen werden. Bitte Seite neu laden.</p></div>`);
     });
   }
 
@@ -105,17 +121,19 @@ export class App {
 
   private menu() {
     this.free?.dispose();
-    this.flight?.dispose();
+    this.land();
+    this.lobby?.dispose();
     this.survey?.dispose();
-    this.free = this.flight = this.survey = null;
+    this.free = this.survey = this.lobby = null;
     this.ui.classList.remove('dim');
     this.park();
     setHtml(this.hud, html``);
     this.show('main', html`<div class="menu main">
-      <h1 class="logo">Spidi<span>Flight</span></h1>
+      ${LOGO}
       <div class="tagline">Über den Lindenberg und das Seetal</div>
       <button class="big" data-a="fly" autofocus>Losfliegen<small>${this.plane().name} · ${MODES.find(([m]) => m === this.prefs.mode)![1]}</small></button>
       <button class="big" data-a="tasks">Aufgaben<small>Flugschule, Ringe auf Zeit, Landewertung</small></button>
+      ${!isTouchDevice() && html`<button class="big" data-a="lobby">Zu zweit<small>Rennen oder freier Flug, geteilter Bildschirm</small></button>`}
       ${this.planes()}
       <div class="hint shade">${this.plane().info}</div>
       ${this.modes()}
@@ -149,7 +167,7 @@ export class App {
       <div class="row"><button data-a="back">Zurück</button></div></div>`);
   }
 
-  private finished(o: Outcome) {
+  private showResult(o: Outcome) {
     const { task, result: r, before } = o, i = this.tasks.indexOf(task), next = this.tasks[i + 1], follows = task.kind === 'lesson' && next?.kind === 'lesson' && next.modes.includes(this.prefs.mode);
     const praise = ['Noch nicht geschafft', 'Geschafft', 'Gut gemacht', 'Perfekt'][r.stars];
     this.ui.classList.add('dim');
@@ -203,17 +221,114 @@ export class App {
       <div class="toggle"><span>Pilot: Stick hoch = steigen</span>${onOff('invert')}</div>
       <div class="toggle"><span>Einfach: Landehilfe</span>${onOff('guide')}</div>
       <div class="toggle"><span>Einfach: Klappen</span>${([['auto', 'Automatisch'], ['hand', 'Von Hand']] as const).map(([v, name]) => html`<button data-a="flaps" data-id="${v}" class="${p.flaps === v ? 'on' : ''}">${name}</button>`)}</div>
+      ${isTouchDevice() && html`<div class="toggle"><span>Lenken auf dem Handy</span>${([[false, 'Stick'], [true, 'Neigen']] as const).map(([v, name]) => html`<button data-a="tilt" data-id="${String(v)}" class="${p.tilt === v ? 'on' : ''}">${name}</button>`)}</div>`}
       <div class="toggle"><span>Ton</span>${VOLUMES.map(([v, name]) => html`<button data-a="volume" data-id="${String(v)}" class="${p.volume === v ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Einheiten</span><button data-a="units" data-id="metric" class="${p.units === 'metric' ? 'on' : ''}">km/h, Meter</button><button data-a="units" data-id="aviation" class="${p.units === 'aviation' ? 'on' : ''}">Knoten, Fuss</button></div>
       <div class="row"><button data-a="back">Zurück</button><button data-a="measure">Messflug (rund 4 Minuten)</button></div></div>`);
   }
 
-  private fly() {
-    this.flight?.dispose();
+  /** Ends all flights. */
+  private land() {
+    this.flights.forEach((f) => f.dispose());
+    this.flights = [];
+    this.touch?.dispose();
+    this.touch = this.countdown = null;
+    audio.reset();
+    setHtml(this.hud, html``);
+  }
+
+  private openLobby() {
+    this.menu();
+    this.lobby = new Lobby(this.ui, this.prefs, this.seats, this.tasks.filter((t) => t.kind === 'rings'), this.course, {
+      show: (content) => this.show('lobby', content),
+      back: () => this.menu(),
+      start: (players, task) => {
+        this.lobby?.dispose();
+        this.lobby = null;
+        this.players = players;
+        this.task = task;
+        this.together();
+      },
+    });
+  }
+
+  /** Several players on this device: a race through the rings, or flying around freely. */
+  private together() {
+    const { players, task } = this;
+    this.land();
     this.unpark();
     this.show('none', html``);
     this.ui.classList.remove('dim');
-    this.flight = new Flight(this.world!, this.camera, this.prefs, this.map!, this.hud, this.task, this.results, { pause: () => this.pause(), crash: (c) => this.over(c), done: (o) => this.finished(o) });
+    this.finished = players.map(() => null);
+    this.raceEnd = 0;
+    const rects = layout(players.length, this.prefs.split === 'side');
+    this.flights = players.map((player, i) => {
+      const root = document.createElement('div'), [x, y, w, h] = rects[i];
+      root.className = 'hud-part';
+      Object.assign(root.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
+      this.hud.append(root);
+      const flight: Flight = new Flight({
+        world: this.world!, prefs: this.prefs, map: new MiniMap(this.world!.terrain.field, this.map!), root, task, results: null, player,
+        calls: {
+          pause: () => this.pause(),
+          crash: () => {
+            if (!task) return flight.restart();
+            this.finished[i] = { name: player.name, ticks: null, missed: flight.run!.missed };
+            flight.say('Ausgeschieden', 1e6);
+          },
+          done: () => {},
+        },
+      });
+      flight.hold = task !== null;
+      return flight;
+    });
+    this.countdown = task ? new Countdown() : null;
+  }
+
+  /** Countdown, places at the finish and the end of a race. */
+  private race(dt: number, ready: boolean) {
+    const paused = this.flights.some((f) => f.paused);
+    if (!ready || paused || !this.task) return;
+    const c = this.countdown?.step(dt);
+    if (c) {
+      audio.beep(c === 'go');
+      this.flights.forEach((f) => {
+        f.say(c === 'go' ? 'Los!' : String(c), 1.2);
+        f.hold = c !== 'go';
+      });
+    }
+    this.flights.forEach((f, i) => {
+      const r = f.run?.result;
+      if (!r || this.finished[i]) return;
+      this.finished[i] = { name: f.player!.name, ticks: r.ticks, missed: r.missed };
+      f.say(`Im Ziel: ${clock(r.ticks)}`, 1e6);
+    });
+    if (this.finished.some((f) => !f)) return;
+    this.raceEnd += dt;
+    if (this.raceEnd < 2.5) return;
+    this.flights.forEach((f) => (f.paused = true));
+    const list = ranking(this.finished as Finish[]);
+    this.ui.classList.add('dim');
+    this.show('result', html`<div class="menu"><div class="panel over"><h2>${list[0].ticks === null ? 'Niemand im Ziel' : `${list[0].name} gewinnt`}</h2>
+      <p><b>${this.task.name}</b></p>
+      <table class="score">${list.map((f, i) => html`<tr><td>${i + 1}. ${f.name}</td><td>${f.missed ? `${f.missed} verfehlt` : ''}</td><td>${f.ticks === null ? 'abgestürzt' : clock(f.ticks)}</td></tr>`)}</table>
+      <div class="menu"><button class="big" data-a="fly" autofocus>Revanche</button><button class="big secondary" data-a="lobby">Andere Wahl</button><button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
+  }
+
+  private fly() {
+    if (this.players.length) return this.together();
+    this.land();
+    this.unpark();
+    this.show('none', html``);
+    this.ui.classList.remove('dim');
+    const root = document.createElement('div');
+    root.className = 'hud-part whole';
+    this.hud.append(root);
+    if (isTouchDevice()) this.touch = new TouchControls(document.getElementById('app')!, this.prefs.tilt);
+    this.flights = [new Flight({
+      world: this.world!, prefs: this.prefs, map: this.map!, root, task: this.task, results: this.results, touch: this.touch,
+      calls: { pause: () => this.pause(), crash: (c) => this.over(c), done: (o) => this.showResult(o) },
+    })];
   }
 
   private over(c: Crash) {
@@ -233,7 +348,7 @@ export class App {
     setHtml(this.hud, html``);
     setRenderScale(1);
     const start = Number(new URLSearchParams(location.search).get('ab')) || 0;
-    this.survey = new Survey(this.world!, this.camera, start, (report) => {
+    this.survey = new Survey(this.world!, Math.min(4, Math.max(1, Math.round(Number(new URLSearchParams(location.search).get('ansichten'))) || 1)), start, (report) => {
       this.menu();
       this.report = report;
       this.show('report', html`<div class="panel wide"><h2>Messflug</h2><pre class="report">${report}</pre>
@@ -242,11 +357,11 @@ export class App {
   }
 
   private pause() {
-    this.flight!.paused = true;
+    this.flights.forEach((f) => (f.paused = true));
     this.ui.classList.add('dim');
     this.show('pause', html`<div class="menu"><div class="panel"><h2>Pause</h2>
       <p class="hint">Kamera: , oder △ (Y) · Neustart: Rücktaste oder Select · Werte einstellen: F3</p>
-      <div class="menu"><button class="big" data-a="resume" autofocus>Weiter</button><button class="big secondary" data-a="fly">Neu starten</button>${this.task && html`<button class="big secondary" data-a="tasks">Aufgaben</button>`}<button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
+      <div class="menu"><button class="big" data-a="resume" autofocus>Weiter</button><button class="big secondary" data-a="fly">Neu starten</button>${this.players.length ? html`<button class="big secondary" data-a="lobby">Andere Wahl</button>` : this.task && html`<button class="big secondary" data-a="tasks">Aufgaben</button>`}<button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
   }
 
   private action(a: string, id: string) {
@@ -259,17 +374,26 @@ export class App {
     const here = () => (this.screen === 'tasks' ? this.taskList() : this.menu());
     if (a === 'back' || a === 'menu') this.menu();
     else if (a === 'tasks') this.taskList();
+    else if (a === 'lobby') this.openLobby();
+    else if (a === 'tilt') {
+      if (id === 'true') void requestTilt();
+      change({ tilt: id === 'true' }, () => this.settings());
+    }
     else if (a === 'task') {
+      this.players = [];
       this.task = this.tasks.find((t) => t.id === id) ?? null;
       this.fly();
     } else if (a === 'fly') {
-      if (this.screen === 'main') this.task = null;
+      if (this.screen === 'main') {
+        this.task = null;
+        this.players = [];
+      }
       this.fly();
     }
     else if (a === 'resume') {
       this.show('none', html``);
       this.ui.classList.remove('dim');
-      this.flight!.resume();
+      this.flights.forEach((f) => f.resume());
     } else if (a === 'aircraft') change({ aircraft: id }, here);
     else if (a === 'mode') change({ mode: id as FlightMode }, here);
     else if (a === 'start') change({ start: id as Start }, () => this.menu());
@@ -319,13 +443,15 @@ export class App {
   }
 
   private frame(ms: number, time: number) {
-    const w = this.world!, dt = Math.min(0.1, ms / 1000), survey = this.survey?.motion;
+    const w = this.world!, dt = Math.min(0.1, ms / 1000), { flights, survey } = this;
     // physics waits for its tiles instead of guessing heights
-    const st = survey ?? this.flight?.sim.state, ready = w.stream(st?.pos ?? this.camera.position, st?.vel ?? { x: 0, z: 0 });
-    if (this.survey) this.survey.frame(dt, ms, this.work, ready);
-    else if (this.flight) this.flight.frame(dt, ready);
-    else if (this.free) this.free.update(dt);
-    if (!this.survey && !this.flight && !this.free) {
+    const places = survey ? survey.motions : flights.length ? flights.map((f) => f.sim.state) : [{ pos: this.camera.position, vel: { x: 0, z: 0 } }], ready = w.stream(places);
+    if (survey) survey.frame(dt, ms, this.work, ready);
+    else if (flights.length) {
+      if (this.players.length) this.race(dt, ready);
+      flights.forEach((f) => f.frame(dt, ready));
+    } else if (this.free) this.free.update(dt);
+    if (!this.survey && !flights.length && !this.free) {
       // menu: slow circle around the parked aircraft, which stands on the right half of the picture
       const spec = this.plane(), at = this.parked!.model.root.position, a = 2.2 + time * 0.12, r = 9 + Math.sqrt(spec.wingArea * spec.aspect) * 0.75;
       this.camera.fov = 42;
@@ -335,10 +461,18 @@ export class App {
       this.camera.rotateY(viewAspect() > 1.2 ? 0.2 : 0);
     }
     // before drawing: a new size clears the canvas
-    const scale = this.flight && !this.flight.paused ? this.scale.frame(dt) : null;
+    const scale = flights.length && !flights[0].paused ? this.scale.frame(dt) : null;
     if (scale !== null) setRenderScale(scale);
-    const p = this.camera.position;
-    renderViewports(w.scene, [{ camera: this.camera, rect: [0, 0, 1, 1], before: () => w.update(this.camera, this.survey?.focus ?? this.flight?.focus ?? this.parked?.model.root.position ?? p, this.flight?.sim.env.wind) }]);
+    const views = survey ? survey.views : flights.length ? flights.map((f) => ({ camera: f.view, focus: f.focus, wind: f.sim.env.wind })) : [{ camera: this.camera, focus: this.parked?.model.root.position ?? this.camera.position, wind: undefined }];
+    const rects = layout(views.length, this.prefs.split === 'side');
+    w.view.only(views.length);
+    renderViewports(w.scene, views.map((v, i) => ({
+      camera: v.camera, rect: rects[i],
+      before: () => {
+        flights.forEach((f, k) => f.show(k === i));
+        w.update(v.camera, v.focus, v.wind, i);
+      },
+    })));
   }
 }
 

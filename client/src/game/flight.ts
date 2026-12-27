@@ -1,15 +1,17 @@
 import * as THREE from 'three';
-import { aircraftById, FlightSim, TaskRun, taskWind, TRAINER, type CrashCause, type PlayerInput, type Task, type TaskResult } from '@spidi-flight/shared';
+import { aircraftById, FlightSim, TaskRun, taskWind, TRAINER, type CrashCause, type FlightMode, type PlayerInput, type Task, type TaskResult } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FlightCamera } from '../camera/flightCamera';
-import { FlightInput } from '../input/input';
+import { ALL_DEVICES, FlightInput, type DeviceSlot } from '../input/input';
+import type { TouchControls } from '../input/touch';
 import { AircraftModel } from '../render/aircraftModel';
+import { dropTag, nameTag } from '../render/nameTag';
 import { RingView } from '../render/ringView';
 import type { World } from '../render/world';
 import { Debug } from '../ui/debug';
 import { Hud } from '../ui/hud';
 import type { MiniMap } from '../ui/minimap';
-import { savePrefs, type Prefs } from '../ui/prefs';
+import { CAMERAS, savePrefs, type CameraMode, type Prefs } from '../ui/prefs';
 import { Dust } from './dust';
 import type { Best, Results } from './results';
 
@@ -41,17 +43,55 @@ interface Calls {
   done: (o: Outcome) => void;
 }
 
-/** One flight: fixed steps, picture in between, camera, instruments. */
+/** One of several players on this device. */
+export interface Player {
+  nr: number;
+  count: number;
+  name: string;
+  colour: string;
+  aircraft: string;
+  mode: FlightMode;
+  slot: DeviceSlot;
+}
+
+export interface FlightSetup {
+  world: World;
+  prefs: Prefs;
+  map: MiniMap;
+  /** for the instruments */
+  root: HTMLElement;
+  task: Task | null;
+  /** best results to beat and to keep; none in a splitscreen */
+  results: Results | null;
+  calls: Calls;
+  touch?: TouchControls | null;
+  player?: Player;
+}
+
+/** One flight of one player: fixed steps, picture in between, camera, instruments. */
 export class Flight {
+  readonly view = new THREE.PerspectiveCamera(55, 1, 1.5, 160000);
   readonly input: FlightInput;
   readonly sim: FlightSim;
   paused = false;
+  /** waits for the start of a race */
+  hold = false;
+  readonly player: Player | null;
+  run: TaskRun | null = null;
+  private world: World;
+  private prefs: Prefs;
+  private map: MiniMap;
+  private root: HTMLElement;
+  private task: Task | null;
+  private results: Results | null;
+  private calls: Calls;
+  private cam: CameraMode;
+  private tag: THREE.Sprite | null = null;
   private model: AircraftModel;
   private camera: FlightCamera;
   private hud: Hud;
   private debug: Debug | null = null;
   private dust: Dust;
-  private run: TaskRun | null = null;
   private rings: RingView | null = null;
   private best: Best | null = null;
   private ended = 0;
@@ -65,15 +105,22 @@ export class Flight {
   private quat = new THREE.Quaternion();
   private last: PlayerInput | null = null;
 
-  constructor(private world: World, view: THREE.PerspectiveCamera, private prefs: Prefs, private map: MiniMap, private root: HTMLElement, private task: Task | null, private results: Results, private calls: Calls) {
+  constructor(o: FlightSetup) {
+    const { world, player, task } = o, prefs = player ? { ...o.prefs, aircraft: player.aircraft, mode: player.mode } : o.prefs;
+    [this.world, this.prefs, this.map, this.root, this.task, this.results, this.calls, this.player] = [world, prefs, o.map, o.root, task, o.results, o.calls, player ?? null];
+    this.cam = prefs.camera;
     const spec = aircraftById(prefs.aircraft) ?? TRAINER, { field, runways } = world.terrain;
     const home = task?.runway ?? prefs.start, runway = runways.find((r) => r.spec.id === home) ?? runways[0];
-    this.sim = new FlightSim(spec, prefs.mode, task?.start ?? (prefs.start === 'air' ? 'air' : 'runway'), field, runway, task ? taskWind(task, runway) : undefined);
-    this.input = new FlightInput(prefs);
+    this.sim = new FlightSim(spec, prefs.mode, task?.start ?? (prefs.start === 'air' ? 'air' : 'runway'), field, runway, task ? taskWind(task, runway) : undefined, player?.nr);
+    this.input = new FlightInput(prefs, player?.slot ?? ALL_DEVICES, o.touch);
     this.model = new AircraftModel(spec);
-    this.camera = new FlightCamera(view, spec, field);
+    this.camera = new FlightCamera(this.view, spec, field);
     this.dust = new Dust(world.scene);
     world.scene.add(this.model.root);
+    if (player) {
+      this.tag = nameTag(player.name, player.colour);
+      this.model.root.add(this.tag);
+    }
     this.hud = this.begin();
     if (new URLSearchParams(location.search).get('debug') === '1') this.toggleDebug();
     if (!task && prefs.start === 'air') this.hud.say(prefs.mode === 'easy' ? 'Guten Flug!' : 'Du hast das Steuer', 3);
@@ -87,12 +134,12 @@ export class Flight {
     this.ended = 0;
     this.outcome = null;
     if (task) {
-      this.best = this.results.best(task.id, sim.mode, sim.spec.id) ?? null;
+      this.best = this.results?.best(task.id, sim.mode, sim.spec.id) ?? null;
       this.run = new TaskRun(task, sim);
       this.rings = new RingView(this.run, this.best?.ghost ?? null, sim.spec);
       world.scene.add(this.rings.group);
     }
-    const hud = new Hud(this.root, prefs, this.map, sim, this.run, this.best);
+    const hud = new Hud(this.root, prefs, this.map, sim, this.run, this.best, this.player !== null);
     if (task) hud.say(task.hint[sim.mode], 9);
     return hud;
   }
@@ -117,11 +164,22 @@ export class Flight {
     this.paused = false;
   }
 
-  private restart() {
+  say(text: string, seconds: number) {
+    this.hud.say(text, seconds);
+  }
+
+  /** Right before a view is drawn: every player sees only his own rings, and not himself from inside. */
+  show(own: boolean) {
+    const inside = own && this.cam === 'cockpit';
+    this.model.root.visible = !this.sim.state.crashed && !inside;
+    if (this.rings) this.rings.group.visible = own;
+    if (this.tag) this.tag.visible = !own;
+  }
+
+  restart() {
     this.sim.restart();
     this.input.flaps = 0;
     this.camera.reset();
-    this.model.root.visible = true;
     this.down = 0;
     this.airborne = false;
     if (this.task) this.hud = this.begin();
@@ -136,14 +194,18 @@ export class Flight {
       this.calls.pause();
     }
     if (input.take('debug')) this.toggleDebug();
-    if (input.take('restart') && !this.paused) this.restart();
+    // in a race nobody starts again on his own
+    if (input.take('restart') && !this.paused && !(this.player && this.task)) this.restart();
     if (input.take('camera')) {
-      this.prefs.camera = this.prefs.camera === 'chase' ? 'nose' : 'chase';
-      savePrefs(this.prefs);
+      this.cam = CAMERAS[(CAMERAS.indexOf(this.cam) + 1) % CAMERAS.length];
+      if (!this.player) {
+        this.prefs.camera = this.cam;
+        savePrefs(this.prefs);
+      }
       this.camera.reset();
     }
     if (!ready) this.hud.say('Gelände wird geladen …', 0.3);
-    if (!this.paused && ready) {
+    if (!this.paused && ready && !this.hold) {
       this.time += dt;
       // after a long pause of the browser do not catch up more than a tenth of a second
       this.rest = Math.min(this.rest + dt * TEMPO, 0.1 * TEMPO);
@@ -162,10 +224,10 @@ export class Flight {
     this.model.root.quaternion.copy(this.quat);
     if (!this.paused) this.model.animate(state, sim.controls, dt);
     this.dust.update(this.paused ? 0 : dt);
-    this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.prefs.camera, input.look, this.prefs.calm, dt);
-    this.hud.update(sim, input, this.time);
+    this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.cam, input.look, this.prefs.calm, dt);
+    this.hud.update(sim, input, this.time, this.cam === 'cockpit' && !state.crashed);
     if (this.paused || !ready) audio.quiet();
-    else audio.flight(sim, this.prefs.camera === 'nose');
+    else audio.flight(sim, this.cam !== 'chase', this.player?.nr, this.player?.count);
     this.debug?.update(sim, dt);
   }
 
@@ -183,15 +245,14 @@ export class Flight {
     if (st.crashed) {
       if (this.down === 0) {
         this.dust.burst(st.pos);
-        this.model.root.visible = false;
         audio.crash(st.cause === 'water');
       }
       // the task was already solved
       if (this.outcome) return void this.judge();
       this.down += TICK;
       if (this.down > AFTER) {
-        this.paused = true;
-        this.input.enabled = false;
+        this.stop();
+        this.down = -1e9;
         this.calls.crash({ cause: st.cause ?? 'ground', seconds: sim.flown.ticks * TICK, metres: sim.flown.metres });
       }
       return;
@@ -207,6 +268,13 @@ export class Flight {
     }
   }
 
+  /** The result covers the picture; with several players the others fly on. */
+  private stop() {
+    if (this.player) return;
+    this.paused = true;
+    this.input.enabled = false;
+  }
+
   /** Follows the task; true once its result is shown. */
   private judge() {
     const { run } = this;
@@ -214,8 +282,8 @@ export class Flight {
     if (this.outcome) {
       this.ended += TICK;
       if (this.ended < AFTER_TASK) return false;
-      this.paused = true;
-      this.input.enabled = false;
+      this.stop();
+      this.ended = -1e9;
       this.calls.done(this.outcome);
       return true;
     }
@@ -228,7 +296,7 @@ export class Flight {
       const result = run.result!;
       audio.done(result.stars);
       this.hud.say(run.task.land ? 'Gelandet' : 'Geschafft!', 3);
-      this.outcome = { task: run.task, result, before: this.best, record: this.results.add(run, result) };
+      this.outcome = { task: run.task, result, before: this.best, record: this.results?.add(run, result) ?? false };
     }
     return false;
   }
@@ -237,6 +305,7 @@ export class Flight {
     audio.quiet();
     this.rings?.dispose();
     this.input.dispose();
+    if (this.tag) dropTag(this.tag);
     this.world.scene.remove(this.model.root);
     this.model.dispose();
     this.dust.dispose();

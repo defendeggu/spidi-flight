@@ -6,17 +6,23 @@ interface Voice {
   filter: BiquadFilterNode;
 }
 
+interface Crew {
+  engine: Voice & { a: OscillatorNode; b: OscillatorNode; whine: OscillatorNode; whineGain: GainNode };
+  wind: Voice;
+  roll: Voice;
+  horn: Voice;
+  motor: Voice;
+  /** position of the flaps at the last picture */
+  flaps: number;
+}
+
 /** All sounds are made live with WebAudio, nothing is loaded. Starts with the first key or click (rule of the browsers). */
 class Audio {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private noiseBuffer!: AudioBuffer;
-  private engine!: Voice & { a: OscillatorNode; b: OscillatorNode; whine: OscillatorNode; whineGain: GainNode };
-  private wind!: Voice;
-  private roll!: Voice;
-  private horn!: Voice;
-  private motor!: Voice;
-  private flaps = 0;
+  /** lasting sounds per player */
+  private crews: Crew[] = [];
   private volume = 0.6;
   private nextBell = 0;
 
@@ -45,13 +51,21 @@ class Audio {
     this.noiseBuffer = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noiseBuffer.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  /** The lasting sounds of player `nr` of `count`: a little to his side, and not louder together than alone. */
+  private crew(nr: number, count: number): Crew {
+    const c = this.ctx!, out = c.createGain(), pan = c.createStereoPanner();
+    out.gain.value = count > 1 ? 0.65 : 1;
+    pan.pan.value = count > 1 ? (nr / (count - 1) - 0.5) * 1.2 : 0;
+    out.connect(pan).connect(this.master);
     const voice = (type: BiquadFilterType, f: number, q = 0.7): Voice => {
       const filter = c.createBiquadFilter(), gain = c.createGain();
       filter.type = type;
       filter.frequency.value = f;
       filter.Q.value = q;
       gain.gain.value = 0;
-      filter.connect(gain).connect(this.master);
+      filter.connect(gain).connect(out);
       return { filter, gain };
     };
     const osc = (type: OscillatorType, to: AudioNode, level: number) => {
@@ -73,39 +87,37 @@ class Audio {
     const e = voice('lowpass', 600);
     const [a] = osc('sawtooth', e.filter, 0.5), [b] = osc('square', e.filter, 0.35), [whine, whineGain] = osc('sine', e.gain, 0);
     hiss(e.filter, 0.18);
-    this.engine = { ...e, a, b, whine, whineGain };
-    this.wind = voice('bandpass', 500, 0.5);
-    hiss(this.wind.filter, 1);
-    this.roll = voice('lowpass', 160);
-    hiss(this.roll.filter, 1);
-    this.motor = voice('bandpass', 700, 2);
-    osc('sawtooth', this.motor.filter, 0.6)[0].frequency.value = 176;
-    this.horn = voice('lowpass', 1600);
-    osc('square', this.horn.filter, 0.5)[0].frequency.value = 415;
+    const wind = voice('bandpass', 500, 0.5), roll = voice('lowpass', 160), motor = voice('bandpass', 700, 2), horn = voice('lowpass', 1600);
+    hiss(wind.filter, 1);
+    hiss(roll.filter, 1);
+    osc('sawtooth', motor.filter, 0.6)[0].frequency.value = 176;
+    osc('square', horn.filter, 0.5)[0].frequency.value = 415;
+    return { engine: { ...e, a, b, whine, whineGain }, wind, roll, horn, motor, flaps: 0 };
   }
 
   /** Once per picture while flying. */
-  flight(sim: FlightSim, inside: boolean) {
+  flight(sim: FlightSim, inside: boolean, nr = 0, count = 1) {
     const c = this.ctx;
     if (!c || !this.volume) return;
     const st = sim.state, t = c.currentTime, { speed } = airData(st, sim.env.wind), to = (p: AudioParam, v: number, lag = 0.06) => p.setTargetAtTime(v, t, lag);
-    if (st.crashed) return this.quiet();
+    const crew = (this.crews[nr] ??= this.crew(nr, count));
+    if (st.crashed) return this.hush(crew);
     // the propeller turns faster with power, and a little with the wind of the flight
     const rpm = 750 + st.power * 1550 + Math.min(speed, 75) * 4, f = (rpm / 60) * 2, turbine = sim.spec.id === 'porter';
-    to(this.engine.a.frequency, turbine ? f * 1.15 : f);
-    to(this.engine.b.frequency, turbine ? f * 2.3 : f / 2);
-    to(this.engine.filter.frequency, (inside ? 260 : 380) + st.power * (inside ? 420 : 900));
-    to(this.engine.gain.gain, 0.1 + st.power * 0.2);
-    to(this.engine.whine.frequency, 2300 + st.power * 1100, 0.3);
-    to(this.engine.whineGain.gain, turbine ? 0.035 : 0);
-    to(this.wind.filter.frequency, 250 + speed * 13);
-    to(this.wind.gain.gain, Math.min(0.5, (speed / 75) ** 2 * (inside ? 0.45 : 0.32)));
-    to(this.roll.gain.gain, st.onGround ? Math.min(0.7, Math.hypot(st.vel.x, st.vel.z) * 0.03) : 0, 0.04);
+    to(crew.engine.a.frequency, turbine ? f * 1.15 : f);
+    to(crew.engine.b.frequency, turbine ? f * 2.3 : f / 2);
+    to(crew.engine.filter.frequency, (inside ? 260 : 380) + st.power * (inside ? 420 : 900));
+    to(crew.engine.gain.gain, 0.1 + st.power * 0.2);
+    to(crew.engine.whine.frequency, 2300 + st.power * 1100, 0.3);
+    to(crew.engine.whineGain.gain, turbine ? 0.035 : 0);
+    to(crew.wind.filter.frequency, 250 + speed * 13);
+    to(crew.wind.gain.gain, Math.min(0.5, (speed / 75) ** 2 * (inside ? 0.45 : 0.32)));
+    to(crew.roll.gain.gain, st.onGround ? Math.min(0.7, Math.hypot(st.vel.x, st.vel.z) * 0.03) : 0, 0.04);
     const vs = stallSpeed(sim.spec, density(st.pos.y), st.flaps);
-    to(this.horn.gain.gain, sim.mode === 'pilot' && !st.onGround && speed < vs * 1.08 ? 0.12 : 0, 0.02);
+    to(crew.horn.gain.gain, sim.mode === 'pilot' && !st.onGround && speed < vs * 1.08 ? 0.12 : 0, 0.02);
     // electric motor of the flaps
-    to(this.motor.gain.gain, Math.abs(st.flaps - this.flaps) > 1e-4 && sim.spec.cdFlaps ? 0.16 : 0, 0.03);
-    this.flaps = st.flaps;
+    to(crew.motor.gain.gain, Math.abs(st.flaps - crew.flaps) > 1e-4 && sim.spec.cdFlaps ? 0.16 : 0, 0.03);
+    crew.flaps = st.flaps;
     // cows on the meadows, only heard low and not too fast
     const height = st.pos.y - sim.field.heightAt(st.pos.x, st.pos.z);
     if (t > this.nextBell && height < 160) {
@@ -115,10 +127,19 @@ class Audio {
     }
   }
 
+  private hush(crew: Crew) {
+    for (const v of [crew.engine, crew.wind, crew.roll, crew.horn, crew.motor]) v.gain.gain.setTargetAtTime(0, this.ctx!.currentTime, 0.08);
+  }
+
   /** Fades all lasting sounds (pause, menu, crash). */
   quiet() {
-    if (!this.ctx) return;
-    for (const v of [this.engine, this.wind, this.roll, this.horn, this.motor]) v.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+    if (this.ctx) this.crews.forEach((c) => this.hush(c));
+  }
+
+  /** New players: their sounds are built again when they are needed. */
+  reset() {
+    this.quiet();
+    this.crews = [];
   }
 
   private bell(level: number) {
@@ -173,6 +194,11 @@ class Audio {
     this.notes([[f, 0, 0.35], [f * 1.5, 0.08, 0.5]], 'triangle', 0.3);
   }
 
+  /** countdown */
+  beep(go: boolean) {
+    this.notes([[go ? 880 : 440, 0, go ? 0.6 : 0.2]], 'square', 0.12);
+  }
+
   miss() {
     this.notes([[196, 0, 0.25], [147, 0.16, 0.4]], 'square', 0.12);
   }
@@ -188,7 +214,6 @@ class Audio {
   }
 
   crash(water: boolean) {
-    this.quiet();
     if (water) this.burst('bandpass', 900, 200, 1.4, 1.2);
     this.burst('lowpass', 900, 50, 1.3, 1.4);
   }

@@ -32,7 +32,7 @@ export class FlightCamera {
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
       camera.updateProjectionMatrix();
     }
-    if (mode === 'nose') {
+    if (mode !== 'chase') {
       this.near(0.5);
       camera.position.copy(pos).add(new THREE.Vector3(0, 0.35, this.spec.id === 'porter' ? -4.9 : -2.9).applyQuaternion(q));
       camera.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.y * 0.9, -look.x * 1.8, 0, 'YXZ')));
