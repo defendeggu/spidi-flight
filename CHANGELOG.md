@@ -8,7 +8,7 @@
 - Karte wandert mit dem Flugzeug mit
 - Messflug (`?messflug=1` oder in den Einstellungen): feste Strecke, misst Bildrate, längstes Bild, Dreiecke und Speicher
 - Ferne Felder und Wälder flimmern weniger
-- Konzept: neuer Meilenstein M9 «Innerschweiz» mit allen Flugplätzen der sechs Kantone
+- Konzept: neuer Meilenstein M9 «Innerschweiz» mit allen Flugplätzen der sechs Kantone, Absturz mit «Game Over» in M3
 
 ## 0.2.1 – 27.12.2026 (Grafik)
 

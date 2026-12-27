@@ -37,7 +37,7 @@ Startwerte sind als solche bezeichnet und werden beim Probefliegen angepasst.
 - **Sofort in der Luft**: Der erste Flug beginnt über dem See, nicht mit einer Checkliste. Starten und Landen kommen danach.
 - **Zwei Steuerungen**: «Einfach» für Kinder und Einsteiger, «Pilot» für alle, die es genauer wollen. Wählbar pro Spieler, auch gemischt im gleichen Spiel.
 - **Echte Landschaft, Spidi-Look**: Die Höhen stammen von swisstopo, die Farben und Objekte sind stilisiert.
-- **Familientauglich**: Kein Schiessen, keine Verletzten. Ein Absturz ist eine Staubwolke, danach geht es weiter.
+- **Familientauglich**: Kein Schiessen, keine Verletzten. Ein Absturz ist eine Staubwolke, danach heisst es «Game Over» (ab M3), ohne Verletzte zu zeigen.
 - **Flüssig vor schön**: 60 Bilder/s auf dem Laptop (Grafik Mittel), 30 auf dem Handy.
 - **Arcade statt Simulator**: Physik mit echten Grössen (m, kg, N), aber auf Fluggefühl abgestimmt. Kein Funk, keine Systeme, keine Luftraumregeln.
 
@@ -104,7 +104,7 @@ Beide nutzen **dieselbe Physik**. «Einfach» ist ein Regler davor, kein zweites
 | Gas | hält die Geschwindigkeit, Boost und Bremse auf Tasten | selbst |
 | Klappen | automatisch im Anflug | drei Stufen |
 | Strömungsabriss | verhindert | möglich, mit Warnton und Rütteln |
-| Boden und Hindernisse | zieht rechtzeitig hoch, sonst Abpraller | Absturz, Neustart am letzten Punkt |
+| Boden und Hindernisse | zieht rechtzeitig hoch, sonst Abpraller | Absturz, ab M3 «Game Over» |
 | Wind | schwach | nach Einstellung, auch Seitenwind |
 | Landehilfe | führt auf Wunsch auf Piste und Gleitweg | nur Anzeige |
 | Ranglisten | eigene Liste | eigene Liste |
@@ -485,7 +485,10 @@ Alle drei Zonen, Quadtree, Nachladen, weite Sicht, Dunst, Wasser, Messflug.
 
 ### M3 – Landschaft und Ton (0.4.0)
 Landnutzung, Bäume, Häuser, Strassen, beide Flugplätze, Landessender Beromünster, Himmel und Tageszeiten, Motor und Wind.
-**Abnahme**: Hochdorf und die Seen sind aus der Luft wiederzuerkennen. Budget aus 7.4 eingehalten.
+
+**Absturz und «Game Over»**: Wer bei «Pilot» in Boden, Wasser, Bäume, Häuser oder den Sendeturm fliegt oder zu hart aufsetzt, stürzt ab. Das Flugzeug verschwindet in einer Staubwolke, die Kamera bleibt kurz stehen, dann erscheint «Game Over» mit Ursache, Flugzeit und Strecke sowie «Nochmals» und «Hauptmenü». Der heutige automatische Neustart nach gut zwei Sekunden entfällt. In der Flugschule und den Aufgaben (M4) beendet ein Absturz den Versuch.
+
+**Abnahme**: Ein Absturz führt bei «Pilot» immer zu «Game Over», und von dort geht es ohne Neuladen weiter. Hochdorf und die Seen sind aus der Luft wiederzuerkennen. Budget aus 7.4 eingehalten.
 
 ### M4 – Flugschule, Ringe, Landewertung (0.5.0)
 Acht Lektionen, drei Parcours, Landewertung auf beiden Plätzen, Geist der Bestzeit.
@@ -585,6 +588,7 @@ Ohne andere Ansage gilt die Annahme.
 | Echte Ortsnamen im Spiel? | Ja, für Orte und Flugplätze |
 | Stilisierte Farben oder Luftbild? | Stilisiert |
 | Vier Spieler im Splitscreen? | Erst zwei, Entscheid nach der Messung in M5 |
+| Absturz auch bei «Einfach»? | Nein, «Einfach» fängt sich weiterhin selbst ab. «Game Over» gilt bei «Pilot» |
 | Jahreszeit | Sommer, Winter später |
 | Repo öffentlich? | Vorerst privat, später wie die Schwesterspiele |
 | Zuerst Helikopter oder Netzwerk? | Netzwerk (M6), dann Helikopter (M7) |
