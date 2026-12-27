@@ -115,9 +115,12 @@ Flugzeug und Steuerung wählt jeder vorher im Hauptmenü. Das Menü (`Esc`) häl
 - **Windows**: Installer mit Spiel und Server in einem. Unter «Netzwerk» steht die Adresse für die anderen Geräte.
 - **Android**: APK mit dem ganzen Spiel, fliegt auch ohne Netz. Für Netzwerk und Rangliste unter «Server» die Adresse eintragen.
 
-Noch gibt es keine Veröffentlichung zum Herunterladen. Der Workflow *Apps* baut beide bei Pull Requests, die sie betreffen, und auf Knopfdruck
-(Actions → Apps → Run workflow); die Dateien hängen dann am Lauf. Ein Tag `v1.2.3` erstellt eine Veröffentlichung. Dafür braucht es
-einmalig einen Signaturschlüssel in den Secrets `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD`.
+Den Windows-Installer gibt es unter [Releases](https://github.com/defendeggu/spidi-flight/releases). Die APK fehlt dort noch, bis ein
+Signaturschlüssel hinterlegt ist: PKCS12-Datei (Alias wie in `android/build.mjs`) als Secret `ANDROID_KEYSTORE_BASE64`, dazu
+`ANDROID_KEYSTORE_PASSWORD`. Danach beim Tag-Lauf des Workflows *Apps* «Re-run failed jobs» wählen, er hängt die APK ans Release.
+
+Ein Tag `v1.2.3` erstellt eine Veröffentlichung. Der Workflow baut beide Apps auch bei Pull Requests, die sie betreffen, und auf
+Knopfdruck (Actions → Apps → Run workflow); die Dateien hängen dann am Lauf.
 
 Selbst bauen: `npm run build`, dann `cd desktop && npm ci && npm run dist` (Windows) oder `node android/build.mjs --test`
 (Android-SDK und JDK nötig).
