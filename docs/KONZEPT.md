@@ -1,0 +1,579 @@
+# Spidi Flight ✈️ – Konzept
+
+Arcade-Flugspiel im Browser. Viertes Spiel nach Spidi Race, Spidi Run und Spidi Ski, gleicher Stil und gleiche Struktur.
+
+| | |
+| --- | --- |
+| Repo | `defendeggu/spidi-flight` (vorerst privat, MIT) |
+| Ablage dieser Datei | `docs/KONZEPT.md` |
+| Port | 8093 (Race 8090, Run 8091, Ski 8092) |
+| Technik | TypeScript, Three.js, Vite, Node/ws, Docker |
+| Stand | 27.12.2026, Entwurf vor M0. Codestand der Schwesterspiele: Race 2.8.0, Run 0.9.0, Ski 1.15.0 |
+
+Startwerte sind als solche bezeichnet und werden beim Probefliegen angepasst.
+
+## Inhalt
+
+1. [Vision und Leitlinien](#1-vision-und-leitlinien)
+2. [Übernahme aus den Schwesterspielen](#2-übernahme-aus-den-schwesterspielen)
+3. [Fliegen](#3-fliegen)
+4. [Steuerung und Kamera](#4-steuerung-und-kamera)
+5. [Welt Seetal](#5-welt-seetal)
+6. [Spielmodi, Splitscreen, Netzwerk](#6-spielmodi-splitscreen-netzwerk)
+7. [Technik und Architektur](#7-technik-und-architektur)
+8. [Grafik und Ton](#8-grafik-und-ton)
+9. [Tests und Qualität](#9-tests-und-qualität)
+10. [Docker und Betrieb](#10-docker-und-betrieb)
+11. [Meilensteine](#11-meilensteine)
+12. [Risiken](#12-risiken)
+13. [CLAUDE.md für das neue Repo](#13-claudemd-für-das-neue-repo)
+14. [Offene Entscheidungen](#14-offene-entscheidungen)
+15. [Quellen](#15-quellen)
+
+---
+
+## 1. Vision und Leitlinien
+
+- **Sofort in der Luft**: Der erste Flug beginnt über dem See, nicht mit einer Checkliste. Starten und Landen kommen danach.
+- **Zwei Steuerungen**: «Einfach» für Kinder und Einsteiger, «Pilot» für alle, die es genauer wollen. Wählbar pro Spieler, auch gemischt im gleichen Spiel.
+- **Echte Landschaft, Spidi-Look**: Die Höhen stammen von swisstopo, die Farben und Objekte sind stilisiert.
+- **Familientauglich**: Kein Schiessen, keine Verletzten. Ein Absturz ist eine Staubwolke, danach geht es weiter.
+- **Flüssig vor schön**: 60 Bilder/s auf dem Laptop (Grafik Mittel), 30 auf dem Handy.
+- **Arcade statt Simulator**: Physik mit echten Grössen (m, kg, N), aber auf Fluggefühl abgestimmt. Kein Funk, keine Systeme, keine Luftraumregeln.
+
+---
+
+## 2. Übernahme aus den Schwesterspielen
+
+Eigenes Repo. Module werden wie bei Spidi Ski **kopiert und angepasst**, nicht als Abhängigkeit eingebunden. **Basis ist Spidi Ski**, weil dort Splitscreen, Netzwerk, Apps und Höhendaten schon zusammenspielen.
+
+| Quelle | Übernahme | Anpassung |
+| --- | --- | --- |
+| Ski: `shared/ client/ server/ desktop/ android/`, Docker, CI, Update-Skript | 1:1 | Namen, Port 8093 |
+| Ski: `input/padMapping.ts`, `menuNav.ts`, `html.ts`, Menüs, Lobby | 1:1 | Aktionen für das Fliegen |
+| Ski: `renderer.ts` (Scissor-Viewports, Grafikstufen), `render/renderScale.ts` | übernehmen | Tiefenpuffer für grosse Weiten (7.4) |
+| Ski: `room.ts`, `hub.ts`, `lan.ts`, `protocol.ts`, `net/` | übernehmen | Flugzustand statt Skizustand |
+| Ski: `leaderboard.ts`, `replay.ts`, `replayVerify.ts` | übernehmen | Zeiten und Punkte pro Aufgabe |
+| Ski: `render/atmosphere.ts`, Himmel aus `landscape.ts` | übernehmen | Himmel für alle Flughöhen, Dunst nach Entfernung |
+| Ski: `scripts/import-track.mjs` | nur Teile | LV95-Umrechnung wiederverwenden. Der Punkt-für-Punkt-Abruf ist für Flächen ungeeignet, siehe 5.3 |
+| Ski: `render/helicopter.ts`, `game/rescue.ts` | ab M7 | Das Modell wird steuerbar |
+| Race: `airportScenery.ts` (`towerGeometry`, `planeGeometries`, Markierungen, Hangars) | teilweise | Die Jets sind 37 m lange Verkehrsflugzeuge und eignen sich als Kulisse, nicht als Schulflugzeug |
+| Run: `server/src/profiles.ts`, `ui/profiles.ts` | übernehmen | Abzeichen, Flugbuch, Lackierungen |
+
+**Neu zu bauen**: Flugphysik, Geländekacheln mit Detailstufen, Landnutzung, kleine Flugzeugmodelle, Fluginstrumente, Lande- und Rundenwertung.
+
+**Nicht übernehmen**: Rapier aus Spidi Run. Es löst Kollisionen zwischen Körpern, aber keine Aerodynamik. Für Räder und Boden reicht die Geländehöhe.
+
+---
+
+## 3. Fliegen
+
+### 3.1 Modell
+
+Ein starrer Körper mit 60 festen Schritten pro Sekunde, in `shared/`, ohne DOM und ohne Three.js.
+
+Zustand: Position, Geschwindigkeit, Lage (Quaternion), Drehraten, Gas, Klappen, Bodenkontakt.
+
+Kräfte pro Schritt, mit `v` als Geschwindigkeit **gegenüber der Luft** (Wind abgezogen) und `q = ½ · ρ · v²`:
+
+| Kraft | Formel | Bemerkung |
+| --- | --- | --- |
+| Auftrieb | `q · S · CL(α)` | linear bis zum Abrisswinkel, danach weicher Abfall |
+| Widerstand | `q · S · (CD0 + k · CL² + Klappen + Rad)` | nach dem Abriss stark erhöht |
+| Seitenkraft | `q · S · CY · β` | dämpft das Schieben |
+| Schub | `min(Smax, P · η / v) · Gas` | Gas reagiert mit rund 0,5 s Verzögerung |
+| Gewicht | `m · 9,81` | |
+| Fahrwerk | Feder und Dämpfer pro Rad, Rollreibung, Bremse | drei Räder |
+
+Die **Drehung** wird nicht aus Momenten einzelner Flächen berechnet. Der Steuerausschlag gibt eine gewünschte Drehrate vor, die mit dem Staudruck skaliert und gedämpft erreicht wird. Zusätzlich richtet sich die Nase nach der Strömung aus. Das ist stabil und einfach abzustimmen.
+
+**Luftdichte**: `ρ = 1,225 · exp(−h / 8500)`.
+
+**Bodeneffekt**: Unterhalb einer halben Spannweite Höhe sinkt der induzierte Widerstand. Das macht Landungen sanfter.
+
+### 3.2 «Einfach» und «Pilot»
+
+Beide nutzen **dieselbe Physik**. «Einfach» ist ein Regler davor, kein zweites Modell.
+
+| | Einfach | Pilot |
+| --- | --- | --- |
+| Stick links/rechts | gewünschte Schräglage, höchstens 45° | Rollrate |
+| Stick hoch/runter | steigen/sinken, höchstens ±15° Nase | Nickrate (ziehen = steigen, umkehrbar) |
+| Stick loslassen | richtet sich waagrecht aus | hält die Lage |
+| Seitenruder | automatisch | selbst |
+| Gas | hält die Geschwindigkeit, Boost und Bremse auf Tasten | selbst |
+| Klappen | automatisch im Anflug | drei Stufen |
+| Strömungsabriss | verhindert | möglich, mit Warnton und Rütteln |
+| Boden und Hindernisse | zieht rechtzeitig hoch, sonst Abpraller | Absturz, Neustart am letzten Punkt |
+| Wind | schwach | nach Einstellung, auch Seitenwind |
+| Landehilfe | führt auf Wunsch auf Piste und Gleitweg | nur Anzeige |
+| Ranglisten | eigene Liste | eigene Liste |
+
+### 3.3 Flugzeuge
+
+| Flugzeug | Charakter | Ab |
+| --- | --- | --- |
+| **Schulflugzeug** | Hochdecker nach Art einer kleinen Cessna, gutmütig, für alles | M1 |
+| **Piper L-4 «HB-ODH»** | Oldtimer mit Spornrad, langsam und leicht | M1 |
+| **PC-6 «Felix»** | Turbo Porter der Schweizer Luftwaffe, kurze Starts, kräftiges Steigen | M1 |
+| **Kunstflugzeug** | wendig, stark, für Ringe und Rennen | M5 |
+| **Segelflugzeug** | ohne Motor, sucht Aufwind an Hängen | M8 |
+| **Rettungshelikopter** | Schweben, Winde | M7 |
+| **FPV-Drohne** | klein, direkt, Bodennähe | Ausbau |
+
+Eigene Fantasienamen, keine Hersteller und keine echten Kennzeichen. **Ausnahmen auf Wunsch**: Piper L-4 HB-ODH und PC-6 «Felix». Alle Modelle sind selbst gebaut, Fotos dienen nur als Vorlage. Bevor das Repo öffentlich wird, Namen und Kennzeichen nochmals prüfen.
+
+**Startwerte**, vorab mit den Formeln aus 3.1 auf Meereshöhe nachgerechnet:
+
+| Wert | Schulflugzeug | Kunstflugzeug | Segelflugzeug |
+| --- | --- | --- | --- |
+| Masse `m` | 1100 kg | 800 kg | 450 kg |
+| Flügelfläche `S` | 16,2 m² | 10,5 m² | 10,5 m² |
+| Streckung / Oswald-Faktor | 7,4 / 0,75 | 5,5 / 0,78 | 21 / 0,90 |
+| `CD0` | 0,032 | 0,030 | 0,011 |
+| `CLmax` ohne / mit Klappen | 1,6 / 2,1 | 1,6 / – | 1,4 / 1,5 |
+| Leistung / `η` / `Smax` | 134 kW / 0,75 / 2900 N | 235 kW / 0,78 / 4800 N | – |
+| *Ergibt:* Abriss ohne / mit Klappen | 94 / 82 km/h | 99 km/h | 80 / 77 km/h |
+| *Ergibt:* Höchstgeschwindigkeit | 236 km/h | 349 km/h | – |
+| *Ergibt:* bestes Steigen | 6,3 m/s | 19,6 m/s | – |
+| *Ergibt:* beste Gleitzahl | 11,7 bei 137 km/h | 10,6 bei 158 km/h | 36,7 bei 105 km/h |
+| *Ergibt:* Startrollstrecke | rund 160 m | rund 90 m | – |
+
+Die Rollstrecken sind einfach gerechnet: Hartbelag, kein Wind, Abheben bei 1,15 × Abrissgeschwindigkeit. Auf Gras und 700 m Höhe wird es länger. Die Pisten der Welt (5.2) sind mit über 500 m trotzdem lang genug.
+
+Kurvenradien zur Planung der Ringe: bei 110 km/h und 30° Schräglage 165 m, bei 200 km/h und 60° Schräglage 182 m.
+
+### 3.4 Landung bewerten
+
+Gemessen wird beim ersten Bodenkontakt und beim Stillstand. Startwerte:
+
+| Kriterium | volle Punkte | null Punkte | Anteil |
+| --- | --- | --- | --- |
+| Sinkrate beim Aufsetzen | bis 0,5 m/s | ab 3 m/s | 40 % |
+| Abstand zur Mittellinie | bis 1 m | ab 10 m | 20 % |
+| Abstand zum Aufsetzpunkt | bis 20 m | ab 200 m | 20 % |
+| Schräglage und Schieben | bis 2° | ab 10° | 10 % |
+| Hüpfer | keiner | drei | 10 % |
+
+Ab 90 Punkten drei Sterne, ab 70 zwei, ab 40 einer. Über 4 m/s Sinkrate gilt die Landung bei «Pilot» als Absturz. Bei «Einfach» federt das Flugzeug und die Landung zählt mit null Punkten für die Sinkrate.
+
+---
+
+## 4. Steuerung und Kamera
+
+### 4.1 Belegung
+
+| Aktion | Gamepad (PlayStation / Xbox) | Tastatur Spieler 1 | Tastatur Spieler 2 |
+| --- | --- | --- | --- |
+| Rollen, Nicken | linker Stick | Pfeiltasten | `W` `A` `S` `D` |
+| Gas mehr / weniger | R2 / L2 (RT / LT) | `.` / `-` | `R` / `F` |
+| Seitenruder | L1 / R1 (LB / RB) | `N` / `M` | `Q` / `E` |
+| Klappen | □ (X), Steuerkreuz ↑ ↓ | `K` | `X` |
+| Radbremse, in der Luft Luftbremse | ○ (B) | Leertaste | `C` |
+| Boost bei «Einfach», Winde beim Helikopter | ✕ (A) | Enter | Tab |
+| Kamera wechseln | △ (Y) | `,` | `V` |
+| Umsehen | rechter Stick | Maus | – |
+| Neustart am letzten Punkt | Select | Backspace | `1` |
+| Pause | Start | Esc | Esc |
+
+- Ist nur ein Spieler auf der Tastatur, gelten beide Tastensätze.
+- Bei «Pilot» stellen R2 und L2 das Gas schrittweise, es bleibt stehen. Bei «Einfach» wirken sie direkt.
+- Stick mit Kennlinie (Startwert: Expo 0,35), Totzone aus Spidi Ski.
+
+### 4.2 Touch
+
+Links ein virtueller Stick, rechts Gasschieber und zwei Tasten. Neigungssteuerung wahlweise, mit Knopf zum Nullstellen. Auf dem Handy ist «Einfach» voreingestellt.
+
+### 4.3 Kameras
+
+| Kamera | Beschreibung |
+| --- | --- |
+| Verfolger | Standard. Federt nach, rollt nur zu rund 30 % mit, damit der Horizont lesbar bleibt |
+| Bug | ohne Flugzeug, volle Sicht |
+| Cockpit | einfaches Instrumentenbrett (ab M5) |
+| Tower | nur bei Start und Landung |
+
+Der Blickwinkel weitet sich leicht mit der Geschwindigkeit. Ein Schalter «Ruhige Kamera» stellt Rütteln, Mitrollen und Weitung ab.
+
+### 4.4 Anzeige
+
+- **Einfach**: Geschwindigkeit, Höhe über Boden, Pfeil zum nächsten Ziel.
+- **Pilot**: zusätzlich künstlicher Horizont, Steigrate, Kurs, Gas, Klappen, Abrisswarnung.
+- Einheiten: km/h und Meter, umschaltbar auf Knoten und Fuss.
+- Kleine Karte mit Flugplätzen und Aufgaben.
+
+---
+
+## 5. Welt Seetal
+
+### 5.1 Umfang
+
+| Zone | Ausdehnung | Raster | Inhalt |
+| --- | --- | --- | --- |
+| **Kern** | rund 20 × 45 km, LV95 E 2652–2672, N 1198–1243 | 10 m | Seetal mit Hallwiler- und Baldeggersee, Hochdorf, Lindenberg, Luzern, Pilatus |
+| **Ring** | rund 60 × 60 km | 40 m | Rigi, Zugersee, Sempachersee, weitere Umgebung |
+| **Ferne** | rund 120 × 120 km | 160 m | Alpenkamm und Jura als Horizont |
+
+Mit 200 km/h dauert ein Flug längs durch den Kern gut 12 Minuten. Im Ring darf man fliegen, es gibt dort aber keine Aufgaben und kaum Objekte. Am Rand der Ferne dreht das Spiel mit einem Hinweis sanft um.
+
+### 5.2 Orte
+
+| Ort | Rolle | Angaben |
+| --- | --- | --- |
+| **Flugplatz Buttwil** | Startplatz | auf dem Lindenberg, 723 m ü. M., Graspiste 675 m |
+| **Flugplatz Beromünster** | zweiter Platz, Ziel der ersten Überlandflüge (ab M3) | 684 m ü. M., Graspiste 510 m |
+| **Landessender Beromünster** | markanter Sendeturm, Landmarke für den Anflug, eigenes Modell (ab M3) | Lage und Höhe in M3 aus amtlichen Daten |
+| **Hallwilersee, Baldeggersee** | Tiefflug, Ringe, Rennkurs | Seespiegel aus den Höhendaten |
+| **Pilatus** | Bergflug, Rettungen, Hangaufwind | im Kern, 10-m-Raster |
+| **Luzern** | Sightseeing | vereinfachte Häuser, wenige Wahrzeichen als eigene Modelle |
+| **Rigi** | Ausflugsziel | im Ring, gröber |
+
+Pistenlage und Richtung liest Claude Code in M1 aus OpenStreetMap und prüft sie auf der Landeskarte. Die Platzgebäude sind frei gestaltet. Das Spiel ist ausdrücklich **keine Navigations- oder Schulungshilfe**, das steht auch in den Credits.
+
+Der Militärflugplatz Emmen liegt ebenfalls im Kern. Er erscheint als Landschaft, ohne Einrichtungen und ohne Aufgaben.
+
+### 5.3 Höhendaten
+
+**Quelle**: swissALTIRegio von swisstopo. Das Modell hat 10 m Maschenweite, reicht mindestens 100 km über die Landesgrenze hinaus und deckt damit alle drei Zonen aus einem Datensatz ab. Es ist kostenlos als GeoTIFF erhältlich.
+
+**Ausnahme**: Rund um die beiden Pisten je 2 × 2 km aus swissALTI3D mit 2 m Raster. Bei 10 m wäre die Piste sonst wellig. Die Piste selbst wird zusätzlich geglättet und weich ins Gelände eingeblendet.
+
+**Ablauf**, einmalig auf dem Entwicklungsrechner:
+
+```text
+scripts/import-terrain.mjs
+  GeoTIFF (data-src/, nicht im Git)
+  → Ausschnitt in LV95, ein gemeinsamer Rasterursprung für alle Stufen
+  → Kacheln mit 257 × 257 Punkten, Kanten mit den Nachbarn geteilt
+  → Stufen 10, 20, 40, 80, 160 m
+  → Uint16 in 0,1-m-Schritten, komprimiert
+  → client/public/terrain/<stufe>/<x>_<y>.bin + index.json
+```
+
+- Eine Kachel hat unkomprimiert 132 KB. Mit rund 215 Kacheln ergibt das **etwa 28 MB**, komprimiert weniger. Den echten Wert misst M0.
+- Der Prozess ist wiederholbar: gleiche Eingabe, gleiche Dateien.
+- Das Spiel lädt zur Laufzeit **nichts aus dem Internet**, nur vom eigenen Server.
+- Die GeoTIFFs sind cloud-optimiert und LZW-komprimiert, die Gesamtdatei von swissALTIRegio ist 10 GB gross. Das Skript lädt deshalb nur die nötigen Ausschnitte (HTTP-Range) und legt sie in `data-src/` ab. Es muss nichts von Hand heruntergeladen werden.
+
+**Koordinaten**: Lokales System in Metern wie in Spidi Ski, x = Ost, z = Süd, y = m ü. M. Ursprung in der Mitte des Kerns. Die Erdkrümmung wird vernachlässigt.
+
+### 5.4 Landnutzung und Objekte
+
+Kein Luftbild, sondern **stilisierte Farben** aus einer Karte der Landnutzung. Das passt zum Look der anderen Spiele, braucht viel weniger Daten und sieht auch im Tiefflug sauber aus.
+
+| Ebene | Quelle | Darstellung |
+| --- | --- | --- |
+| Wald, Wiese, Acker, Siedlung, Fels, Wasser | OpenStreetMap | Raster 10 m, eine Klasse pro Zelle, im Shader mit Rauschen gemischt |
+| Schnee | aus Höhe und Neigung | nach Jahreszeit |
+| Bäume | aus der Waldklasse, fester Zufallswert | Instanzen nahe, Farbfläche fern |
+| Häuser | OpenStreetMap-Grundrisse, vereinfacht zu Quadern mit Dach | Instanzen, nur im Kern |
+| Hauptstrassen, Bahn | OpenStreetMap | Bänder im Bodenshader |
+| Seen | OpenStreetMap | ebene Fläche mit Wellen und Spiegelung des Himmels |
+
+---
+
+## 6. Spielmodi, Splitscreen, Netzwerk
+
+### 6.1 Modi
+
+| Modus | Inhalt | Ab |
+| --- | --- | --- |
+| **Freier Flug** | Startort, Tageszeit und Wetter wählen, losfliegen | M1 |
+| **Flugschule** | acht kurze Lektionen von «Geradeaus» bis «Landen bei Seitenwind» | M4 |
+| **Ringe** | Parcours auf Zeit, Geist der Bestzeit | M4 |
+| **Landewertung** | Anflug ab 3 km, Punkte nach 3.4 | M4 |
+| **Rennen** | Ringe gegen andere, Splitscreen oder Netzwerk | M5, M6 |
+| **Rettung** | mit dem Helikopter Wanderer am Berg abholen, ohne Verletzte zu zeigen | M7 |
+| **Rundflug** | Sehenswürdigkeiten finden und fotografieren, ohne Zeitdruck | M8 |
+| **Segelflug** | mit Hangaufwind möglichst weit kommen | M8 |
+
+**Lektionen der Flugschule**: Geradeaus, Kurven, Steigen und Sinken, Ringe, Start, Anflug, Landung, Landen bei Seitenwind. Die ersten sieben gibt es in beiden Steuerungen, die achte nur für «Pilot».
+
+### 6.2 Splitscreen
+
+**Ziel sind zwei Spieler**, geteilt übereinander, weil Fliegen Breite braucht. Vier Spieler sind ein Ausbau, falls die Messung in M5 genug Reserve zeigt.
+
+Jede Ansicht hat eine eigene Auswahl der Geländekacheln. Der Kachelspeicher ist gemeinsam.
+
+### 6.3 Netzwerk
+
+Wie in Spidi Ski: Lobby mit Host, bis zu acht Spieler, pro Gerät ein bis zwei, nur im Heimnetz.
+
+- Jedes Gerät rechnet seine Flugzeuge selbst und sendet 20-mal pro Sekunde Position, Geschwindigkeit, Lage und Zustand.
+- Fremde Flugzeuge werden mit rund 120 ms Verzögerung gezeigt und dazwischen anhand der Geschwindigkeit geglättet.
+- Der Server entscheidet über Start, Ringe, Reihenfolge und Zeiten. Unmögliche Sprünge weist er zurück.
+- Flugzeuge fliegen durcheinander hindurch und werden dabei halb durchsichtig. Kollisionen gibt es nicht.
+
+### 6.4 Rangliste und Profile
+
+- Bestenliste pro Aufgabe, Flugzeug und Steuerung.
+- Der Server prüft Bestzeiten durch Nachrechnen der Eingaben, wie `replayVerify.ts` in Spidi Ski.
+- Profile mit Farbe, Abzeichen und Flugbuch (Flugzeit, Landungen, besuchte Orte).
+- Alle Flugzeuge aus Kapitel 3.3 sind von Anfang an wählbar. Freigeschaltet werden nur Lackierungen.
+
+---
+
+## 7. Technik und Architektur
+
+### 7.1 Stack
+
+| Bereich | Wahl |
+| --- | --- |
+| Sprache | TypeScript (strict) |
+| Rendering | Three.js 0.188 oder neuer, `WebGLRenderer` |
+| Build, Tests | Vite, Vitest |
+| Server | Node + `ws`, gleiche Version wie Spidi Ski |
+| Physik | eigener Code in `shared/` |
+| Ton | WebAudio-Synth |
+
+Keine neuen Laufzeit-Abhängigkeiten gegenüber Spidi Ski.
+
+### 7.2 Ordner
+
+```text
+shared/src/
+  flight/     model.ts  aero.ts  gear.ts  assist.ts  tuning.ts
+  aircraft/   trainer.ts  aerobatic.ts  glider.ts  helicopter.ts
+  terrain/    heightField.ts  tiles.ts  runway.ts
+  tasks/      rings.ts  landing.ts  lessons.ts  rescue.ts
+  sim/        sim.ts  bot.ts
+  weather.ts  replay.ts  protocol.ts  leaderboard.ts
+client/src/
+  render/terrain/   quadtree.ts  tileCache.ts  terrainMaterial.ts  water.ts
+  render/           sky.ts  aircraftModel.ts  trees.ts  houses.ts  airfield.ts
+  camera/  input/  audio/  game/  net/  ui/
+server/src/   wie Spidi Ski
+scripts/      import-terrain.mjs  import-landuse.mjs
+data-src/     Rohdaten, in .gitignore
+```
+
+### 7.3 Simulation
+
+- `step(state, input, dt)` mit festen 60 Hz. Das Bild interpoliert zwischen zwei Schritten.
+- Kein `Date.now()` und kein `Math.random()` in der Logik. Böen kommen aus einem festen Zufallswert.
+- `heightAt(x, z)` liest für die Physik **immer die feinste Stufe**, nie das gezeichnete Netz. Sonst hinge die Landung von der Grafikstufe ab.
+- Kacheln rund um jedes Flugzeug sind für die Physik fest geladen. Fehlt eine, wartet das Spiel, statt eine falsche Höhe anzunehmen.
+- Der Server braucht dieselben Kacheln für die Prüfung der Bestzeiten.
+- Winkelfunktionen können sich zwischen Browsern in den letzten Stellen unterscheiden. Die Prüfung vergleicht deshalb Ergebnis und Ringzeiten mit kleiner Toleranz, nicht Bit für Bit.
+
+### 7.4 Gelände zeichnen
+
+Das ist der technisch schwierigste Teil und wird deshalb **vor** dem Ausbau der Spielinhalte gelöst.
+
+| Thema | Lösung |
+| --- | --- |
+| Detailstufen | Quadtree. Pro Knoten ein Gitter mit 65 × 65 Punkten, Höhen aus der Kachel |
+| Übergänge | Höhen gleiten zwischen den Stufen, Schürzen am Rand verhindern Ritzen |
+| Auswahl | nach Bildschirmfehler, nur sichtbare Knoten |
+| Nachladen | in Flugrichtung voraus. Die grobe Stufe bleibt, bis die feine bereit ist |
+| Entpacken | im Web Worker, höchstens zwei Kacheln pro Bild auf die Grafikkarte |
+| Speicher | begrenzter Zwischenspeicher, die am längsten unbenutzten Kacheln fallen weg |
+| Weite Sicht | `reversedDepthBuffer` von Three.js. Fehlt die nötige WebGL-Erweiterung, zeichnet das Spiel Ferne und Nähe in zwei Durchgängen |
+| Zittern | Szene relativ zur Kamera zeichnen, Positionen in der Logik mit doppelter Genauigkeit |
+| Dunst | verdeckt den Übergang zur Ferne, Stärke nach Wetter |
+
+**Budget pro Ansicht** (Startwerte, Grafik Mittel): 400 000 Dreiecke, 200 Zeichenaufrufe, 150 MB Texturen und Netze. Das Debug-Overlay zeigt alle drei Werte.
+
+### 7.5 Wetter
+
+Wind mit Richtung und Stärke, nach oben zunehmend. Dazu Böen und Hangaufwind: Der Aufwind ergibt sich aus Windrichtung und Hangneigung und nimmt mit der Höhe über Boden ab. Der Windsack am Platz zeigt den echten Wert der Simulation.
+
+Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel über dem Seetal mit freien Berggipfeln ist ein eigener Stimmungsflug.
+
+---
+
+## 8. Grafik und Ton
+
+- **Flugzeuge** prozedural wie die Fahrzeuge in Spidi Race: sichtbare Ruder, Klappen, Propeller und Fahrwerk. Lackierung in Spielerfarbe, Maskottchen Spidi im Cockpit.
+- **Flugplatz**: Hangar, kleiner Tower, Windsack, abgestellte Flugzeuge, Zuschauer.
+- **Geschwindigkeitsgefühl** in Bodennähe durch Bäume, Schatten des Flugzeugs und Windgeräusch. Der Schatten hilft auch beim Landen.
+- **Ton**: Motor nach Drehzahl und Last, Wind nach Geschwindigkeit, Abrisswarnung, Reifen, Kuhglocken in Bodennähe.
+- **Assets**: nur eigene oder CC0. Keine Marken, Logos oder echten Personen. Quellen in `CREDITS.md` und im Spiel.
+
+---
+
+## 9. Tests und Qualität
+
+| Test | Prüft |
+| --- | --- |
+| Physik | Abriss, Höchstgeschwindigkeit, Steigen und Gleitzahl liegen höchstens 5 % neben den Werten aus 3.3 |
+| Energie | ohne Motor nimmt die Gesamtenergie bei Windstille nie zu |
+| «Einfach» | Zufallseingaben über 10 Minuten führen nie zu Absturz oder ungültigen Zahlen |
+| Gelände | Kachelkanten stimmen überein, bekannte Höhenpunkte liegen im erlaubten Fehler |
+| Bot | fliegt jeden Parcours fehlerfrei, startet und landet auf beiden Plätzen |
+| Ringe | jeder Abstand und Winkel ist mit dem Kurvenradius des Flugzeugs fliegbar |
+| Replay | gleiche Eingaben ergeben gleichen Verlauf, Referenz-Hash wie in Spidi Ski |
+| Netzwerk | ungültige und unmögliche Nachrichten werden abgewiesen |
+| Bild | Screenshots fester Standorte im Headless-Browser |
+
+**Messflug**: `?messflug=1` fliegt eine feste Strecke von Buttwil über die Seen nach Luzern und schreibt Bildrate, längste Bildzeit, Dreiecke und Speicher ins Overlay. Die Bildrate muss auf echten Geräten gemessen werden. Der Headless-Browser rechnet ohne Grafikkarte und taugt dafür nicht.
+
+---
+
+## 10. Docker und Betrieb
+
+```bash
+docker compose up -d --build
+# → http://localhost:8093   (anderer Port: SPIDI_FLIGHT_PORT=9000)
+```
+
+- Zweistufiges Image, Benutzer `node`, Dateisystem nur lesbar, Volume für `data/`, wie in Spidi Ski.
+- Geländekacheln liegen im Image und werden mit langem Cache ausgeliefert, Dateinamen mit Prüfsumme.
+- Windows- und Android-App nach dem Muster von Spidi Ski, ab M6.
+- Nur im Heimnetz.
+
+---
+
+## 11. Meilensteine
+
+Jeder Meilenstein ist ein eigener Pull Request mit Tests und Eintrag im `CHANGELOG.md`.
+
+| Meilenstein | Version | Inhalt |
+| --- | --- | --- |
+| M0 | 0.1.0 | Gerüst und Geländeprobe |
+| M1 | 0.2.0 | **Prototyp**: ein Flugzeug, eine Piste, das Seetal |
+| M2 | 0.3.0 | Grosses Gelände |
+| M3 | 0.4.0 | Landschaft und Ton |
+| M4 | 0.5.0 | Flugschule, Ringe, Landewertung |
+| M5 | 0.6.0 | Splitscreen, Kunstflugzeug |
+| M6 | 1.0.0 | Netzwerk, Rangliste, Profile, Apps |
+| M7 | 1.1.0 | Rettungshelikopter |
+| M8 | 1.2.0 | Segelflug, Rundflug, Wetter |
+
+### M0 – Gerüst und Geländeprobe (0.1.0)
+Struktur aus Spidi Ski kopiert und umbenannt. Netzwerk, Rangliste, Profile und Apps kommen erst in M5/M6 dazu. `import-terrain.mjs` für ein Gebiet von 10 × 10 km westlich um Buttwil (LV95 E 2657–2667, N 1231–1241), damit der Hallwilersee fast ganz darin liegt. Einfache Ansicht mit freier Kamera.
+**Abnahme**: `docker compose up -d --build` zeigt das Menü auf :8093. Das Gelände ist erkennbar der Lindenberg mit dem Hallwilersee. Stichproben stimmen mit der Landeskarte überein. Grösse der Kacheln ist gemessen und in 5.3 nachgetragen. CI grün.
+
+### M1 – Prototyp (0.2.0)
+Schulflugzeug, beide Steuerungen, Verfolgerkamera, Tastatur und Gamepad, Start und Landung in Buttwil, Debug-Overlay mit Reglern für alle Startwerte. Gelände noch ohne Detailstufen: gezeichnet mit 20 m, die Physik rechnet mit 10 m, die Piste hat ein eigenes Netz. Grafik einfach.
+**Abnahme**: Ein Kind fliegt mit «Einfach» ohne Erklärung eine Runde. «Pilot» kann starten, eine Platzrunde fliegen und landen. Physik-Tests grün.
+
+> **Entscheidungspunkt.** Nach M1 selbst probefliegen. Erst wenn das Fliegen Spass macht, geht es weiter. Wenn nicht, zuerst Startwerte und Kamera verbessern und keine Inhalte bauen.
+
+### M2 – Grosses Gelände (0.3.0)
+Alle drei Zonen, Quadtree, Nachladen, weite Sicht, Dunst, Wasser, Messflug.
+**Abnahme**: Messflug auf dem Laptop mit 60 Bildern/s (Mittel), kein Bild über 50 ms, keine sichtbaren Ritzen oder Sprünge. Handy 30 Bilder/s (Niedrig). Pilatus ist von Buttwil aus bei klarem Wetter zu sehen.
+
+> **Entscheidungspunkt.** Wird das Ziel verfehlt, schrumpft zuerst der Kern (ohne Luzern und Pilatus), nicht die Bildrate.
+
+### M3 – Landschaft und Ton (0.4.0)
+Landnutzung, Bäume, Häuser, Strassen, beide Flugplätze, Landessender Beromünster, Himmel und Tageszeiten, Motor und Wind.
+**Abnahme**: Hochdorf und die Seen sind aus der Luft wiederzuerkennen. Budget aus 7.4 eingehalten.
+
+### M4 – Flugschule, Ringe, Landewertung (0.5.0)
+Acht Lektionen, drei Parcours, Landewertung auf beiden Plätzen, Geist der Bestzeit.
+**Abnahme**: Bot schafft alle Aufgaben. Jede Lektion ist mit «Einfach» in unter drei Minuten lösbar, ausser der achten.
+
+### M5 – Splitscreen und Kunstflugzeug (0.6.0)
+Zwei Ansichten, Lobby mit Gerätezuweisung, Rennen, Cockpitansicht, Touch.
+**Abnahme**: Zwei Gamepads gleichzeitig, 60 Bilder/s auf dem Laptop (Mittel, dynamische Auflösung erlaubt). Messung für vier Spieler dokumentiert.
+
+### M6 – Netzwerk, Rangliste, Profile, Apps (1.0.0)
+**Abnahme**: Rennen mit drei Geräten im Heimnetz. Manipulierte Bestzeit wird abgewiesen. Windows- und Android-App starten.
+
+### M7 – Rettungshelikopter (1.1.0)
+Eigenes Flugmodell mit Schweben, bei «Einfach» mit gehaltener Höhe. Winde, fünf Einsätze an Pilatus und Lindenberg.
+**Abnahme**: Ein Einsatz ist mit «Einfach» in unter fünf Minuten zu schaffen.
+
+### M8 – Segelflug, Rundflug, Wetter (1.2.0)
+Segelflugzeug mit Schleppstart, Hangaufwind, Fotoaufgaben, Föhn und Hochnebel.
+**Abnahme**: Bei Wind lässt sich am Pilatus ohne Motor Höhe gewinnen.
+
+### Ausbau (später)
+FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Wasserflugzeug auf dem Hallwilersee, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
+
+---
+
+## 12. Risiken
+
+| Risiko | Folge | Gegenmassnahme |
+| --- | --- | --- |
+| Gelände ruckelt beim Nachladen | Spiel wirkt unfertig | M2 vor den Inhalten, Messflug, Kern verkleinern |
+| Fliegen fühlt sich träge oder nervös an | kein Spass | Entscheidungspunkt nach M1, Regler im Overlay |
+| Zwei Ansichten zu langsam | kein Splitscreen | dynamische Auflösung, geringere Sichtweite pro Ansicht |
+| Flimmern in der Ferne | unruhiges Bild | umgekehrter Tiefenpuffer, zwei Durchgänge als Ersatz |
+| Landung zu schwierig | Frust | Landehilfe, Schatten, breite Toleranz bei «Einfach» |
+| Übelkeit | Abbruch | ruhige Kamera, wenig Mitrollen |
+| Umfang wächst | wird nie fertig | 1.0 endet bei M6, alles andere später |
+
+---
+
+## 13. CLAUDE.md für das neue Repo
+
+```markdown
+# Spidi Flight – Hinweise für Claude Code
+
+## Projekt
+Arcade-Flugspiel im Browser (Three.js, TypeScript, Vite, Node/ws). Schwesterprojekt von
+Spidi Race, Spidi Run und Spidi Ski (github.com/defendeggu/). Konzept: docs/KONZEPT.md.
+
+## Befehle
+- npm run dev        # Client :5173 + Server :8093
+- npm test           # Vitest
+- npm run typecheck
+- npm run build
+- node scripts/import-terrain.mjs   # Geländekacheln aus data-src/ (nicht von Hand ändern)
+- node scripts/import-landuse.mjs   # Landnutzung und Häuser aus OpenStreetMap
+
+## Regeln
+- Fluglogik gehört nach shared/, ohne DOM- oder Three.js-Import. Feste 60 Hz.
+- Kein Math.random() und kein Date.now() in shared/. Zufall nur mit festem Startwert.
+- Flugwerte nur in shared/src/flight/tuning.ts und shared/src/aircraft/. Einheiten SI, Winkel in Radiant.
+- «Einfach» ist ein Regler vor der gleichen Physik (assist.ts), kein zweites Flugmodell.
+- Die Physik liest Höhen immer aus der feinsten Kachel, nie aus dem gezeichneten Netz.
+- Koordinaten: x = Ost, z = Süd, y = m ü. M., Ursprung siehe terrain/index.json.
+- Bei Änderungen an Physik oder Gelände: Referenz-Hash bewusst erneuern und PHYSICS erhöhen.
+- Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
+- Zur Laufzeit nichts aus dem Internet laden. Rohdaten (data-src/) nicht committen.
+- Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage.
+- Nur eigene oder CC0-Assets. Keine Marken, Kennzeichen oder echten Personen (Ausnahmen: Piper L-4 HB-ODH, PC-6 «Felix»).
+- Quellen in CREDITS.md und im Spiel: swisstopo und OpenStreetMap.
+- UI-Texte auf Deutsch, Schweizer Schreibweise («ss»). HTML nur über html.ts (Escaping).
+- Netzwerknachrichten immer validieren. Der Server entscheidet über Ringe und Zeiten.
+- Nach Änderungen am Gelände: Messflug auf echtem Gerät, Ergebnis im Pull Request nennen.
+- Vor jedem Commit: typecheck + test grün. CHANGELOG.md pflegen (SemVer).
+- Pro Meilenstein ein Pull Request. Nach M1 und M2 auf Freigabe warten.
+```
+
+**Erster Auftrag an Claude Code**:
+
+```text
+Lies docs/KONZEPT.md. Setze M0 um: Struktur aus github.com/defendeggu/spidi-ski übernehmen,
+umbenennen, Port 8093. Danach import-terrain.mjs für 10 × 10 km um Buttwil.
+Sag mir vorher, welche GeoTIFFs ich nach data-src/ legen muss, falls du sie nicht selbst laden kannst.
+```
+
+---
+
+## 14. Offene Entscheidungen
+
+Ohne andere Ansage gilt die Annahme.
+
+| Frage | Annahme |
+| --- | --- |
+| Echte Ortsnamen im Spiel? | Ja, für Orte und Flugplätze |
+| Stilisierte Farben oder Luftbild? | Stilisiert |
+| Vier Spieler im Splitscreen? | Erst zwei, Entscheid nach der Messung in M5 |
+| Jahreszeit | Sommer, Winter später |
+| Repo öffentlich? | Vorerst privat, später wie die Schwesterspiele |
+| Zuerst Helikopter oder Netzwerk? | Netzwerk (M6), dann Helikopter (M7) |
+
+---
+
+## 15. Quellen
+
+**Daten und Lizenzen**
+
+- swissALTIRegio (10 m, kostenlos): <https://www.swisstopo.admin.ch/en/height-model-swissaltiregio-20240405>. Die verlangte Quellenangabe weicht von den übrigen swisstopo-Daten ab und steht in der Produktdokumentation. **Vor M0 nachlesen** und in `CREDITS.md` übernehmen.
+- swissALTI3D (Raster 0,5 bis 10 m): <https://www.swisstopo.admin.ch/dam/de/sd-web/F0vPpwM1b1Ax/swissALTI3D-release-2025_1_de_bf.pdf>
+- Nutzungsbedingungen swisstopo: Bearbeiten, Weitergeben und kommerzielle Nutzung erlaubt, Quellenangabe Pflicht, etwa «©swisstopo»: <https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste>
+- OpenStreetMap: ODbL 1.0, Angabe «© OpenStreetMap-Mitwirkende». Eine daraus abgeleitete Datenbank, also auch die Landnutzungskacheln, steht bei Weitergabe ebenfalls unter ODbL.
+
+**Flugplätze**
+
+- Buttwil, Höhe: <https://www.shv-fsvl.ch/fileadmin/files/redakteure/Allgemein/Sicherheit/SHVInfotafeln/Sonderregelung_Buttwil_LSZU.pdf>
+- Buttwil, Pistenlänge: <https://airfield.directory/airfield/LSZU>
+- Beromünster, Höhe: <https://flightplandatabase.com/airport/LSZO>
+- Beromünster, Pistenlänge (Stand 2020): <https://www.bazl.admin.ch/dam/bazl/de/dokumente/Sicherheit/Infrastruktur/Verfuegungen/2020-09-25-flugfeld-luzern-beromuenster-pistenbefestigung-verfuegung-anonymisiert.pdf.download.pdf/2020-09-25-flugfeld-luzern-beromuenster-pistenbefestigung-verfuegung-anonymisiert.pdf>
+
+**Code**: Spidi Race `179ae78`, Spidi Run `f40c674`, Spidi Ski `822cd75`.

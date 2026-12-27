@@ -1,0 +1,44 @@
+# Rohdaten für die Import-Skripte
+data-src/
+
+node_modules
+dist
+*.log
+
+# permanente Daten (Vorlagen: data/*.template.json)
+data/*
+!data/*.template.json
+!data/.gitkeep
+
+# Stand des Updates (schreibt scripts/update-docker.sh)
+update/*
+!update/.gitkeep
+
+# Apps: Build-Ergebnisse und Signaturschlüssel
+desktop/release
+android/build
+android/release
+*.keystore
+*.jks
+*.p12
+
+# lokale Umgebung (z. B. SPIDI_FLIGHT_PORT für docker compose)
+.env
+.env.*
+
+# Windows / OneDrive / macOS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Claude Code: persönliche Einstellungen
+.claude/settings.local.json
+
+# Test-Coverage / Caches
+coverage/
+*.tsbuildinfo
