@@ -9,8 +9,9 @@ Spidi Race, Spidi Run und Spidi Ski (github.com/defendeggu/). Konzept: docs/KONZ
 - npm test           # Vitest
 - npm run typecheck
 - npm run build
+- docker compose up -d --build   # Port über SPIDI_FLIGHT_PORT (.env); auf dem Entwicklungsrechner 18093, 8093 ist dort belegt
 - node scripts/import-terrain.mjs   # Geländekacheln aus data-src/ (nicht von Hand ändern)
-- node scripts/import-landuse.mjs   # Landnutzung und Häuser aus OpenStreetMap
+- node scripts/import-landuse.mjs   # ab M3: Landnutzung und Häuser aus OpenStreetMap
 
 ## Regeln
 - Fluglogik gehört nach shared/, ohne DOM- oder Three.js-Import. Feste 60 Hz.
@@ -19,7 +20,7 @@ Spidi Race, Spidi Run und Spidi Ski (github.com/defendeggu/). Konzept: docs/KONZ
 - «Einfach» ist ein Regler vor der gleichen Physik (assist.ts), kein zweites Flugmodell.
 - Die Physik liest Höhen immer aus der feinsten Kachel, nie aus dem gezeichneten Netz.
 - Koordinaten: x = Ost, z = Süd, y = m ü. M., Ursprung siehe terrain/index.json.
-- Bei Änderungen an Physik oder Gelände: Referenz-Hash bewusst erneuern und PHYSICS erhöhen.
+- Ab M6 (Rangliste) bei Änderungen an Physik oder Gelände: Referenz-Hash bewusst erneuern und PHYSICS erhöhen.
 - Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
 - Zur Laufzeit nichts aus dem Internet laden. Rohdaten (data-src/) nicht committen.
 - Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage.

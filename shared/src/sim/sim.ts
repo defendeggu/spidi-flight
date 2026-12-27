@@ -11,7 +11,7 @@ export type FlightMode = 'easy' | 'pilot';
 export type StartPlace = 'air' | 'runway';
 
 /** inside this distance to the edge of the world the game warns, at TURN it turns the aircraft round */
-export const EDGE_WARN = 1100;
+export const EDGE_WARN = 700;
 const EDGE_TURN = 120;
 
 export function startState(s: AircraftSpec, place: StartPlace, field: HeightField, runway: Runway): FlightState {
@@ -19,7 +19,7 @@ export function startState(s: AircraftSpec, place: StartPlace, field: HeightFiel
   if (place === 'air') {
     // over the northern end of the lake, looking south along it
     const heading = 2.75, y = 850, v = stallSpeed(s, density(y)) * T.easyCruise;
-    return { ...base, pos: vec3(-4000, y, -19300), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: 0.5, onGround: false };
+    return { ...base, pos: vec3(-3650, y, -18600), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: 0.5, onGround: false };
   }
   const p = runway.world(-runway.spec.length / 2 + 25), ahead = runway.world(-runway.spec.length / 2 + 35);
   const y = field.heightAt(p.x, p.z), slope = Math.atan2(field.heightAt(ahead.x, ahead.z) - y, 10);
