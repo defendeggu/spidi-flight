@@ -1,6 +1,6 @@
 import { clamp } from '../math';
-import type { Runway } from './runway';
-import { decodeTile, type Lake, type TerrainIndex } from './tiles';
+import { Runway } from './runway';
+import type { Lake, LevelIndex, TerrainIndex, Tile } from './tiles';
 
 export interface Bounds {
   x0: number;
@@ -9,48 +9,79 @@ export interface Bounds {
   z1: number;
 }
 
+/** The world is this much larger than the part one may fly in, so that its end stays in the haze (m). */
+export const MARGIN = 20000;
+
+interface Level extends LevelIndex {
+  /** local position of the first tile and size of a tile (m) */
+  x: number;
+  z: number;
+  size: number;
+  tiles: (Tile | null)[];
+}
+
 /**
- * Heights for the physics: always the finest level, never the mesh on the screen (concept 7.3).
- * Runways are smoothed and blended into the terrain here, so that wheels and picture agree.
+ * Heights for the physics: always the finest level there is, never the mesh on the screen (concept 7.3).
+ * Tiles come and go; the game waits until `ready` says yes instead of assuming a height.
  */
 export class HeightField {
-  readonly cell: number;
+  /** where one may fly */
   readonly bounds: Bounds;
   readonly lakes: Lake[];
-  private heights: Uint16Array;
-  private w: number;
-  private h: number;
-  private runways: Runway[] = [];
+  readonly runways: Runway[];
+  private levels: Level[];
+  private n: number;
 
-  /** `tiles`: unpacked tiles of the finest level by key "x_y"; every tile of the area must be there */
-  constructor(index: TerrainIndex, tiles: Map<string, ArrayBuffer>) {
-    const { cells, area, raster } = index;
-    this.cell = area.cell;
+  constructor(readonly index: TerrainIndex) {
+    const { cells, raster } = index;
+    this.n = cells + 3;
     this.lakes = index.lakes;
-    this.w = area.nx * cells + 1;
-    this.h = area.ny * cells + 1;
-    const x0 = raster.x + area.x0 * cells * area.cell, z0 = raster.z + area.y0 * cells * area.cell;
-    this.bounds = { x0, z0, x1: x0 + (this.w - 1) * area.cell, z1: z0 + (this.h - 1) * area.cell };
-    this.heights = new Uint16Array(this.w * this.h);
-    for (let ty = 0; ty < area.ny; ty++)
-      for (let tx = 0; tx < area.nx; tx++) {
-        const key = `${area.x0 + tx}_${area.y0 + ty}`, data = tiles.get(key);
-        if (!data) throw new Error(`Geländekachel ${key} fehlt`);
-        const t = decodeTile(data, cells);
-        for (let r = 0; r <= cells; r++)
-          this.heights.set(t.subarray(r * (cells + 1), (r + 1) * (cells + 1)), (ty * cells + r) * this.w + tx * cells);
-      }
+    this.runways = index.runways.map((r) => new Runway(r));
+    this.levels = index.levels.map((l) => ({ ...l, size: l.cell * cells, x: raster.x + l.x0 * l.cell * cells, z: raster.z + l.y0 * l.cell * cells, tiles: l.files.map(() => null) }));
+    const far = this.levels[this.levels.length - 1];
+    this.bounds = { x0: far.x + MARGIN, z0: far.z + MARGIN, x1: far.x + far.nx * far.size - MARGIN, z1: far.z + far.ny * far.size - MARGIN };
   }
 
-  addRunway(r: Runway) {
-    this.runways.push(r);
+  setTile(level: number, i: number, tile: Tile | null) {
+    this.levels[level].tiles[i] = tile;
   }
 
-  /** Natural ground without runways (bilinear); outside the area the height of the edge. */
+  /** Number of the tile of a level at a place, −1 outside its area. */
+  tileAt(level: number, x: number, z: number) {
+    const l = this.levels[level], tx = Math.floor((x - l.x) / l.size), tz = Math.floor((z - l.z) / l.size);
+    return tx >= 0 && tz >= 0 && tx < l.nx && tz < l.ny ? tz * l.nx + tx : -1;
+  }
+
+  /** All tiles of the finest level around a place, as [level, tile]. */
+  finest(x: number, z: number, r: number): [number, number][] {
+    const out = new Map<string, [number, number]>(), step = Math.min(r, this.levels[0].size / 2);
+    for (let dz = -r; dz <= r; dz += step)
+      for (let dx = -r; dx <= r; dx += step)
+        for (let k = 0; k < this.levels.length; k++) {
+          const i = this.tileAt(k, x + dx, z + dz);
+          if (i < 0) continue;
+          out.set(`${k}:${i}`, [k, i]);
+          break;
+        }
+    return [...out.values()];
+  }
+
+  /** Is the finest level loaded everywhere within r metres? */
+  ready(x: number, z: number, r: number) {
+    return this.finest(x, z, r).every(([k, i]) => this.levels[k].tiles[i]);
+  }
+
+  /** Natural ground without runways (bilinear), from the finest level that is loaded. */
   groundAt(x: number, z: number) {
-    const fx = clamp((x - this.bounds.x0) / this.cell, 0, this.w - 1.001), fz = clamp((z - this.bounds.z0) / this.cell, 0, this.h - 1.001);
-    const c = Math.floor(fx), r = Math.floor(fz), u = fx - c, v = fz - r, i = r * this.w + c, a = this.heights;
-    return ((a[i] * (1 - u) + a[i + 1] * u) * (1 - v) + (a[i + this.w] * (1 - u) + a[i + this.w + 1] * u) * v) / 10;
+    for (const l of this.levels) {
+      const fx = (x - l.x) / l.size, fz = (z - l.z) / l.size, tx = Math.floor(fx), tz = Math.floor(fz);
+      if (tx < 0 || tz < 0 || tx >= l.nx || tz >= l.ny) continue;
+      const t = l.tiles[tz * l.nx + tx];
+      if (!t) continue;
+      const u0 = (fx - tx) * this.index.cells + 1, v0 = (fz - tz) * this.index.cells + 1, c = Math.floor(u0), r = Math.floor(v0), u = u0 - c, v = v0 - r, i = r * this.n + c, a = t.heights;
+      return ((a[i] * (1 - u) + a[i + 1] * u) * (1 - v) + (a[i + this.n] * (1 - u) + a[i + this.n + 1] * u) * v) / 10;
+    }
+    return 400;
   }
 
   heightAt(x: number, z: number) {
@@ -67,18 +98,27 @@ export class HeightField {
     return { x: nx / l, y: 1 / l, z: nz / l };
   }
 
-  /** Is this point on a lake? The elevation data is flat there, exactly at the water level. */
+  /** Is this point on a lake? */
   isWater(x: number, z: number) {
-    const h = this.groundAt(x, z);
-    for (const l of this.lakes)
-      if (Math.abs(h - l.level) < 0.06 && Math.hypot(x - l.x, z - l.z) < 6000)
-        return [[-15, 0], [15, 0], [0, -15], [0, 15]].filter(([dx, dz]) => Math.abs(this.groundAt(x + dx, z + dz) - l.level) < 0.06).length >= 2;
+    for (const l of this.levels) {
+      const fx = (x - l.x) / l.size, fz = (z - l.z) / l.size, tx = Math.floor(fx), tz = Math.floor(fz);
+      if (tx < 0 || tz < 0 || tx >= l.nx || tz >= l.ny) continue;
+      const t = l.tiles[tz * l.nx + tx];
+      if (!t) continue;
+      const i = Math.round((fz - tz) * this.index.cells + 1) * this.n + Math.round((fx - tx) * this.index.cells + 1);
+      return (t.water[i >> 3] & (1 << (i & 7))) !== 0;
+    }
     return false;
   }
 
-  /** Distance to the edge of the area (m), negative outside. */
+  /** Distance to the edge of the world (m), negative outside. */
   edge(x: number, z: number) {
     const b = this.bounds;
     return Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z);
+  }
+
+  clampInside(x: number, z: number) {
+    const b = this.bounds;
+    return { x: clamp(x, b.x0, b.x1), z: clamp(z, b.z0, b.z1) };
   }
 }

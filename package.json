@@ -1,6 +1,6 @@
 {
   "name": "spidi-flight",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Arcade-Flugspiel im Browser – Schwesterprojekt von Spidi Race, Spidi Run und Spidi Ski",
   "author": "Adrian S.",
@@ -18,7 +18,7 @@
     "build": "npm run build -w client && npm run build -w server",
     "start": "node server/dist/index.cjs",
     "test": "vitest run --testTimeout=30000",
-    "typecheck": "tsc -p client --noEmit && tsc -p server --noEmit && tsc -p shared --noEmit"
+    "typecheck": "tsc -p client --noEmit && tsc -p client/tsconfig.test.json --noEmit && tsc -p server --noEmit && tsc -p shared --noEmit"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

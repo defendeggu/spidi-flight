@@ -17,6 +17,10 @@ export const SKY_GLSL = /* glsl */ `
 `;
 export const skyUniforms = { uSun: { value: SUN_DIR }, uLow: { value: HAZE }, uHigh: { value: ZENITH }, uNoise: { value: noiseTexture }, uTime: { value: 0 } };
 
+/** The clouds repeat after this distance (m) and move along with the camera. */
+const FIELD = 32000;
+const wrap = (v: number, at: number) => v - FIELD * Math.round((v - at) / FIELD);
+
 /** Dome with sun and thin high clouds, and white cumulus clouds in the scene. */
 export class Sky {
   readonly dome: THREE.Mesh;
@@ -25,7 +29,7 @@ export class Sky {
   private centers: { p: THREE.Vector3; size: number; tone: number }[] = [];
   private lastTurn = new THREE.Vector3(1e9, 0, 0);
 
-  constructor(area: { x0: number; z0: number; x1: number; z1: number }) {
+  constructor() {
     this.dome = new THREE.Mesh(
       new THREE.SphereGeometry(1000, 32, 20),
       new THREE.ShaderMaterial({
@@ -52,9 +56,9 @@ export class Sky {
     this.dome.frustumCulled = false;
 
     // cumulus: soft balls of light, flat below, turned towards the camera
-    const count = lowGraphics ? 22 : 46;
+    const count = lowGraphics ? 40 : 95;
     for (let i = 0; i < count; i++) {
-      const x = area.x0 + hash(i, 71) * (area.x1 - area.x0), z = area.z0 + hash(i, 72) * (area.z1 - area.z0), y = 1950 + hash(i, 73) * 350, big = 0.6 + hash(i, 74) * 0.9;
+      const x = hash(i, 71) * FIELD, z = hash(i, 72) * FIELD, y = 2650 + hash(i, 73) * 450, big = 0.6 + hash(i, 74) * 0.9;
       const n = lowGraphics ? 7 : 12;
       for (let k = 0; k < n; k++) {
         const a = hash(i, 100 + k) * 6.28, r = Math.sqrt(hash(i, 130 + k)), size = (260 - 120 * r) * big;
@@ -91,12 +95,16 @@ export class Sky {
     if (this.lastTurn.distanceToSquared(camera) < 60 * 60) return;
     this.lastTurn.copy(camera);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), look = new THREE.Matrix4(), tone = new THREE.Color();
+    for (const c of this.centers) {
+      c.p.x = wrap(c.p.x, camera.x);
+      c.p.z = wrap(c.p.z, camera.z);
+    }
     // far ones first
     this.centers.sort((a, b) => b.p.distanceToSquared(camera) - a.p.distanceToSquared(camera));
     this.centers.forEach(({ p, size, tone: t }, i) => {
       q.setFromRotationMatrix(look.lookAt(camera, p, up));
       // fade near ones out instead of flying through a sheet of paper
-      const near = Math.min(1, Math.max(0.001, (p.distanceTo(camera) - 150) / 350));
+      const d = p.distanceTo(camera), near = Math.min(1, Math.max(0.001, (d - 150) / 350), Math.max(0.001, (FIELD / 2 - d) / 2500));
       this.puffs.setMatrixAt(i, m.compose(p, q, new THREE.Vector3(size * 1.9 * near, size * 1.25 * near, 1)));
       this.puffs.setColorAt(i, tone.setScalar(t));
     });

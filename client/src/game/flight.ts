@@ -48,7 +48,10 @@ export class Flight {
       this.debug.el.remove();
       this.debug = null;
     } else {
-      this.debug = new Debug(this.sim.spec);
+      this.debug = new Debug(this.sim.spec, () => {
+        const { cache } = this.world.terrain;
+        return `${cache.loaded} Kacheln, ${cache.waiting} unterwegs, ${this.world.view.tree.count} Bodenstücke`;
+      });
       document.getElementById('app')!.append(this.debug.el);
     }
   }
@@ -69,7 +72,8 @@ export class Flight {
     this.airborne = false;
   }
 
-  frame(dt: number) {
+  /** `ready`: the terrain around the aircraft is loaded */
+  frame(dt: number, ready: boolean) {
     const { sim, input } = this;
     this.last = input.read(dt, sim.mode === 'pilot');
     if (input.take('pause') && !this.paused) {
@@ -83,7 +87,8 @@ export class Flight {
       savePrefs(this.prefs);
       this.camera.reset();
     }
-    if (!this.paused) {
+    if (!ready) this.hud.say('Gelände wird geladen …', 0.3);
+    if (!this.paused && ready) {
       this.time += dt;
       // after a long pause of the browser do not catch up more than a tenth of a second
       this.rest = Math.min(this.rest + dt, 0.1);

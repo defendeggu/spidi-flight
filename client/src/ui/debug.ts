@@ -13,7 +13,7 @@ export class Debug {
   private since = performance.now();
   private worst = 0;
 
-  constructor(private spec: AircraftSpec) {
+  constructor(private spec: AircraftSpec, private tiles: () => string) {
     this.el.className = 'debug';
     const row = (group: string, key: string, value: number, start: number) => {
       const top = start === 0 ? 1 : Math.abs(start) * 3;
@@ -66,6 +66,7 @@ export class Debug {
     this.stats.textContent = [
       `${((this.frames * 1000) / span).toFixed(0)} Bilder/s, längstes ${(this.worst * 1000).toFixed(0)} ms`,
       `${(render.triangles / 1000).toFixed(0)}k Dreiecke, ${render.calls} Aufrufe, ${memory.geometries} Netze`,
+      this.tiles(),
       `v ${(air.speed * 3.6).toFixed(0)} km/h  α ${deg(air.alpha)}°  β ${deg(air.beta)}°`,
       `Nase ${deg(a.pitch)}°  Quer ${deg(a.bank)}°  Gas ${(st.power * 100).toFixed(0)} %`,
       `Steigen ${st.vel.y.toFixed(1)} m/s  Aufsetzen ${st.touchdown.toFixed(1)} m/s`,

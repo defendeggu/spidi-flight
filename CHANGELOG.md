@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 – 27.12.2026 (M2, Grosses Gelände)
+
+- Welt von 123 × 123 km: Seetal, Luzern und Pilatus fein, Rigi und Zugersee mittel, Alpen und Jura bis zum Horizont
+- Gelände lädt im Flug nach, Detailstufen gleiten ohne Sprünge und Ritzen ineinander
+- 55 Seen, aus den Höhendaten erkannt; Alpweiden, Fels und Schnee in den Bergen
+- Karte wandert mit dem Flugzeug mit
+- Messflug (`?messflug=1` oder in den Einstellungen): feste Strecke, misst Bildrate, längstes Bild, Dreiecke und Speicher
+- Ferne Felder und Wälder flimmern weniger
+- Konzept: neuer Meilenstein M9 «Innerschweiz» mit allen Flugplätzen der sechs Kantone, Absturz mit «Game Over» in M3
+
 ## 0.2.1 – 27.12.2026 (Grafik)
 
 - Flugzeuge neu gebaut: runde Rümpfe, echte Flügelprofile, Lack mit Spiegelung, Blechstösse, Cockpit mit Spidi, Positionslichter

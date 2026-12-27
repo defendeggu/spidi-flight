@@ -379,3 +379,7 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .debug label { display: grid; grid-template-columns: 105px 1fr 58px; gap: 6px; align-items: center; }
 .debug button { padding: 3px 8px; }
 @media (max-width: 760px) { .horizon, .gas { display: none; } .help { bottom: 104px; white-space: normal; } }
+
+.survey { left: 10px; right: auto; width: auto; pointer-events: none; }
+.survey pre { margin: 0; }
+.report { white-space: pre-wrap; text-align: left; font: 14px/1.5 monospace; user-select: text; }
