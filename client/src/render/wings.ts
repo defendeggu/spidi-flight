@@ -59,7 +59,7 @@ function hingeLine(p: THREE.Vector3, line: THREE.Vector3, axis: THREE.Vector3, p
 
 export function buildWing(kit: Kit, root: THREE.Object3D, w: WingShape, swap: Swap = keep, shine: Shine = {}) {
   const ribs = both(planform(w.rows, { thick: w.thick, dihedral: w.dihedral, round: w.round, y: w.y })), b = w.rows[w.rows.length - 1][0], z0 = Math.min(...w.rows.map((r) => r[1])), z1 = Math.max(...w.rows.map((r) => r[2])), camber = w.camber ?? 0.02;
-  const uv = (x: number, z: number): Pt => [x / (2 * b) + 0.5, 1 - (z - z0) / (z1 - z0)], size = lowGraphics ? 1024 : 2048;
+  const uv = (x: number, z: number): Pt => [x / (2 * b) + 0.5, 1 - (z - z0) / (z1 - z0)], size = lowGraphics || kit.parked ? 1024 : 2048;
   const skin = (paint: (q: Brush) => void) => lacquer({ ...shine, map: canvas(size, size / 8, (c, cw, ch) => {
     const q = new Brush(c, cw, ch, { a0: -b, a1: b, b0: z1, b1: z0 }, false, swap);
     paint(q);
@@ -119,7 +119,7 @@ export function buildFin(kit: Kit, root: THREE.Object3D, f: FinShape, swap: Swap
   ribs.push({ ...ribs[ribs.length - 1], at: last + over, thick: 0.004 });
   ribs.unshift({ ...ribs[0], at: first - over, thick: 0.004 });
   const y1 = last + over, y0 = first - over, uv = (y: number, z: number): Pt => [(z - z0) / (z1 - z0), (y - y0) / (y1 - y0)];
-  const paint = [false, true].map((right) => lacquer({ ...shine, map: canvas(512, 512, (c, cw, ch) => {
+  const size = kit.parked ? 256 : 512, paint = [false, true].map((right) => lacquer({ ...shine, map: canvas(size, size, (c, cw, ch) => {
     const b = new Brush(c, cw, ch, { a0: z0, a1: z1, b0: y0, b1: y1 }, right, swap);
     f.paint(b);
     b.joints([], [y0 + (y1 - y0) * 0.45, y0 + (y1 - y0) * 0.72], 0.6);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOWER, towerHalf, type HeightField, type Runway, type Vec3 } from '@spidi-flight/shared';
 import { hash } from './noise';
+import { parkedRow } from './parked';
 
 export const paint = (g: THREE.BufferGeometry, colour: number) => {
   const out = g.index ? g.toNonIndexed() : g, c = new THREE.Color(colour), n = out.attributes.position.count;
@@ -54,15 +55,6 @@ export function transmitter(field: HeightField) {
   return m;
 }
 
-/** A small parked aircraft: body, wings, tail; not one to fly. */
-function parked(x: number, y: number, z: number, turn: number, colour: number) {
-  const parts = [
-    box(1.1, 1.1, 5, 0, 1.3, -0.4, 0xf4f4f0), box(0.6, 0.6, 3, 0, 1.45, 3.2, 0xf4f4f0), box(1.0, 0.55, 1.7, 0, 2, -0.3, 0x3a4c58), box(10.4, 0.16, 1.45, 0, 2.32, -0.4, colour),
-    box(3.2, 0.1, 0.9, 0, 1.55, 4.3, colour), box(0.12, 1.5, 1.1, 0, 2.3, 4.4, colour), box(0.08, 1.9, 0.14, 0, 1.3, -3, 0x222222), box(0.2, 0.5, 0.5, -1.1, 0.28, 0, 0x222222), box(0.2, 0.5, 0.5, 1.1, 0.28, 0, 0x222222), box(0.2, 0.4, 0.4, 0, 0.25, -2.3, 0x222222),
-  ];
-  return parts.map((g) => g.rotateY(turn).translate(x, y, z));
-}
-
 /** Places along and across the runway (m), right positive: middle of the parked aircraft, office. */
 interface Spot {
   row: { along: number; across: number };
@@ -97,6 +89,7 @@ function freeSpot(field: HeightField, runway: Runway): Spot {
 export class Airfield {
   readonly group = new THREE.Group();
   private sock: THREE.Mesh;
+  private row: THREE.Object3D | null = null;
 
   constructor(field: HeightField, runway: Runway, nr: number) {
     const { heading, width } = runway.spec, parts: THREE.BufferGeometry[] = [], turn = -heading;
@@ -117,11 +110,7 @@ export class Airfield {
       box(9, 3.6, 7, office.x, office.y + 1.4, office.z, 0xf0e8d6, turn), box(4.2, 7.4, 4.2, office.x, office.y + 3.4, office.z, 0xe2d6bd, turn),
       box(5.2, 2.2, 5.2, office.x, office.y + 8, office.z, 0x2c4350, turn), box(6, 0.35, 6, office.x, office.y + 9.2, office.z, RED, turn),
     );
-    [RED, 0x2a62a8, 0xe9b62e, 0x3b8550, 0xf08a24].forEach((c, i) => {
-      const p = at(row.along + i * 14 - 28, row.across);
-      if (field.houseTop(p.x, p.z) || field.isWater(p.x, p.z)) return;
-      parts.push(...parked(p.x, p.y, p.z, turn + side * (Math.PI / 2) + (hash(i, nr) - 0.5) * 0.3, c));
-    });
+    this.row = parkedRow(field, runway, nr, row.along, row.across);
     // spectators behind a fence
     const line = side * (width / 2 + 24), crowd = runway.spec.length < 1000;
     if (crowd) for (let i = 0; i < 22; i++) {
@@ -147,6 +136,7 @@ export class Airfield {
     const sock = mesh(rings);
     sock.position.set(pole.x, pole.y + 6.8, pole.z);
     this.group.add(all, sock);
+    if (this.row) all.add(this.row);
     return sock;
   }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1 – 27.12.2026
+
+- Die parkierten Flugzeuge auf den Flugplätzen sind jetzt die gleichen Modelle wie die zum Fliegen: Schulflugzeuge in zwei Lackierungen, Kunstflugzeug, Air-Race-Flugzeug und auf jedem zweiten Platz ein Segelflugzeug, das auf einem Flügel liegt. Von weitem erscheint eine grobe Fassung
+- Three.js 0.188
+
 ## 1.4.0 – 27.12.2026 (M10, grosse Flotte)
 
 - Fünf neue Flugzeuge: Air-Race-Flugzeug, PC-21, Verkehrsflugzeug, F/A-18 und A400M. Die drei grossen starten nur in Emmen und Buochs oder in der Luft, der PC-21 überall, wo die Piste mindestens 850 m lang ist
