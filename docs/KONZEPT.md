@@ -586,6 +586,10 @@ Baut auf M9 auf, weil Emmen und Buochs dort erst als Flugplätze dazukommen.
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Wasserflugzeug auf dem Hallwilersee, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
 
+**Performance (vertagt am 27.12.2026)**: Version 1.4.0 schafft auf dem Laptop im Seetal 48 Bilder/s statt 56 wie 1.1.0, Ziel sind 60 ohne Bild über 50 ms.
+- Zuerst 1.1.0 und die aktuelle Version direkt nacheinander messen, um Spiel und Gerät zu trennen.
+- Ansätze: weniger Dreiecke in der Ferne (der Boden hat seit M9 im Schnitt rund 50 % mehr), Kacheln in kleineren Portionen auf die Grafikkarte laden, seltener neu auswählen.
+
 **Echter Flugfunk (ATC)**: Funksprüche zwischen Lotsen und Flugzeugen, die während des Flugs zufällig eingespielt werden.
 - Die Aufnahmen liefert Adrian später aus einer laufenden Instanz des Projekts «Radio-Monitoring».
 - Vorgesehen: kurze Clips als eigene Dateien, zufällige Abstände, leiser als Motor und Hinweise, eigener Schalter «Funk» in den Einstellungen. Das Spiel lädt sie vom eigenen Server, nichts aus dem Internet.
