@@ -1,18 +1,12 @@
 import * as THREE from 'three';
 import type { AircraftSpec, FlightState, Controls } from '@spidi-flight/shared';
+import { lowGraphics } from '../renderer';
+import { fuselage, hoop, ribAt, smoothStations, wing as wingPart, wingRibs, type Rib, type Station } from './loft';
 
 /**
  * Aircraft built from code (concept 8): lofted fuselage, wings with moving surfaces, painted textures.
  * Body axes as in the physics: x right, y up, nose at −z, origin at the centre of mass.
  */
-interface Station {
-  z: number;
-  /** half width, top and bottom */
-  w: number;
-  top: number;
-  bottom: number;
-}
-
 interface Look {
   body: Station[];
   /** exponent of the cross-section: 2 = ellipse, larger = boxier */
@@ -32,7 +26,7 @@ interface Look {
   extra?: (g: THREE.Group, m: Materials) => void;
 }
 
-type Materials = Record<'white' | 'dark' | 'metal' | 'glass' | 'tire' | 'red', THREE.Material>;
+type Materials = Record<'white' | 'dark' | 'metal' | 'glass' | 'tire' | 'red' | 'seat', THREE.Material>;
 
 function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
   const el = document.createElement('canvas');
@@ -41,7 +35,7 @@ function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: num
   draw(c, w, h);
   const t = new THREE.CanvasTexture(el);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -66,7 +60,7 @@ const LOOKS: Record<string, Look> = {
   trainer: {
     box: 3,
     body: [
-      { z: -2.35, w: 0.42, top: 0.12, bottom: -0.5 }, { z: -1.9, w: 0.55, top: 0.2, bottom: -0.68 }, { z: -1.05, w: 0.58, top: 0.27, bottom: -0.74 },
+      { z: -2.32, w: 0.36, top: 0.06, bottom: -0.44 }, { z: -2.1, w: 0.47, top: 0.13, bottom: -0.58 }, { z: -1.7, w: 0.55, top: 0.2, bottom: -0.69 }, { z: -1.05, w: 0.58, top: 0.27, bottom: -0.74 },
       { z: 1.1, w: 0.58, top: 0.3, bottom: -0.7 }, { z: 2.6, w: 0.36, top: 0.22, bottom: -0.45 }, { z: 4.9, w: 0.1, top: 0.1, bottom: -0.12 },
     ],
     glass: { z0: -1.15, z1: 1.35, y0: 0.24, y1: 0.86, w: 0.55, wBack: 0.4, front: 0.65 },
@@ -101,7 +95,7 @@ const LOOKS: Record<string, Look> = {
   piper: {
     box: 3.4,
     body: [
-      { z: -1.95, w: 0.28, top: 0.05, bottom: -0.45 }, { z: -1.75, w: 0.4, top: 0.16, bottom: -0.58 }, { z: -1.15, w: 0.4, top: 0.24, bottom: -0.68 },
+      { z: -1.9, w: 0.27, top: 0.04, bottom: -0.42 }, { z: -1.72, w: 0.36, top: 0.13, bottom: -0.55 }, { z: -1.5, w: 0.4, top: 0.18, bottom: -0.61 }, { z: -1.15, w: 0.4, top: 0.24, bottom: -0.68 },
       { z: 0.9, w: 0.38, top: 0.24, bottom: -0.66 }, { z: 2.4, w: 0.27, top: 0.24, bottom: -0.44 }, { z: 4.45, w: 0.05, top: 0.05, bottom: -0.16 },
     ],
     glass: { z0: -1.0, z1: 1.75, y0: 0.18, y1: 0.82, w: 0.37, wBack: 0.28, front: 0.55 },
@@ -154,7 +148,7 @@ const LOOKS: Record<string, Look> = {
   porter: {
     box: 4,
     body: [
-      { z: -4.35, w: 0.24, top: 0.12, bottom: -0.36 }, { z: -3.6, w: 0.36, top: 0.24, bottom: -0.56 }, { z: -2.2, w: 0.52, top: 0.34, bottom: -0.8 },
+      { z: -4.3, w: 0.27, top: 0.13, bottom: -0.38 }, { z: -4.05, w: 0.31, top: 0.17, bottom: -0.45 }, { z: -3.6, w: 0.36, top: 0.24, bottom: -0.56 }, { z: -2.2, w: 0.52, top: 0.34, bottom: -0.8 },
       { z: -1.2, w: 0.62, top: 0.42, bottom: -0.95 }, { z: 2.1, w: 0.62, top: 0.62, bottom: -0.9 }, { z: 4.0, w: 0.4, top: 0.42, bottom: -0.65 }, { z: 6.3, w: 0.12, top: 0.2, bottom: -0.4 },
     ],
     glass: { z0: -2.05, z1: 0.0, y0: 0.32, y1: 0.98, w: 0.6, wBack: 0.6, front: 0.75 },
@@ -216,57 +210,57 @@ const LOOKS: Record<string, Look> = {
   },
 };
 
-/** Fuselage from cross-sections; u along the length (0 nose), v from top to bottom, the same on both sides. */
-function loft(st: Station[], box: number) {
-  const n = 24, pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  const z0 = st[0].z, len = st[st.length - 1].z - z0;
-  const lo = Math.min(...st.map((s) => s.bottom)), hi = Math.max(...st.map((s) => s.top));
-  const ring = (s: Station, k = 1) => {
-    const mid = (s.top + s.bottom) / 2, h = ((s.top - s.bottom) / 2) * k;
-    for (let i = 0; i <= n; i++) {
-      const a = (i / n) * 2 * Math.PI, sx = Math.sin(a), cy = Math.cos(a), e = 2 / box;
-      const x = Math.sign(sx) * Math.abs(sx) ** e * s.w * k, y = mid + Math.sign(cy) * Math.abs(cy) ** e * h;
-      pos.push(x, y, s.z);
-      uv.push((s.z - z0) / len, (y - lo) / (hi - lo));
-    }
-  };
-  ring(st[0], 0.01);
-  st.forEach((s) => ring(s));
-  ring(st[st.length - 1], 0.01);
-  for (let r = 0; r < st.length + 1; r++)
-    for (let i = 0; i < n; i++) {
-      const a = r * (n + 1) + i, b = a + n + 1;
-      idx.push(a, a + 1, b, a + 1, b + 1, b);
-    }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
+/** Panel joints, rivets and a door over the paint: small things that show the size. */
+function details(c: CanvasRenderingContext2D, w: number, h: number, joints: number[], door: [number, number] | null) {
+  c.strokeStyle = 'rgba(20, 28, 45, 0.28)';
+  c.lineWidth = Math.max(1, h / 300);
+  for (const u of joints) {
+    c.beginPath();
+    c.moveTo(u * w, 0);
+    c.lineTo(u * w, h);
+    c.stroke();
+    c.fillStyle = 'rgba(20, 28, 45, 0.22)';
+    for (let y = h * 0.03; y < h; y += h * 0.035) c.fillRect(u * w + 4, y, 2, 2);
+  }
+  if (door) {
+    c.lineWidth = Math.max(1.5, h / 200);
+    c.strokeRect(door[0] * w, h * 0.28, (door[1] - door[0]) * w, h * 0.56);
+    c.fillStyle = 'rgba(30, 36, 50, 0.7)';
+    c.fillRect(door[1] * w - w * 0.022, h * 0.42, w * 0.014, h * 0.02);
+  }
+  // a little dirt towards the belly
+  const g = c.createLinearGradient(0, h * 0.7, 0, h);
+  g.addColorStop(0, 'rgba(60, 50, 35, 0)');
+  g.addColorStop(1, 'rgba(60, 50, 35, 0.22)');
+  c.fillStyle = g;
+  c.fillRect(0, h * 0.7, w, h * 0.3);
 }
 
-/** The writing must read from left to right on both sides: the texture is mirrored on the right half. */
-function bodyMeshes(look: Look) {
-  const g = loft(look.body, look.box), src = g.index!.array, pos = g.attributes.position, left: number[] = [], right: number[] = [];
-  for (let i = 0; i < src.length; i += 3) {
-    const x = pos.getX(src[i]) + pos.getX(src[i + 1]) + pos.getX(src[i + 2]);
-    (x < 0 ? left : right).push(src[i], src[i + 1], src[i + 2]);
-  }
-  return [left, right].map((idx, side) => {
-    const part = g.clone().setIndex(idx);
-    const tex = canvas(1024, 256, (c, w, h) => {
-      look.paint(c, w, h);
-      if (!side) return;
-      // right side: same stripes, but letters turned back: mirror the picture region by region
-      mirrorText(c, w, h, look);
-    });
-    return new THREE.Mesh(part, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, side: THREE.DoubleSide }));
+const JOINTS: Record<string, { at: number[]; door: [number, number] | null }> = {
+  trainer: { at: [0.17, 0.31, 0.5, 0.64, 0.78, 0.9], door: [0.2, 0.33] },
+  piper: { at: [0.09, 0.17], door: null },
+  porter: { at: [0.13, 0.24, 0.42, 0.6, 0.72, 0.84], door: [0.27, 0.34] },
+};
+
+/** Glossy lacquer; phones get the cheaper material. */
+function lacquer(o: THREE.MeshStandardMaterialParameters) {
+  const p = { roughness: 0.5, side: THREE.DoubleSide, envMapIntensity: 0.5, ...o };
+  return lowGraphics ? new THREE.MeshStandardMaterial(p) : new THREE.MeshPhysicalMaterial({ ...p, clearcoat: 0.45, clearcoatRoughness: 0.12 });
+}
+
+/** Splits a geometry by a test on its triangles (index stays, vertices are shared). */
+function split(g: THREE.BufferGeometry, test: (i: number, j: number, k: number) => boolean) {
+  const src = g.index!.array, lists: number[][] = [[], []];
+  for (let i = 0; i < src.length; i += 3) lists[test(src[i], src[i + 1], src[i + 2]) ? 1 : 0].push(src[i], src[i + 1], src[i + 2]);
+  return lists.map((l) => {
+    const part = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) part.setAttribute(name, a);
+    return part.setIndex(l);
   });
 }
 
-/** Paints the right side: letters are drawn mirrored so that they read correctly there. */
-function mirrorText(c: CanvasRenderingContext2D, w: number, h: number, look: Look) {
+/** Paints with the letters mirrored, so that they read correctly on the right side. */
+function mirrored(c: CanvasRenderingContext2D, paint: () => void) {
   const real = c.fillText.bind(c);
   c.fillText = (t: string, x: number, y: number) => {
     const m = c.measureText(t).width;
@@ -276,37 +270,32 @@ function mirrorText(c: CanvasRenderingContext2D, w: number, h: number, look: Loo
     real(t, 0, y);
     c.restore();
   };
-  look.paint(c, w, h);
-}
-
-/** Flat slab with rounded leading edge; origin at the leading edge centre. */
-function slab(span: number, chord: number, thick: number, tip: number, round: boolean) {
-  const s = new THREE.Shape(), b = span / 2, ct = chord * tip;
-  s.moveTo(-b + (round ? chord * 0.35 : 0), 0);
-  s.lineTo(b - (round ? chord * 0.35 : 0), 0);
-  if (round) s.bezierCurveTo(b + 0.05, 0, b + 0.05, -chord * 0.8, b - chord * 0.6, -chord);
-  else {
-    s.lineTo(b, -(chord - ct) * 0.4);
-    s.lineTo(b, -(chord - ct) * 0.4 - ct);
-  }
-  s.lineTo(-b + (round ? chord * 0.6 : 0), round ? -chord : -(chord - ct) * 0.4 - ct);
-  if (round) s.bezierCurveTo(-b - 0.05, -chord * 0.8, -b - 0.05, 0, -b + chord * 0.35, 0);
-  else s.lineTo(-b, -(chord - ct) * 0.4);
-  const g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelSize: thick * 0.4, bevelThickness: thick * 0.35, bevelSegments: 2, curveSegments: 8 });
-  // shape plane x/−y → x/z, top side up
-  g.rotateX(-Math.PI / 2);
-  const p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / span + 0.5, 1 - p.getZ(i) / chord);
-  return g;
+  paint();
 }
 
 function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material, flat = 1) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 8), mat);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 12), mat);
   m.position.copy(a).add(b).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
   m.scale.z = flat;
   return m;
 }
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+/** Closes the cut end of a wing part. */
+function endCap(r: Rib, c0: number, c1: number, camber: number) {
+  const edge = wingPart([r, { ...r, at: r.at + 1e-4 }], c0, c1, camber, () => [0, 0]), up = edge.upper.attributes.position, lo = edge.lower.attributes.position, n = up.count / 2, pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i < n; i++) pos.push(up.getX(i), up.getY(i), up.getZ(i), lo.getX(i), lo.getY(i), lo.getZ(i));
+  for (let i = 0; i + 1 < n; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+type Add = (g: THREE.BufferGeometry, mat: THREE.Material, x?: number, y?: number, z?: number, to?: THREE.Object3D) => THREE.Mesh;
 
 export class AircraftModel {
   readonly root = new THREE.Group();
@@ -315,167 +304,280 @@ export class AircraftModel {
   private blades = new THREE.Group();
   private ailerons: THREE.Object3D[] = [];
   private flaps: THREE.Object3D[] = [];
-  private elevator: THREE.Object3D;
-  private rudder: THREE.Object3D;
+  private elevator = new THREE.Group();
+  private rudder = new THREE.Group();
+  private beacon: THREE.MeshBasicMaterial;
   private spin = 0;
+  private time = 0;
 
   constructor(spec: AircraftSpec) {
-    const look = LOOKS[spec.id] ?? LOOKS.trainer, { root } = this, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-    const std = (color: string | number, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    const look = LOOKS[spec.id] ?? LOOKS.trainer, { root } = this, std = (color: string | number, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const m: Materials = {
-      white: std(look.tailColor), dark: std(0x22252b), metal: std(0xb9c0c8, 0.35, 0.6), tire: std(0x16171a, 0.9), red: std(0xd3202c),
-      glass: new THREE.MeshStandardMaterial({ color: 0x17324a, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.62 }),
+      white: lacquer({ color: look.tailColor }), dark: std(0x1d2026, 0.7), metal: std(0xc4cad2, 0.25, 0.85), tire: std(0x17181b, 0.92), red: lacquer({ color: 0xd3202c }), seat: std(0x4a3b30, 0.9),
+      glass: new THREE.MeshStandardMaterial({ color: 0x1a3346, roughness: 0.04, metalness: 0.2, envMapIntensity: 1.6, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }),
     };
-    root.add(...bodyMeshes(look));
+    const add = (g: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, to: THREE.Object3D = root) => {
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.position.set(x, y, z);
+      to.add(mesh);
+      return mesh;
+    };
 
-    // ---------- cabin: glass prism with sloped front and rear
-    const g = look.glass, cab = new THREE.BufferGeometry();
-    const f0 = g.z0, f1 = g.z0 + g.front, b1 = g.z1 - 0.5, b0 = g.z1;
-    const c = [[-g.w, g.y0, f0], [g.w, g.y0, f0], [g.w * 0.85, g.y1, f1], [-g.w * 0.85, g.y1, f1], [-g.wBack, g.y0, b0], [g.wBack, g.y0, b0], [g.wBack * 0.9, g.y1, b1], [-g.wBack * 0.9, g.y1, b1]].flat();
-    cab.setAttribute('position', new THREE.Float32BufferAttribute(c, 3));
-    cab.setIndex([0, 2, 1, 0, 3, 2, 0, 4, 7, 0, 7, 3, 1, 6, 5, 1, 2, 6, 4, 5, 6, 4, 6, 7]);
-    const cabin = cab.toNonIndexed();
-    cabin.computeVertexNormals();
-    (m.glass as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-    root.add(new THREE.Mesh(cabin, m.glass));
-    for (const sx of [-1, 1]) {
-      root.add(rod(V(sx * g.w, g.y0, f0), V(sx * g.w * 0.85, g.y1, f1), 0.03, m.white));
-      root.add(rod(V(sx * g.w * 0.92, g.y0, f1 + 0.55), V(sx * g.w * 0.86, g.y1, f1 + 0.55), 0.03, m.white));
-    }
+    // ---------- fuselage
+    const stations = smoothStations(look.body), body = fuselage(stations, look.box), at = body.attributes.position, lines = JOINTS[spec.id] ?? JOINTS.trainer;
+    split(body, (i, j, k) => at.getX(i) + at.getX(j) + at.getX(k) > 0).forEach((part, right) => {
+      const map = canvas(2048, 512, (c, w, h) => {
+        const paint = () => look.paint(c, w, h);
+        if (right) mirrored(c, paint);
+        else paint();
+        details(c, w, h, lines.at, lines.door);
+      });
+      add(part, lacquer({ map }));
+    });
 
-    // ---------- Spidi at the stick: red cap, friendly face
-    const head = new THREE.Group();
-    const skin = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), std(0xf0b98d));
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), m.red);
-    cap.position.y = 0.03;
-    const peak = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.15), m.red);
-    peak.position.set(0, 0.05, -0.19);
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.4, 10), std(0x1b3f86));
-    torso.position.y = -0.33;
-    head.add(skin, cap, peak, torso);
-    head.position.set(g.w > 0.45 ? -0.22 : 0, g.y0 + 0.28, f1 + 0.25);
-    root.add(head);
+    this.cabin(look, m, add);
 
-    // ---------- wing with ailerons and flaps
-    const w = look.wing, thick = w.chord * 0.1;
-    const wingTex = canvas(1024, 128, look.wingTop);
-    const top = new THREE.MeshStandardMaterial({ map: wingTex, roughness: 0.5 });
-    const wing = new THREE.Group();
+    // ---------- wing: real profile, control surfaces hinged behind it
+    const w = look.wing, wing = new THREE.Group(), cut = 0.76;
     wing.position.set(0, w.y, w.z);
-    const fixed = new THREE.Mesh(slab(w.span, w.chord * 0.78, thick, w.tip === 1 ? 1 : 0.85, w.round), top);
-    wing.add(fixed);
-    if (look.wingUnder) {
-      const under = new THREE.Mesh(new THREE.BoxGeometry(w.span * 0.98, 0.01, w.chord * 0.74), std(look.wingUnder));
-      under.position.set(0, -thick * 0.4, w.chord * 0.39);
-      wing.add(under);
-    }
-    const surface = (x0: number, x1: number, chord: number, mat: THREE.Material) => {
-      const hinge = new THREE.Group(), s = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, thick * 0.55, chord).translate(0, 0, chord / 2), mat);
-      hinge.add(s);
-      hinge.position.set((x0 + x1) / 2, thick * 0.5, w.chord * 0.78);
-      return hinge;
+    const ribs = wingRibs({ span: w.span, chord: w.chord, thick: 0.13, taperFrom: w.tip < 1 ? 0.52 : 1, tipChord: w.tip, round: w.round, dihedral: w.dihedral });
+    const wingUv = (x: number, z: number): [number, number] => [x / w.span + 0.5, 1 - z / w.chord];
+    const topPaint = lacquer({ map: canvas(2048, 256, (c, cw, ch) => {
+      look.wingTop(c, cw, ch);
+      c.fillStyle = 'rgba(20, 28, 45, 0.13)';
+      // ribs under the fabric or rows of rivets
+      for (let x = 0; x < cw; x += cw / (w.span * 2.2)) c.fillRect(x, 0, 2, ch);
+      c.fillRect(0, ch * 0.3, cw, 2);
+    }) });
+    const under = look.wingUnder ? lacquer({ color: look.wingUnder }) : topPaint;
+    const piece = (from: number, to: number, c0: number, c1: number, parent: THREE.Object3D, gap = 0) => {
+      const inner = ribs.filter((r) => r.at > from + 0.01 && r.at < to - 0.01), part = [ribAt(ribs, from), ...inner, ribAt(ribs, to)];
+      const g = wingPart(part, c0 + gap, c1, 0.025, wingUv);
+      add(g.upper, topPaint, 0, 0, 0, parent);
+      add(g.lower, under, 0, 0, 0, parent);
+      if (g.wall) add(g.wall, m.dark, 0, 0, 0, parent);
+      // caps at the cut ends
+      for (const r of [part[0], part[part.length - 1]]) if (Math.abs(r.at) < w.span / 2 - 0.02) add(endCap(r, c0 + gap, c1, 0.025), m.white, 0, 0, 0, parent);
     };
-    const b = w.span / 2, inner = 0.75, tipGap = w.round ? w.chord * 0.6 : 0.15;
-    for (const sx of [-1, 1]) {
-      const at = (a: number, z: number) => (sx > 0 ? surface(a, z, w.chord * 0.24, m.white) : surface(-z, -a, w.chord * 0.24, m.white));
-      const flap = at(inner, b * 0.55), ail = at(b * 0.56, b - tipGap);
-      this.flaps.push(flap);
-      this.ailerons.push(ail);
-      wing.add(flap, ail);
-      root.add(rod(V(sx * 0.5, look.body[2].bottom + 0.1, look.strut.z), V(sx * look.strut.x, w.y + 0.02, look.strut.z), 0.055, m.white, 1.8));
-      if (spec.id === 'piper') root.add(rod(V(sx * 0.5, look.body[2].bottom + 0.1, look.strut.z), V(sx * look.strut.x, w.y + 0.02, look.strut.z + 0.85), 0.045, m.white, 1.8));
+    piece(-w.span / 2, w.span / 2, 0, cut, wing);
+    const b = w.span / 2, out = w.round ? b - w.chord * 0.7 : b - 0.12, mid = b * 0.54;
+    piece(-0.72, 0.72, cut, 1, wing);
+    for (const s of [-1, 1]) {
+      piece(...(s < 0 ? [-b, -out] : [out, b]) as [number, number], cut, 1, wing);
+      const hinged = (x0: number, x1: number) => {
+        // pivot in the hinge line, geometry shifted back by the same amount
+        const r = ribAt(ribs, (s * (x0 + x1)) / 2), hinge = new THREE.Group(), inner = new THREE.Group(), z = r.le + cut * r.chord, y = r.y + 0.02 * r.chord;
+        hinge.position.set(0, y, z);
+        inner.position.set(0, -y, -z);
+        piece(Math.min(s * x0, s * x1), Math.max(s * x0, s * x1), cut, 1, inner, 0.012);
+        hinge.add(inner);
+        wing.add(hinge);
+        return hinge;
+      };
+      this.flaps.push(hinged(0.74, mid - 0.02));
+      this.ailerons.push(hinged(mid, out - 0.02));
+      // struts with fairings
+      const foot = V(s * (look.body[3].w * 0.92), look.body[3].bottom + 0.14, look.strut.z), top = V(s * look.strut.x, w.y + 0.02 + look.strut.x * w.dihedral, look.strut.z);
+      root.add(rod(foot, top, 0.035, m.white, 2.4));
+      if (spec.id === 'piper') root.add(rod(foot, top.clone().add(V(0, 0, 0.85)), 0.03, m.white, 2));
+      // lamps: red on the left, green on the right
+      add(new THREE.SphereGeometry(0.05, 10, 8).scale(1.6, 0.8, 2), new THREE.MeshBasicMaterial({ color: s < 0 ? 0xff2a2a : 0x2aff66 }), s * (b + 0.0), b * w.dihedral + 0.03, w.chord * 0.3, wing);
     }
     root.add(wing);
 
-    // ---------- tail
-    const t = look.tail, tail = new THREE.Mesh(slab(t.span, t.chord * 0.55, 0.05, 1, t.round), m.white);
-    tail.position.set(0, t.y, t.z);
-    this.elevator = new THREE.Group();
-    this.elevator.position.set(0, t.y + 0.025, t.z + t.chord * 0.55);
-    this.elevator.add(new THREE.Mesh(new THREE.BoxGeometry(t.span * 0.94, 0.045, t.chord * 0.45).translate(0, 0, t.chord * 0.225), spec.id === 'porter' ? m.red : m.white));
-    root.add(tail, this.elevator);
+    this.tail(look, spec, m, add);
+    this.gear(look, spec, m, add);
 
-    const finShape = new THREE.Shape(), fh = t.finHeight, fc = t.finChord, rud = 0.42;
-    // fin in the plane x = along, y = up; one texture over fin and rudder
-    finShape.moveTo(-0.35, 0);
-    if (t.round) finShape.bezierCurveTo(fc * 0.1, fh * 0.5, fc * 0.15, fh, fc * (1 - rud), fh);
-    else {
-      finShape.lineTo(0.05, fh * 0.12);
-      finShape.lineTo(t.finSweep, fh);
-      finShape.lineTo(Math.max(t.finSweep + 0.02, fc * (1 - rud)) + (t.finSweep > 0.5 ? 0.25 : 0), fh);
-    }
-    finShape.lineTo(fc * (1 - rud), 0);
-    const rudShape = new THREE.Shape(), lean = t.finSweep > 0.5 ? 0.28 : 0;
-    rudShape.moveTo(0, -0.1);
-    rudShape.lineTo(lean, fh);
-    if (t.round) rudShape.bezierCurveTo(fc * rud * 1.1, fh, fc * rud * 1.15, fh * 0.2, fc * rud * 0.7, -0.1);
-    else {
-      rudShape.lineTo(lean + fc * rud * 0.9, fh);
-      rudShape.lineTo(fc * rud, -0.1);
-    }
-    const vertical = (s: THREE.Shape, x0: number) => {
-      const geo = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false, curveSegments: 10 }), p = geo.attributes.position, uv = geo.attributes.uv;
-      for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + x0 + 0.35) / (fc + 0.35 + lean), p.getY(i) / fh);
-      // x → z (backwards), thickness across
-      return geo.translate(0, 0, -0.03).rotateY(-Math.PI / 2);
-    };
-    const side = (flip: boolean) => new THREE.MeshStandardMaterial({
-      map: canvas(256, 256, (cc, cw, ch) => {
-        if (flip) mirrorText(cc, cw, ch, { ...look, paint: look.fin });
-        else look.fin(cc, cw, ch);
-      }), roughness: 0.5,
-    });
-    const paintL = side(false), paintR = side(true);
-    const twoSided = (geo: THREE.BufferGeometry) => {
-      // faces looking right get the mirrored writing
-      const flat = geo.index ? geo.toNonIndexed() : geo, nor = flat.attributes.normal, lists: number[][] = [[], []];
-      for (let i = 0; i < nor.count; i += 3) lists[nor.getX(i) > 0.5 ? 1 : 0].push(i, i + 1, i + 2);
-      return lists.map((l, i) => new THREE.Mesh(flat.clone().setIndex(l), i ? paintR : paintL));
-    };
-    const fin = new THREE.Group();
-    fin.position.set(0, t.y, t.z + t.chord * 0.55 - fc * (1 - rud));
-    fin.add(...twoSided(vertical(finShape, 0)));
-    this.rudder = new THREE.Group();
-    this.rudder.position.set(0, t.y, t.z + t.chord * 0.55);
-    this.rudder.add(...twoSided(vertical(rudShape, fc * (1 - rud))));
-    root.add(fin, this.rudder);
-
-    // ---------- landing gear
-    spec.wheels.forEach((p, i) => {
-      const r = i < 2 ? look.wheel : look.freeWheel, tire = new THREE.Group();
-      const rubber = new THREE.Mesh(new THREE.TorusGeometry(r * 0.68, r * 0.32, 10, 20), m.tire), hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, r * 0.3, 12), m.metal);
-      hub.rotation.x = Math.PI / 2;
-      tire.add(rubber, hub);
-      tire.rotation.y = Math.PI / 2;
-      tire.position.set(p.x, p.y + r, p.z);
-      root.add(tire);
-      const axle = V(p.x * 0.88, p.y + r, p.z);
-      if (i < 2) {
-        root.add(rod(axle, V(Math.sign(p.x) * 0.3, look.body[2].bottom + 0.15, p.z), 0.05, m.white));
-        if (spec.id !== 'trainer') root.add(rod(axle, V(Math.sign(p.x) * 0.35, look.body[2].bottom + 0.15, p.z + 0.85), 0.04, m.white));
-        if (spec.id === 'porter') root.add(rod(axle, V(Math.sign(p.x) * 0.62, 0.2, p.z - 0.1), 0.05, m.white));
-      } else root.add(rod(V(0, p.y + r, p.z), V(0, p.y + r + (p.z > 0 ? 0.35 : 0.75), p.z - (p.z > 0 ? 0.5 : 0)), 0.04, m.dark));
-    });
-
-    // ---------- propeller
+    // ---------- propeller: twisted blades, blurred when it turns
     const p = look.prop;
     this.prop.position.set(0, p.y, p.z);
     for (let i = 0; i < p.blades; i++) {
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.15, p.r, 0.035).translate(0, p.r / 2, 0), m.dark), arm = new THREE.Group();
-      const tipMark = new THREE.Mesh(new THREE.BoxGeometry(0.155, p.r * 0.1, 0.04).translate(0, p.r * 0.95, 0), new THREE.MeshStandardMaterial({ color: 0xffd23f }));
-      blade.rotation.y = tipMark.rotation.y = 0.35;
-      arm.add(blade, tipMark);
-      arm.rotation.z = (i / p.blades) * Math.PI * 2;
+      const arm = new THREE.Group(), blade: Rib[] = [];
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8, chord = 0.2 * p.r * (0.55 + 1.1 * t - 1.2 * t * t) * (t > 0.95 ? 0.6 : 1);
+        blade.push({ at: p.r * (0.08 + 0.92 * t), le: -chord / 2, chord, thick: 0.16 - 0.09 * t, y: 0 });
+      }
+      const g = wingPart(blade, 0, 1, 0.03, (x) => [x / p.r, 0]);
+      for (const part of [g.upper, g.lower]) {
+        // turn every rib by the pitch angle: steep at the hub, flat at the tip
+        const q = part.attributes.position, col = new Float32Array(q.count * 3);
+        for (let v = 0; v < q.count; v++) {
+          const a = 0.95 - 0.65 * (q.getX(v) / p.r), y = q.getY(v), z = q.getZ(v), tip = q.getX(v) > p.r * 0.9;
+          q.setXYZ(v, q.getX(v), z * Math.cos(a) - y * Math.sin(a), z * Math.sin(a) + y * Math.cos(a));
+          col.set(tip ? [0.9, 0.62, 0.05] : [0.03, 0.035, 0.045], v * 3);
+        }
+        part.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        part.computeVertexNormals();
+        add(part, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide }), 0, 0, 0, arm);
+      }
+      arm.rotation.z = (i / p.blades) * Math.PI * 2 + 0.4;
       this.blades.add(arm);
     }
-    const spinner = new THREE.Mesh(new THREE.SphereGeometry(p.spinner, 14, 10).scale(1, 1, 1.5), m.metal);
-    this.disc = new THREE.Mesh(new THREE.CircleGeometry(p.r, 40), new THREE.MeshBasicMaterial({ color: 0x30343a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
-    this.prop.add(this.blades, spinner, this.disc);
+    const cone = new THREE.LatheGeometry(Array.from({ length: 13 }, (_, i) => new THREE.Vector2(p.spinner * Math.sqrt(1 - (i / 12) ** 1.7), (i / 12) * p.spinner * 1.7)), 24).rotateX(-Math.PI / 2);
+    add(cone, m.metal, 0, 0, 0.02, this.prop);
+    const blur = canvas(256, 256, (c) => {
+      const g = c.createRadialGradient(128, 128, 10, 128, 128, 127);
+      g.addColorStop(0, 'rgba(40,44,52,0.5)');
+      g.addColorStop(0.3, 'rgba(40,44,52,0.22)');
+      g.addColorStop(0.88, 'rgba(40,44,52,0.16)');
+      g.addColorStop(0.9, 'rgba(255,205,60,0.4)');
+      g.addColorStop(0.97, 'rgba(255,205,60,0.3)');
+      g.addColorStop(1, 'rgba(255,205,60,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 256, 256);
+    });
+    this.disc = add(new THREE.CircleGeometry(p.r, 48), new THREE.MeshBasicMaterial({ map: blur, transparent: true, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, this.prop);
     root.add(this.prop);
+
+    // beacon on the fin
+    this.beacon = new THREE.MeshBasicMaterial({ color: 0xff3020 });
+    add(new THREE.SphereGeometry(0.055, 10, 8), this.beacon, 0, look.tail.y + look.tail.finHeight + 0.04, look.tail.z + look.tail.chord * 0.42);
     look.extra?.(root, m);
 
     root.traverse((o) => {
-      if (o instanceof THREE.Mesh && o !== this.disc) o.castShadow = o.receiveShadow = true;
+      if (o instanceof THREE.Mesh && o !== this.disc) {
+        o.castShadow = o.material !== m.glass;
+        o.receiveShadow = true;
+      }
+    });
+  }
+
+  private cabin(look: Look, m: Materials, add: Add) {
+    const g = look.glass, box = 5, f1 = g.z0 + g.front, low = g.y0 - 0.12;
+    const st: Station[] = [
+      { z: g.z0, w: g.w * 0.96, top: g.y0 + 0.02, bottom: low }, { z: g.z0 + g.front * 0.55, w: g.w * 0.98, top: g.y0 + (g.y1 - g.y0) * 0.62, bottom: low },
+      { z: f1, w: g.w, top: g.y1, bottom: low }, { z: g.z1 - 0.55, w: g.wBack + (g.w - g.wBack) * 0.35, top: g.y1, bottom: low }, { z: g.z1, w: g.wBack, top: g.y0 + 0.06, bottom: low },
+    ];
+    const fine = smoothStations(st, 4), glass = add(fuselage(fine, box, [0.01, 0.01]), m.glass);
+    glass.renderOrder = 2;
+    // window frames and roof
+    for (const z of [f1 + 0.02, f1 + (g.z1 - 0.55 - f1) * 0.62, g.z1 - 0.5]) add(hoop(fine, box, z, 0.07), m.white);
+    for (const s of [-1, 1]) {
+      const pts = fine.filter((q) => q.z <= f1 + 0.02).map((q) => V(s * q.w * 0.86, q.top - 0.035, q.z));
+      add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.026, 6), m.white);
+    }
+    add(new THREE.BoxGeometry(g.w * 1.5, 0.05, g.z1 - 0.6 - f1), m.white, 0, g.y1 - 0.01, (f1 + g.z1 - 0.6) / 2);
+
+    // instrument panel and seats
+    add(new THREE.BoxGeometry(g.w * 1.7, 0.2, 0.12), m.dark, 0, g.y0 + 0.02, f1 - 0.12);
+    const solo = g.w < 0.45, seats = solo ? [[0, f1 + 0.42], [0, f1 + 1.15]] : [[-0.27, f1 + 0.42], [0.27, f1 + 0.42]];
+    for (const [x, z] of seats) {
+      const back = add(new THREE.CapsuleGeometry(0.17, 0.3, 4, 10).scale(1.1, 1, 0.4), m.seat, x, g.y0 + 0.08, z + 0.16);
+      back.rotation.x = 0.15;
+    }
+
+    // ---------- Spidi at the stick: red cap, headset, friendly face
+    const spidi = new THREE.Group(), std = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
+    const skin = std(0xf0b98d), blue = std(0x1b3f86), white = std(0xffffff), black = std(0x15171c);
+    add(new THREE.SphereGeometry(0.14, 20, 16).scale(0.95, 1.08, 1), skin, 0, 0, 0, spidi);
+    add(new THREE.SphereGeometry(0.152, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), m.red, 0, 0.025, 0.008, spidi);
+    add(new THREE.CylinderGeometry(0.12, 0.13, 0.018, 20, 1, false, Math.PI * 0.6, Math.PI * 0.8).scale(1, 1, 1.35), m.red, 0, 0.05, -0.07, spidi);
+    add(new THREE.SphereGeometry(0.022, 10, 8), skin, 0, -0.01, -0.145, spidi);
+    for (const s of [-1, 1]) {
+      add(new THREE.SphereGeometry(0.03, 12, 10).scale(1, 1.15, 0.5), white, s * 0.052, 0.022, -0.124, spidi);
+      add(new THREE.SphereGeometry(0.014, 8, 8), black, s * 0.05, 0.02, -0.138, spidi);
+      add(new THREE.CylinderGeometry(0.05, 0.05, 0.035, 14).rotateZ(Math.PI / 2), black, s * 0.145, 0, 0.01, spidi);
+      const arm = rod(V(s * 0.16, -0.26, 0), V(s * 0.09, -0.36, -0.3), 0.045, blue);
+      spidi.add(arm);
+    }
+    add(new THREE.TorusGeometry(0.155, 0.012, 6, 20, Math.PI), black, 0, 0.01, 0.01, spidi);
+    add(new THREE.CapsuleGeometry(0.15, 0.24, 6, 14).scale(1.1, 1, 0.75), blue, 0, -0.36, 0.02, spidi);
+    spidi.position.set(seats[0][0], g.y0 + 0.36, seats[0][1]);
+    this.root.add(spidi);
+  }
+
+  private tail(look: Look, spec: AircraftSpec, m: Materials, add: Add) {
+    const t = look.tail, { root } = this, cut = 0.56;
+    const ribs = wingRibs({ span: t.span, chord: t.chord, thick: 0.09, taperFrom: 0.15, tipChord: t.round ? 1 : 0.78, round: t.round, dihedral: 0 });
+    const uv = (): [number, number] => [0, 0], h0 = wingPart(ribs, 0, cut, 0, uv);
+    for (const g of [h0.upper, h0.lower]) add(g, m.white, 0, t.y, t.z);
+    // every rib has its own hinge point: the elevator turns about the one in the middle
+    const e = wingPart(ribs.filter((r) => t.round || Math.abs(r.at) < t.span / 2 - 0.02), cut + 0.015, 1, 0, uv), z = cut * t.chord;
+    this.elevator.position.set(0, t.y, t.z + z);
+    for (const g of [e.upper, e.lower, e.wall!]) add(g, spec.id === 'porter' ? m.red : m.white, 0, 0, -z, this.elevator);
+    root.add(this.elevator);
+
+    // fin and rudder: a wing standing up, painted differently for the two sides
+    const fc = t.finChord, fh = t.finHeight, base = t.z + z, lean = t.finSweep > 0.5 ? 0.32 : 0, finCut = 0.58, fin: Rib[] = [];
+    for (let i = 0; i <= 14; i++) {
+      const k = i / 14, top = t.round ? Math.sqrt(Math.max(0.02, 1 - Math.max(0, (k - 0.45) / 0.55) ** 2)) : 1, chord = fc * (t.round ? 0.35 + 0.65 * top : 1 - 0.28 * k);
+      // the hinge line stays straight, the leading edge sweeps; a fillet runs into the fuselage
+      const fillet = Math.max(0, 1 - k * 5) ** 2 * 0.5, total = chord + fillet;
+      const hinge = lean * k;
+      fin.push({ at: k * fh, le: hinge - finCut * chord - fillet, chord: total, thick: (i === 14 ? 0.01 : 0.08) * (chord / total), y: 0 });
+    }
+    const z0 = Math.min(...fin.map((r) => r.le)), z1 = Math.max(...fin.map((r) => r.le + r.chord));
+    const paint = [false, true].map((right) => lacquer({ map: canvas(512, 512, (c, cw, ch) => {
+      const draw = () => look.fin(c, cw, ch);
+      if (right) mirrored(c, draw);
+      else draw();
+    }) }));
+    const stand = (g: THREE.BufferGeometry, mat: THREE.Material, to: THREE.Object3D) => add(g.rotateZ(Math.PI / 2), mat, 0, 0, 0, to);
+    const finUv = (x: number, zz: number): [number, number] => [(zz - z0) / (z1 - z0), x / fh];
+    // the cut follows the hinge line: share of the chord differs from rib to rib
+    const part = (c: (r: Rib) => [number, number]) => fin.map((r) => ({ r, a: c(r)[0], b: c(r)[1] }));
+    const share = (r: Rib) => (lean * (r.at / fh) - r.le) / r.chord;
+    const build = (rows: { r: Rib; a: number; b: number }[]) => {
+      // one strip per pair of neighbours keeps the varying cut simple
+      const n = 12, side = (s: 1 | -1) => {
+        const pos: number[] = [], uvs: number[] = [], idx: number[] = [];
+        rows.forEach(({ r, a, b }, i) => {
+          for (let k = 0; k <= n; k++) {
+            const q = k / n, cc = a + (b - a) * (a === 0 ? q * q : q), half = 5 * (0.2969 * Math.sqrt(cc) - 0.126 * cc - 0.3516 * cc * cc + 0.2843 * cc ** 3 - 0.1036 * cc ** 4) * r.thick * r.chord;
+            pos.push(r.at, s * half, r.le + cc * r.chord);
+            uvs.push(...finUv(r.at, r.le + cc * r.chord));
+            if (i && k) {
+              const v = i * (n + 1) + k;
+              idx.push(v - n - 2, v - 1, v - n - 1, v - n - 1, v - 1, v);
+            }
+          }
+        });
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        g.setIndex(s > 0 ? idx : idx.reverse());
+        g.computeVertexNormals();
+        return g;
+      };
+      return [side(1), side(-1)];
+    };
+    const fixed = new THREE.Group();
+    fixed.position.set(0, t.y, base);
+    // after standing up the upper side (+y) looks to −x: left
+    build(part((r) => [0, share(r)])).forEach((g, i) => stand(g, paint[i], fixed));
+    build(part((r) => [share(r) + 0.02, 1])).forEach((g, i) => stand(g, paint[i], this.rudder));
+    this.rudder.position.set(0, t.y, base);
+    root.add(fixed, this.rudder);
+    if (t.round) for (const s of [-1, 1]) root.add(rod(V(0, t.y + fh * 0.55, base - 0.12), V(s * t.span * 0.33, t.y, base - 0.12), 0.008, m.metal), rod(V(0, look.body[look.body.length - 1].bottom, base - 0.12), V(s * t.span * 0.33, t.y, base - 0.12), 0.008, m.metal));
+  }
+
+  private gear(look: Look, spec: AircraftSpec, m: Materials, add: Add) {
+    const { root } = this;
+    spec.wheels.forEach((p, i) => {
+      const main = i < 2, r = main ? look.wheel : look.freeWheel, s = Math.sign(p.x), y = p.y + r;
+      const tire = new THREE.LatheGeometry([[0.52, -0.3], [0.7, -0.36], [0.9, -0.3], [0.985, -0.16], [1, 0], [0.985, 0.16], [0.9, 0.3], [0.7, 0.36], [0.52, 0.3]].map(([a, b]) => new THREE.Vector2(a * r, b * r)), 28).rotateZ(Math.PI / 2);
+      add(tire, m.tire, p.x, y, p.z);
+      add(new THREE.CylinderGeometry(r * 0.54, r * 0.54, r * 0.5, 20).rotateZ(Math.PI / 2), spec.id === 'piper' && main ? m.white : m.metal, p.x, y, p.z);
+      add(new THREE.CylinderGeometry(r * 0.16, r * 0.16, r * 0.62, 12).rotateZ(Math.PI / 2), m.dark, p.x, y, p.z);
+      const axle = V(p.x - s * r * 0.3, y, p.z), belly = look.body[3].bottom + 0.12;
+      if (spec.id === 'trainer') {
+        // wheel pants
+        const pants = smoothStations([{ z: -r * 1.45, w: r * 0.16, top: r * 0.3, bottom: -r * 0.2 }, { z: -r * 0.8, w: r * 0.5, top: r * 0.92, bottom: -r * 0.45 }, { z: 0.02, w: r * 0.58, top: r * 1.12, bottom: -r * 0.42 }, { z: r * 1.3, w: r * 0.36, top: r * 0.75, bottom: -r * 0.25 }, { z: r * 2.5, w: r * 0.06, top: r * 0.36, bottom: r * 0.16 }], 5);
+        add(fuselage(pants, 2.4, [r * 0.12, 0.01]), m.white, p.x, y, p.z);
+      }
+      if (main) {
+        root.add(rod(axle, V(s * 0.3, belly, p.z + (spec.id === 'trainer' ? 0 : 0.05)), spec.id === 'trainer' ? 0.035 : 0.04, m.white, 2));
+        if (spec.id !== 'trainer') root.add(rod(axle, V(s * 0.35, belly, p.z + 0.85), 0.03, m.white, 1.4));
+        if (spec.id === 'porter') {
+          root.add(rod(axle, V(s * 0.64, 0.25, p.z - 0.1), 0.045, m.white));
+          root.add(rod(V(p.x - s * 0.1, y + 0.35, p.z - 0.02), V(s * 0.9, y + 0.95, p.z - 0.06), 0.06, m.metal));
+        }
+      } else if (p.z < 0) {
+        root.add(rod(V(0, y + r * 0.9, p.z), V(0, look.body[2].bottom + 0.12, p.z + 0.06), 0.035, m.metal));
+      } else {
+        const up = V(0, y + r + 0.28, p.z - 0.5);
+        root.add(rod(V(-r * 0.5, y, p.z), up, 0.02, m.dark), rod(V(r * 0.5, y, p.z), up, 0.02, m.dark));
+      }
     });
   }
 
@@ -486,6 +588,8 @@ export class AircraftModel {
     this.flaps.forEach((f) => (f.rotation.x = st.flaps * 0.6));
     ease(this.elevator, 'x', -c.pitch * 0.4);
     ease(this.rudder, 'y', c.yaw * 0.4);
+    this.time += dt;
+    this.beacon.color.setHex(this.time % 1.2 < 0.12 ? 0xff5040 : 0x4a0c08);
     const turns = st.crashed ? 0 : 1.2 + st.power * 9;
     this.spin += turns * dt * Math.PI * 2;
     this.blades.rotation.z = this.spin;

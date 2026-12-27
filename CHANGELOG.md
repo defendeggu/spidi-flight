@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 – 27.12.2026 (Grafik)
+
+- Flugzeuge neu gebaut: runde Rümpfe, echte Flügelprofile, Lack mit Spiegelung, Blechstösse, Cockpit mit Spidi, Positionslichter
+- Boden pro Pixel gemalt: weiche Feldgrenzen, Mähstreifen, Wege, Waldränder, abgenutzte Graspiste
+- Seen mit Wellen, Himmelsspiegelung und Schilfufer
+- Himmel mit Sonne, Schleier- und Quellwolken
+- Dichter Wald aus Tannen und Laubbäumen rund um die Kamera
+
 ## 0.2.0 – 27.12.2026 (M1, Prototyp)
 
 - Flugphysik mit 60 festen Schritten, geprüft gegen die Werte im Konzept
