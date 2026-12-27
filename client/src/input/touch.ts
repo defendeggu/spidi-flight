@@ -121,6 +121,11 @@ export class TouchControls {
     this.root.querySelectorAll('.touch-lever small').forEach((e, i) => (e.textContent = i ? 'sinken' : 'steigen'));
   }
 
+  /** The button of the flaps does something else. */
+  rename(text: string) {
+    this.root.querySelector('[data-t="flaps"]')!.textContent = text;
+  }
+
   /** True once per tap. */
   take(a: TouchAction) {
     return this.pressed.delete(a);

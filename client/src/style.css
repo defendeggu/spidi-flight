@@ -478,3 +478,22 @@ button.go { font-weight: 700; border-color: #ff9a9a; background: linear-gradient
 .rope { position: absolute; right: 18px; bottom: 122px; padding: 6px 12px; background: var(--panel); border-radius: 6px; font-weight: bold; }
 .rope:empty { display: none; }
 .touch-on .rope { right: 50%; transform: translateX(50%); bottom: 18px; }
+
+/* tours and gliding */
+.target.framed { background: var(--gold); color: #0a2040; font-weight: bold; }
+.target.framed i { color: #0a2040; }
+.panelbar .good { color: #62e08c; }
+.panelbar .late { color: #ff8f80; }
+.polaroid { position: absolute; right: 18px; top: 24%; }
+.polaroid figure { animation: polaroid 0.35s ease-out; }
+.polaroid figure, .album figure { margin: 0; padding: 7px 7px 4px; background: #fbfaf5; color: #23303f; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); transform: rotate(2.5deg); }
+.polaroid img { width: 220px; }
+.polaroid img, .album img { display: block; aspect-ratio: 3 / 2; }
+.polaroid figcaption, .album figcaption { padding: 5px 2px 2px; font-size: 13px; text-align: center; }
+.polaroid figcaption span, .album figcaption span { color: #d79a00; }
+.album { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 10px 4px; }
+.album img { width: 100%; }
+.album figure:nth-child(even) { transform: rotate(-2deg); }
+@keyframes polaroid { from { transform: translateY(-30px) rotate(-8deg); opacity: 0; } }
+@media (max-height: 520px) { .polaroid img { width: 140px; } }
+.target.off { display: none; }

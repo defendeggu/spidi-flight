@@ -262,13 +262,55 @@ for (const [name, [e, n]] of Object.entries(LAKE_NAMES)) {
   else console.warn(`${name}: kein See gefunden`);
 }
 
+/** WGS84 → LV95 (Näherung von swisstopo, besser als 1 m) → lokal */
+function local([lat, lon]) {
+  const f = (lat * 3600 - 169028.66) / 10000, l = (lon * 3600 - 26782.5) / 10000;
+  const e = 2600072.37 + 211455.93 * l - 10938.51 * l * f - 0.36 * l * f * f - 44.54 * l ** 3;
+  const n = 1200147.07 + 308807.95 * f + 3745.25 * l * l + 76.63 * f * f - 194.56 * l * l * f + 119.79 * f ** 3;
+  return { x: e - ORIGIN.e, z: ORIGIN.n - n };
+}
+
+// ------------------------------------------------------------ Flüsse: Flächen aus OpenStreetMap, nur in den feinen Stufen
+
+const RIVERS = join(ROOT, 'data-src/osm/rivers.json');
+if (!existsSync(RIVERS)) {
+  mkdirSync(dirname(RIVERS), { recursive: true });
+  const data = '[out:json][timeout:150][bbox:46.55,7.8,47.43,9.05];(wr[natural=water][water~"^(river|canal)$"];wr[waterway=riverbank];);out geom qt;';
+  const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'user-agent': 'terrain-import' }, body: new URLSearchParams({ data }) });
+  if (!res.ok) throw new Error(`Overpass: HTTP ${res.status}`);
+  const text = await res.text(), got = JSON.parse(text);
+  if (got.remark || !got.elements.length) throw new Error(`Overpass: ${got.remark ?? 'keine Daten'}`);
+  writeFileSync(RIVERS, text);
+}
+const rivers = JSON.parse(readFileSync(RIVERS, 'utf8')).elements.map((el) => (el.type === 'way' ? [el.geometry] : el.members.filter((m) => m.type === 'way' && m.geometry).map((m) => m.geometry)).map((g) => g.filter(Boolean).map(({ lat, lon }) => local([lat, lon]))));
+/** Rasterpunkte in einer Flussfläche (Regel «ungerade = innen», Zeile für Zeile) */
+function riverMask(g) {
+  const mask = new Uint8Array(g.w * g.h), x0 = g.e - ORIGIN.e, z0 = ORIGIN.n - g.n;
+  for (const lines of rivers) {
+    const rows = new Map();
+    for (const line of lines)
+      for (let i = 1; i < line.length; i++) {
+        const [a, b] = line[i - 1].z < line[i].z ? [line[i - 1], line[i]] : [line[i], line[i - 1]];
+        for (let r = Math.max(0, Math.ceil((a.z - z0) / g.cell)); r < g.h && z0 + r * g.cell < b.z; r++) {
+          if (!rows.has(r)) rows.set(r, []);
+          rows.get(r).push((a.x + ((z0 + r * g.cell - a.z) / (b.z - a.z)) * (b.x - a.x) - x0) / g.cell);
+        }
+      }
+    for (const [r, xs] of rows) {
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) for (let c = Math.max(0, Math.ceil(xs[k])); c < g.w && c < xs[k + 1]; c++) mask[r * g.w + c] = 1;
+    }
+  }
+  return mask;
+}
+
 // ------------------------------------------------------------ Kacheln
 
 rmSync(OUT, { recursive: true, force: true });
 const N = CELLS + 3, levels = [];
 let total = 0;
 for (const g of grids) {
-  const files = [];
+  const files = [], river = g.cell < 40 ? riverMask(g) : null;
   mkdirSync(join(OUT, String(g.cell)), { recursive: true });
   for (let ty = 0; ty < g.ny; ty++)
     for (let tx = 0; tx < g.nx; tx++) {
@@ -280,7 +322,7 @@ for (const g of grids) {
           buf.writeUInt16LE((v - left) & 0xffff, i * 2);
           left = v;
           const id = lakeAt(e, n, g.cell < 40 ? 2 : 0);
-          if (id && (g.cell >= 40 || Math.abs(h - lakes[id - 1].level) < 0.1)) buf[N * N * 2 + (i >> 3)] |= 1 << (i & 7);
+          if (river?.[gr * g.w + gc] || (id && (g.cell >= 40 || Math.abs(h - lakes[id - 1].level) < 0.1))) buf[N * N * 2 + (i >> 3)] |= 1 << (i & 7);
         }
       }
       const z = gzipSync(buf, { level: 9 });
@@ -295,13 +337,6 @@ for (const g of grids) {
 
 // ------------------------------------------------------------ Pisten: Parabel durch das natürliche Gelände
 
-/** WGS84 → LV95 (Näherung von swisstopo, besser als 1 m) → lokal */
-function local([lat, lon]) {
-  const f = (lat * 3600 - 169028.66) / 10000, l = (lon * 3600 - 26782.5) / 10000;
-  const e = 2600072.37 + 211455.93 * l - 10938.51 * l * f - 0.36 * l * f * f - 44.54 * l ** 3;
-  const n = 1200147.07 + 308807.95 * f + 3745.25 * l * l + 76.63 * f * f - 194.56 * l * l * f + 119.79 * f ** 3;
-  return { x: e - ORIGIN.e, z: ORIGIN.n - n };
-}
 const runways = RUNWAYS.map(({ id, name, a, b, length, width }) => {
   const p = local(a), q = local(b), x = (p.x + q.x) / 2, z = (p.z + q.z) / 2, heading = Math.atan2(q.x - p.x, p.z - q.z), m = 61;
   let s2 = 0, s4 = 0, h0 = 0, h1 = 0, h2 = 0;

@@ -56,6 +56,8 @@ function local({ lat, lon }) {
   const n = 1200147.07 + 308807.95 * f + 3745.25 * l * l + 76.63 * f * f - 194.56 * l * l * f + 119.79 * f ** 3;
   return [e - ORIGIN.e, ORIGIN.n - n];
 }
+/** Kapellbrücke, Wasserturm und Türme der Museggmauer haben eigene Modelle (client/src/render/lucerne.ts) */
+const OWN = new Set([35862663, 87220690, 87220720, 87220808, 87220893, 87221036, 87221074, 87221083, 87221127, 87221175, 396669328]);
 const [cover, roads, buildings] = await Promise.all(['cover.json', 'roads.json', 'buildings.json'].map(load));
 
 // ------------------------------------------------------------ Klassen
@@ -176,7 +178,7 @@ for (const l of terrain.levels) {
   const c = paint(l), s = l.cell <= 20 ? stroke(l) : null, files = [];
   if (l === core)
     for (const b of buildings) {
-      if (!b.geometry || b.tags.building === 'no') continue;
+      if (!b.geometry || b.tags.building === 'no' || OWN.has(b.id)) continue;
       const h = box(b.geometry.map(local));
       if (!h) continue;
       const tx = Math.floor((h.x - tileX) / size), tz = Math.floor((h.z - tileZ) / size);

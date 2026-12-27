@@ -9,7 +9,7 @@ import { ringsAlong, type Ring } from './rings';
 import type { Sight } from './sights';
 import type { SoarPlan } from './soar';
 import { weatherById, type Weather } from '../flight/weather';
-import { GLIDER, HELICOPTER } from '../aircraft/index';
+import { aircraftById, GLIDER, HELICOPTER, TRAINER } from '../aircraft/index';
 
 export type TaskKind = 'lesson' | 'rings' | 'landing' | 'rescue' | 'soar' | 'tour';
 
@@ -45,6 +45,11 @@ const BOTH: readonly FlightMode[] = ['easy', 'pilot'];
 export const fits = (t: Task, s: AircraftSpec) => (s.glider ? t.kind === 'soar' : s.rotor ? ['rescue', 'rings', 'tour'].includes(t.kind) : t.kind !== 'rescue' && t.kind !== 'soar');
 /** Some tasks come with their aircraft, whatever is chosen in the menu. */
 export const ownAircraft = (t: Task): AircraftSpec | null => (t.kind === 'rescue' ? HELICOPTER : t.kind === 'soar' ? GLIDER : null);
+/** What is really flown: the aircraft of the task, the chosen one, or the trainer if that one is not made for it. */
+export function aircraftFor(t: Task | null, chosen: string): AircraftSpec {
+  const s = aircraftById(chosen) ?? TRAINER;
+  return t ? ownAircraft(t) ?? (fits(t, s) ? s : TRAINER) : s;
+}
 /** The time counts, and the ghost of the best flight comes along. */
 export const timed = (t: Task) => t.kind === 'rings' || t.kind === 'rescue' || t.soar?.climb !== undefined;
 

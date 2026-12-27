@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { graphics, lowGraphics, renderer } from '../renderer';
-import { startState, TRAINER, vec3, type Vec3 } from '@spidi-flight/shared';
+import { FOG_DEEP, FOG_TOP, startState, TRAINER, vec3, type Vec3, type Weather } from '@spidi-flight/shared';
 import { loadAround, loadTerrain, PHYSICS_REACH, type Terrain } from './loadTerrain';
-import { DAY_TIMES, HAZE, setLight, Sky, SUN_DIR } from './sky';
+import { Sights } from './lucerne';
+import { DAY_TIMES, FogSea, HAZE, LOOKS, setGloom, setLight, Sky, SUN_DIR } from './sky';
 import type { DayTime } from '../ui/prefs';
 import { TerrainView } from './terrainView';
 
@@ -15,13 +16,17 @@ export class World {
   private sky: Sky;
   private ambient = new THREE.HemisphereLight(0xcfe4ff, 0x66733f, 1.7);
   private day: DayTime | null = null;
+  private weather: Weather['id'] = 'fair';
+  private sea = new FogSea();
+  private sights: Sights;
 
   private constructor(readonly terrain: Terrain, readonly view: TerrainView) {
     this.scene.fog = new THREE.FogExp2(HAZE, 1 / 46000);
     this.scene.background = HAZE;
     this.sky = new Sky();
     this.scene.environmentIntensity = 0.55;
-    this.scene.add(this.sky.dome, this.sky.clouds, view.group, this.ambient, this.sun, this.sun.target);
+    this.sights = new Sights(terrain.field);
+    this.scene.add(this.sea.group, this.sights.group, this.sky.dome, this.sky.clouds, view.group, this.ambient, this.sun, this.sun.target);
     if (!lowGraphics) {
       this.sun.castShadow = true;
       const s = graphics === 'high' ? 2048 : 1024, cam = this.sun.shadow.camera;
@@ -32,18 +37,34 @@ export class World {
     }
   }
 
-  setTime(day: DayTime) {
-    if (this.day === day) return;
+  setTime(day: DayTime, weather: Weather['id'] = 'fair') {
+    if (this.day === day && this.weather === weather) return;
     this.day = day;
+    this.weather = weather;
     const l = DAY_TIMES[day];
-    setLight(l);
+    setLight(l, weather);
+    this.sky.weather(weather);
+    this.sea.group.visible = weather === 'fog';
     this.sun.color.setHex(l.colour);
     this.sun.intensity = l.strength;
     this.ambient.intensity = l.sky;
-    (this.scene.fog as THREE.FogExp2).color.copy(HAZE);
+    this.air(FOG_TOP + 500);
     this.sky.tint(l.cloud);
     this.scene.environment?.dispose();
     this.scene.environment = this.sky.environment(renderer);
+  }
+
+  /** Sight and light at the height of a camera: bright above the sea of fog, white inside, grey below. */
+  private air(height: number) {
+    const l = DAY_TIMES[this.day ?? 'noon'], fog = this.scene.fog as THREE.FogExp2, smooth = (a: number, b: number) => THREE.MathUtils.smoothstep(height, a, b);
+    const low = this.weather === 'fog' ? 1 - smooth(FOG_TOP - FOG_DEEP * 0.6, FOG_TOP + 25) : 0, inside = low * smooth(FOG_TOP - FOG_DEEP, FOG_TOP - FOG_DEEP + 50);
+    setGloom(low);
+    // blended by the distance one can see, which is what the eye notices
+    const far = 1 / LOOKS[this.weather].density, below = 5200;
+    fog.density = 1 / (Math.exp(Math.log(far) * (1 - low) + Math.log(below) * low) * (1 - inside) + 130 * inside);
+    fog.color.copy(HAZE);
+    this.sun.intensity = l.strength * (1 - 0.85 * low);
+    this.ambient.intensity = l.sky * (1 + 0.35 * low);
   }
 
   static async load(progress: (share: number) => void) {
@@ -61,11 +82,14 @@ export class World {
   }
 
   /** Before each picture: detail for the camera, sky around it, sharp shadow around `focus`. */
-  update(view: THREE.Camera, focus: THREE.Vector3, wind: Vec3 = CALM, nr = 0) {
+  update(view: THREE.Camera, focus: THREE.Vector3, wind: Vec3 = CALM, nr = 0, seconds = performance.now() / 1000) {
     const camera = view.position;
     this.view.update(view, view.getWorldDirection(new THREE.Vector3()), nr);
     const time = performance.now() / 1000;
     this.sky.update(camera, time);
+    this.air(camera.y);
+    if (this.weather === 'fog') this.sea.update(camera);
+    this.sights.update(camera, seconds);
     for (const a of this.view.airfields) a.update(wind, time);
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(SUN_DIR, 350);

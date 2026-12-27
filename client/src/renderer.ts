@@ -67,6 +67,19 @@ export function layout(n: number, side = false): Viewport['rect'][] {
   return [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]].slice(0, n) as Viewport['rect'][];
 }
 
+/** An extra picture, 3:2, as a small JPEG. Draws over the canvas, so it has to come before the picture itself. */
+export function snapshot(scene: THREE.Scene, camera: THREE.PerspectiveCamera, width = 480) {
+  const size = renderer.getSize(new THREE.Vector2()), w = Math.min(size.x, size.y * 1.5, width * 1.5), h = w / 1.5, out = document.createElement('canvas'), k = renderer.getPixelRatio();
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, size.y - h, w, h);
+  renderer.setScissor(0, size.y - h, w, h);
+  renderer.render(scene, camera);
+  renderer.setScissorTest(false);
+  [out.width, out.height] = [width, width / 1.5];
+  out.getContext('2d')!.drawImage(renderer.domElement, 0, 0, w * k, h * k, 0, 0, out.width, out.height);
+  return out.toDataURL('image/jpeg', 0.85);
+}
+
 // the numbers of triangles and calls count all viewports of a picture
 renderer.info.autoReset = false;
 

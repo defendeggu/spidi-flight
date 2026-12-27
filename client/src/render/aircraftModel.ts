@@ -258,9 +258,44 @@ LOOKS.aerobat = {
   },
 };
 
+LOOKS.glider = {
+  box: 2.1,
+  body: [
+    { z: -2.75, w: 0.06, top: -0.12, bottom: -0.26 }, { z: -2.45, w: 0.2, top: 0, bottom: -0.42 }, { z: -1.8, w: 0.31, top: 0.13, bottom: -0.54 }, { z: -0.9, w: 0.34, top: 0.24, bottom: -0.56 },
+    { z: 0.2, w: 0.3, top: 0.36, bottom: -0.42 }, { z: 1.4, w: 0.15, top: 0.26, bottom: -0.12 }, { z: 4.2, w: 0.08, top: 0.2, bottom: 0.02 },
+  ],
+  glass: { z0: -2.0, z1: -0.1, y0: 0.08, y1: 0.42, w: 0.27, wBack: 0.24, front: 0.9 },
+  wing: { z: -0.35, y: 0.33, chord: 0.86, span: 15, tip: 0.5, round: false, dihedral: 0.045 },
+  tail: { z: 3.75, y: 0.24, span: 2.6, chord: 0.55, finHeight: 1.25, finChord: 0.85, finSweep: 0.3, round: false },
+  prop: { z: -2.8, r: 0.1, blades: 0, spinner: 0.01, y: -0.18 },
+  strut: null, wheel: 0.2, freeWheel: 0.09,
+  tailColor: '#ffffff',
+  paint(c, w, h) {
+    c.fillStyle = '#fbfbf7';
+    c.fillRect(0, 0, w, h);
+    fill(c, '#ff3b3b', [[0, h * 0.55], [w * 0.5, h * 0.62], [w, h * 0.5], [w, h * 0.62], [w * 0.5, h * 0.74], [0, h * 0.68]]);
+    c.fillStyle = '#1b3f86';
+    c.font = `italic 900 ${h * 0.26}px Arial Black, Arial, sans-serif`;
+    c.fillText('SPIDI', w * 0.36, h * 0.5);
+  },
+  fin(c, w, h) {
+    c.fillStyle = '#ff3b3b';
+    c.fillRect(0, 0, w, h);
+    cross(c, w * 0.55, h * 0.45, h * 0.32);
+  },
+  wingTop(c, w, h) {
+    c.fillStyle = '#fbfbf7';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#ff3b3b';
+    c.fillRect(0, 0, w * 0.07, h);
+    c.fillRect(w * 0.93, 0, w * 0.07, h);
+  },
+};
+
 /** Colours of these aircraft that a livery replaces: base, stripe, second. The others are painted like the real ones. */
 const REPAINT: Record<string, Record<string, 'base' | 'stripe' | 'second'>> = {
   trainer: { '#fbfbf7': 'base', '#ffffff': 'base', '#ff3b3b': 'stripe', '#1b3f86': 'second' },
+  glider: { '#fbfbf7': 'base', '#ffffff': 'base', '#ff3b3b': 'stripe', '#1b3f86': 'second' },
   aerobat: { '#ffd21f': 'base', '#ff3b3b': 'stripe', '#123a6b': 'second' },
 };
 /** Can this aircraft wear a livery? */
@@ -301,6 +336,7 @@ function details(c: CanvasRenderingContext2D, w: number, h: number, joints: numb
 const JOINTS: Record<string, { at: number[]; door: [number, number] | null }> = {
   trainer: { at: [0.17, 0.31, 0.5, 0.64, 0.78, 0.9], door: [0.2, 0.33] },
   piper: { at: [0.09, 0.17], door: null },
+  glider: { at: [0.3, 0.48, 0.8], door: null },
   aerobat: { at: [0.12, 0.24, 0.6, 0.78], door: null },
   porter: { at: [0.13, 0.24, 0.42, 0.6, 0.72, 0.84], door: [0.27, 0.34] },
 };
@@ -366,6 +402,8 @@ export class AircraftModel {
   private disc: THREE.Mesh;
   private blades = new THREE.Group();
   private ailerons: THREE.Object3D[] = [];
+  /** air brakes of a glider, on top of the wings */
+  private spoilers: THREE.Object3D[] = [];
   private flaps: THREE.Object3D[] = [];
   private elevator = new THREE.Group();
   private rudder = new THREE.Group();
@@ -455,6 +493,11 @@ export class AircraftModel {
       // lamps: red on the left, green on the right
       add(new THREE.SphereGeometry(0.05, 10, 8).scale(1.6, 0.8, 2), new THREE.MeshBasicMaterial({ color: s < 0 ? 0xff2a2a : 0x2aff66 }), s * (b + 0.0), b * w.dihedral + 0.03, w.chord * 0.3, wing);
     }
+    if (spec.glider) for (const s of [-1, 1]) {
+      const plate = add(new THREE.BoxGeometry(1.4, 0.2, 0.025).translate(0, 0.1, 0), m.red, s * 2.6, 2.6 * w.dihedral + 0.04, w.chord * 0.5, wing);
+      plate.rotation.z = s * w.dihedral;
+      this.spoilers.push(plate);
+    }
     root.add(wing);
 
     this.tail(look, spec, m, add);
@@ -500,6 +543,7 @@ export class AircraftModel {
     });
     this.disc = add(new THREE.CircleGeometry(p.r, 48), new THREE.MeshBasicMaterial({ map: blur, transparent: true, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, this.prop);
     root.add(this.prop);
+    this.prop.visible = !spec.glider;
 
     // beacon on the fin
     this.beacon = new THREE.MeshBasicMaterial({ color: 0xff3020 });
@@ -626,8 +670,10 @@ export class AircraftModel {
 
   private gear(look: Look, spec: AircraftSpec, m: Materials, add: Add) {
     const { root } = this;
-    spec.wheels.forEach((p, i) => {
-      const main = i < 2, r = main ? look.wheel : look.freeWheel, s = Math.sign(p.x), y = p.y + r;
+    // the two contact points of a glider are one wheel under the seat
+    const wheels = spec.glider ? [{ ...spec.wheels[0], x: 0 }, spec.wheels[2]] : spec.wheels;
+    wheels.forEach((p, i) => {
+      const main = spec.glider ? i < 1 : i < 2, r = main ? look.wheel : look.freeWheel, s = Math.sign(p.x), y = p.y + r;
       const tire = new THREE.LatheGeometry([[0.52, -0.3], [0.7, -0.36], [0.9, -0.3], [0.985, -0.16], [1, 0], [0.985, 0.16], [0.9, 0.3], [0.7, 0.36], [0.52, 0.3]].map(([a, b]) => new THREE.Vector2(a * r, b * r)), 28).rotateZ(Math.PI / 2);
       add(tire, m.tire, p.x, y, p.z);
       add(new THREE.CylinderGeometry(r * 0.54, r * 0.54, r * 0.5, 20).rotateZ(Math.PI / 2), spec.id === 'piper' && main ? m.white : m.metal, p.x, y, p.z);
@@ -638,7 +684,7 @@ export class AircraftModel {
         const pants = smoothStations([{ z: -r * 1.45, w: r * 0.16, top: r * 0.3, bottom: -r * 0.2 }, { z: -r * 0.8, w: r * 0.5, top: r * 0.92, bottom: -r * 0.45 }, { z: 0.02, w: r * 0.58, top: r * 1.12, bottom: -r * 0.42 }, { z: r * 1.3, w: r * 0.36, top: r * 0.75, bottom: -r * 0.25 }, { z: r * 2.5, w: r * 0.06, top: r * 0.36, bottom: r * 0.16 }], 5);
         add(fuselage(pants, 2.4, [r * 0.12, 0.01]), m.white, p.x, y, p.z);
       }
-      if (main) {
+      if (main && !spec.glider) {
         root.add(rod(axle, V(s * 0.3, belly, p.z + (spec.id === 'trainer' ? 0 : 0.05)), spec.id === 'trainer' ? 0.035 : 0.04, m.white, 2));
         if (spec.id !== 'trainer') root.add(rod(axle, V(s * 0.35, belly, p.z + 0.85), 0.03, m.white, 1.4));
         if (spec.id === 'porter') {
@@ -659,6 +705,7 @@ export class AircraftModel {
     const k = Math.min(1, dt * 12), ease = (o: THREE.Object3D, axis: 'x' | 'y', to: number) => (o.rotation[axis] += (to - o.rotation[axis]) * k);
     this.ailerons.forEach((a, i) => ease(a, 'x', (i ? -1 : 1) * c.roll * 0.35));
     this.flaps.forEach((f) => (f.rotation.x = st.flaps * 0.6));
+    for (const p of this.spoilers) p.scale.y += ((c.brake && !st.crashed ? 1 : 0.02) - p.scale.y) * Math.min(1, dt * 6);
     ease(this.elevator, 'x', -c.pitch * 0.4);
     ease(this.rudder, 'y', c.yaw * 0.4);
     this.time += dt;

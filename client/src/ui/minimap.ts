@@ -68,6 +68,16 @@ export class MiniMap {
       g.fill();
       g.stroke();
     });
+    run?.tour?.sights.forEach((_, i) => {
+      const p = run.tour!.place(i, run.seconds);
+      g.fillStyle = run.tour!.taken[i] === null ? '#ffc21a' : '#62e08c';
+      g.strokeStyle = '#12305f';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(...at(p.x, p.z), 7, 0, 7);
+      g.fill();
+      g.stroke();
+    });
     if (run?.rescue) {
       const { rescue } = run, { pad, people } = rescue.plan;
       for (const [p, colour] of [[pad, '#fff'], ...people.flatMap((p, i) => (rescue.where[i] === 'waiting' ? [[p, '#ffc21a'] as const] : []))] as const) {

@@ -546,7 +546,9 @@ Der Helikopter aus Spidi Ski (`render/helicopter.ts`) wird steuerbar. Eigenes Fl
 ### M8 – Segelflug, Rundflug, Wetter (1.2.0)
 Segelflugzeug mit Schleppstart, Hangaufwind, Fotoaufgaben, Föhn und Hochnebel.
 **Sehenswürdigkeiten in Luzern**, als eigene Modelle am echten Ort: Kapellbrücke mit Wasserturm und Museggmauer mit ihren Türmen. Auf dem Vierwaldstättersee fährt ein Raddampfer nach Art der SGV auf einer festen Route.
-**Abnahme**: Bei Wind lässt sich am Pilatus ohne Motor Höhe gewinnen.
+**Hangaufwind** (`shared/src/flight/weather.ts`): Der Wind folgt dem Gelände. Er steigt vor dem Hang, sinkt dahinter und verliert sich mit der Höhe über Boden. Gerechnet wird das nur mit gewähltem Wetter oder in Segelflugaufgaben, die übrigen Aufgaben und ihre Ranglisten bleiben gleich.
+**Flüsse** kommen neu als Flächen aus OpenStreetMap ins Gelände, sonst stünde die Kapellbrücke auf einer Wiese.
+**Abnahme**: Bei Wind lässt sich am Pilatus ohne Motor Höhe gewinnen. *Erfüllt: Der Bot steigt im Test mit «Einfach» in rund 270 Sekunden vom Nordhang auf 2300 m.*
 
 ### M9 – Innerschweiz (1.3.0)
 Welt auf die Kantone LU, SZ, UR, NW, OW und ZG erweitern, mit allen Flugplätzen und Heliports aus 5.5, Platzwahl im Menü und Karte mit allen Plätzen.

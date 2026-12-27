@@ -16,7 +16,7 @@ export const KEYS = {
   boost: [['Enter', 'NumpadEnter'], ['Tab']], brake: [['Space'], ['KeyC']],
 } as const;
 /** single presses; Escape pauses for everybody */
-export const ACTIONS = { flapsOut: [['KeyK'], ['KeyX']], flapsIn: [['KeyJ'], ['KeyZ']], camera: [['Comma'], ['KeyV']], restart: [['Backspace'], ['Digit1']], pause: [['Escape', 'KeyP'], ['Escape', 'KeyP']], debug: [['F3'], ['F3']] } as const;
+export const ACTIONS = { flapsOut: [['KeyK'], ['KeyX']], flapsIn: [['KeyJ'], ['KeyZ']], camera: [['Comma'], ['KeyV']], photo: [['KeyB'], ['KeyG']], restart: [['Backspace'], ['Digit1']], pause: [['Escape', 'KeyP'], ['Escape', 'KeyP']], debug: [['F3'], ['F3']] } as const;
 export type Action = keyof typeof ACTIONS;
 
 /** Which devices steer an aircraft: a side of the keyboard, a gamepad (its place), touch. Alone: all of them. */
@@ -37,6 +37,8 @@ export class FlightInput {
   flaps = 0;
   /** a helicopter: boost is the winch, on the screen the button of the flaps */
   winch = false;
+  /** a tour: the button of the flaps takes pictures */
+  shutter = false;
   /** «slower» is held */
   slow = false;
   /** off while a menu is open */
@@ -100,7 +102,7 @@ export class FlightInput {
 
   private press(p: PadState) {
     const map: [string, boolean, Action | null, number?][] = [
-      ['west', p.west, null, 3], ['north', p.camera, 'camera'], ['select', p.select, 'restart'], ['start', p.pause, 'pause'],
+      ['west', p.west, this.shutter ? 'photo' : null, 3], ['north', p.camera, 'camera'], ['select', p.select, 'restart'], ['start', p.pause, 'pause'],
       ['up', p.dpadY > 0, null, -1], ['down', p.dpadY < 0, null, 1],
     ];
     for (const [name, now, action, step] of map) {
@@ -145,7 +147,10 @@ export class FlightInput {
       gas += s.gas;
       boost ||= this.winch ? s.flaps : s.gas > 0.95 && !pilot;
       brake ||= s.brake;
-      if (t.take('flaps')) this.flaps = (this.flaps + 1) % 3;
+      if (t.take('flaps')) {
+        if (this.shutter) this.fired.add('photo');
+        else this.flaps = (this.flaps + 1) % 3;
+      }
       for (const a of ['camera', 'pause'] as const) if (t.take(a)) this.fired.add(a);
     }
     if (this.fired.delete('flapsOut')) this.flaps = Math.min(2, this.flaps + 1);

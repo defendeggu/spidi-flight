@@ -1,4 +1,4 @@
-import { aircraftById, cleanName, TRAINER, type FlightMode } from '@spidi-flight/shared';
+import { aircraftById, cleanName, TRAINER, WEATHERS, type FlightMode, type Weather } from '@spidi-flight/shared';
 
 /** graphics: 'auto' = low on phones and tablets, medium elsewhere (concept 7.4) */
 export type GraphicsLevel = 'auto' | 'high' | 'medium' | 'low';
@@ -25,6 +25,8 @@ export interface Prefs {
   mode: FlightMode;
   start: Start;
   time: DayTime;
+  /** of the free flight; tasks bring their own */
+  weather: Weather['id'];
   /** 0 (off) .. 1 */
   volume: number;
   camera: CameraMode;
@@ -52,7 +54,7 @@ export interface Prefs {
 const KEY = 'spidi-flight-prefs';
 
 export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
-  aircraft: TRAINER.id, mode: 'easy', start: 'air', time: 'noon', volume: 0.6, camera: 'chase', calm: false, invert: false, flaps: 'auto', guide: true, split: 'stacked', seats: [{ aircraft: 'trainer', mode: 'easy', profile: null }, { aircraft: 'porter', mode: 'easy', profile: null }] as Seat[], tilt: false, name: '', units: 'metric', graphics: 'auto', deadZone: 0.15,
+  aircraft: TRAINER.id, mode: 'easy', start: 'air', time: 'noon', weather: 'fair', volume: 0.6, camera: 'chase', calm: false, invert: false, flaps: 'auto', guide: true, split: 'stacked', seats: [{ aircraft: 'trainer', mode: 'easy', profile: null }, { aircraft: 'porter', mode: 'easy', profile: null }] as Seat[], tilt: false, name: '', units: 'metric', graphics: 'auto', deadZone: 0.15,
 });
 
 /** Reads stored prefs; unknown or broken values fall back to the defaults. */
@@ -68,6 +70,7 @@ export function parsePrefs(raw: string | null): Prefs {
     // up to 0.3.0 there was only one runway
     else if ((o.start as string) === 'runway') p.start = 'buttwil';
     if (TIMES.includes(o.time!)) p.time = o.time!;
+    if (WEATHERS.some((w) => w.id === o.weather)) p.weather = o.weather!;
     if (typeof o.volume === 'number' && o.volume >= 0 && o.volume <= 1) p.volume = o.volume;
     if (CAMERAS.includes(o.camera!)) p.camera = o.camera!;
     if (o.split === 'stacked' || o.split === 'side') p.split = o.split;
