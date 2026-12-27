@@ -6,6 +6,7 @@ import { isTouchDevice } from '../input/touch';
 import { Net } from '../net/net';
 import { NetRace } from '../net/netRace';
 import { pilotColour, type App } from './app';
+import { showControls } from './controls';
 import { html } from './html';
 import { clock } from './hud';
 import { savePrefs } from './prefs';
@@ -150,11 +151,12 @@ export class NetworkSession {
   /** The flight goes on, the menu lies on top. */
   showMenu() {
     const { app } = this;
-    if (app.screen !== 'none') return;
+    if (app.screen !== 'none' && app.screen !== 'controls') return;
     app.ui.classList.add('dim');
     app.show('net-menu', html`<div class="menu"><div class="panel"><h2>Menü</h2><p class="hint">Der Flug geht weiter.</p><div class="menu">
       <button class="big" data-a="resume" autofocus>Weiter</button>${this.room?.hostId === this.net.id && html`<button class="big secondary" data-a="abort">Für alle beenden</button>`}
-      <button class="big secondary" data-a="leave">Raum verlassen</button></div></div></div>`, {
+      <button class="big secondary" data-a="controls">Steuerung</button><button class="big secondary" data-a="leave">Raum verlassen</button></div></div></div>`, {
+      controls: () => showControls(app, () => this.showMenu()),
       resume: () => app.resumeNet(),
       back: () => app.resumeNet(),
       abort: () => this.net.send({ type: 'abort' }),

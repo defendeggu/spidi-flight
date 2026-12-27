@@ -576,6 +576,8 @@ Welt auf die Kantone LU, SZ, UR, NW, OW und ZG erweitern, mit allen Flugplätzen
 ### M10 – Grosse Flotte (1.4.0)
 Baut auf M9 auf, weil Emmen und Buochs dort erst als Flugplätze dazukommen.
 - **Flugzeuge**: Verkehrsflugzeug (Modell aus Spidi Race), F/A-18, PC-21, A400M und Air-Race-Flugzeug. Fotos sucht Claude Code selbst, sie dienen nur als Vorlage und kommen nicht ins Repo.
+- **Flugzeugmodelle**: alle elf aus Code nach Risszeichnungen und Fotos, in Metern (`render/looks.ts` für die leichten, `fleetModel.ts` und `helicopter.ts` für die übrigen). Gemeinsame Bausteine: `loft.ts` (Rumpf, Profile), `wings.ts` (Flügel und Leitwerke mit Rudern), `skin.ts` (Lack, Fenster, Zusammenfassen zu wenigen Meshes). Die Aufsetzpunkte in `shared/src/aircraft/` und die Räder der Modelle müssen zusammenpassen.
+- **Menü «Steuerung»**: `ui/controls.ts` liest die Tasten aus `input/input.ts`, ein Test verlangt jede Taste in der Tabelle.
 - **Startplätze**: Verkehrsflugzeug, F/A-18 und A400M starten nur in Emmen und Buochs. Im Menü sind für sie nur diese Plätze wählbar, dazu der Start in der Luft. PC-21 und Air-Race-Flugzeug haben keine Einschränkung, solange die Piste reicht.
 - **Physik**: Schub von Strahltriebwerken, einziehbares Fahrwerk, Nachbrenner beim F/A-18. Keine Waffen.
 - **Air Race**: Strecke mit aufblasbaren Pylonen auf dem Flugplatz Emmen, Zeitmessung mit Strafsekunden, Geist der Bestzeit, Rangliste.

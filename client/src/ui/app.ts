@@ -24,6 +24,7 @@ import { COLOURS, Lobby } from './lobby';
 import { MenuNav } from './menuNav';
 import { MiniMap } from './minimap';
 import { showBoard } from './board';
+import { showControls } from './controls';
 import { showPlaces } from './places';
 import { showProfiles } from './profiles';
 import { NetworkSession } from './network';
@@ -34,7 +35,7 @@ import { loadPrefs, savePrefs, type DayTime, type GraphicsLevel } from './prefs'
 const LOGO = html`<h1 class="logo">SPIDI<span>FLIGHT</span></h1>`;
 const GRAPHICS: [GraphicsLevel, string][] = [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']];
 
-export type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'lobby' | 'none' | 'profiles' | 'profile' | 'board' | 'net' | 'net-rooms' | 'net-room' | 'net-menu' | 'net-results' | 'server' | 'places';
+export type Screen = 'main' | 'settings' | 'controls' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'lobby' | 'none' | 'profiles' | 'profile' | 'board' | 'net' | 'net-rooms' | 'net-room' | 'net-menu' | 'net-results' | 'server' | 'places';
 /** Buttons of a screen: data-a → what happens. */
 export type Actions = Record<string, (id: string, el: HTMLElement) => void>;
 
@@ -188,6 +189,7 @@ export class App {
       <div class="toggle"><span>Wetter</span>${WEATHERS.map((w) => html`<button data-a="weather" data-id="${w.id}" class="${w.id === this.prefs.weather ? 'on' : ''}">${w.name}</button>`)}</div>
       <div class="hint shade">${weatherById(this.prefs.weather).info}</div>
       <div class="pair"><button class="big secondary" data-a="settings">Einstellungen</button>
+        <button class="big secondary" data-a="controls">Steuerung</button>
         <button class="big secondary" data-a="free">Landschaft ansehen</button>
         <button class="big secondary" data-a="credits">Credits</button>
         ${androidVersion() && html`<button class="big secondary" data-a="server">Server</button>`}</div>
@@ -543,8 +545,7 @@ export class App {
     this.flights.forEach((f) => (f.paused = true));
     this.ui.classList.add('dim');
     this.show('pause', html`<div class="menu"><div class="panel"><h2>Pause</h2>
-      <p class="hint">Kamera: , oder △ (Y) · Neustart: Rücktaste oder Select · Werte einstellen: F3</p>
-      <div class="menu"><button class="big" data-a="resume" autofocus>Weiter</button><button class="big secondary" data-a="fly">Neu starten</button>${this.players.length ? html`<button class="big secondary" data-a="lobby">Andere Wahl</button>` : this.task && html`<button class="big secondary" data-a="tasks">Aufgaben</button>`}<button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
+      <div class="menu"><button class="big" data-a="resume" autofocus>Weiter</button><button class="big secondary" data-a="fly">Neu starten</button>${this.players.length ? html`<button class="big secondary" data-a="lobby">Andere Wahl</button>` : this.task && html`<button class="big secondary" data-a="tasks">Aufgaben</button>`}<button class="big secondary" data-a="controls">Steuerung</button><button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
   }
 
   private startNetwork() {
@@ -565,6 +566,7 @@ export class App {
     else if (a === 'lobby') this.openLobby();
     else if (a === 'network') this.startNetwork();
     else if (a === 'server') showServer(this);
+    else if (a === 'controls') showControls(this, this.screen === 'pause' ? () => this.pause() : () => this.menu());
     else if (a === 'profiles') showProfiles(this);
     else if (a === 'board') showBoard(this, this.task && ranked(this.task) ? this.task.id : undefined);
     else if (a === 'tilt') {

@@ -42,6 +42,7 @@ html, body {
 /* ------------------------------------------------------------ menus */
 
 .menu { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; }
+.menu.main .pair .secondary { min-width: 200px; }
 .menu.main { margin-right: auto; margin-left: 6vw; align-items: flex-start; }
 
 .logo {
@@ -143,6 +144,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, button:focus { 
 table.keys { border-collapse: collapse; width: 100%; font-size: 14px; }
 table.keys td, table.keys th { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
 table.keys small { color: var(--muted); }
+table.controls td, table.controls th { padding: 3px 10px; }
+table.controls kbd { white-space: nowrap; }
+table.controls .own { background: rgba(143, 220, 255, 0.14); }
+.panel.wide:has(table.controls) { overflow-x: auto; }
 kbd { background: #eef4ff; color: #111; border-radius: 3px; padding: 1px 6px; font-size: 12px; box-shadow: 0 2px 0 #8796ad; }
 .overlay { min-width: min(560px, 100%); }
 .overlay .big { min-width: 260px; }

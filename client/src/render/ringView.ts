@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ghostAt, PYLON, touchPoint, type AircraftSpec, type TaskRun } from '@spidi-flight/shared';
-import { colored, joined } from './airliner';
+import { colored, joined } from './skin';
 import { createModel, type Model } from './model';
 
 const NEXT = new THREE.Color(0xffc21a), LATER = new THREE.Color(0xf4f8ff), HIT = new THREE.Color(0x3fd07a), MISS = new THREE.Color(0xff3b3b);

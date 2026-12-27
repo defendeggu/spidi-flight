@@ -8,6 +8,8 @@
 - Fallschirmspringer aus PC-6 und A400M (`B` halten, links `G`, am Gamepad □ / X): zwei Aufgaben mit Punkten für die Nähe zum Ziel, im freien Flug zum Spass
 - Aufgaben, für die das gewählte Flugzeug nicht passt, starten mit einem passenden
 - Neue Abzeichen «Pylonenjäger» und «Absetzer»
+- Alle elf Flugzeuge neu gebaut, nach Risszeichnungen und Fotos: echte Umrisse von Rumpf, Flügel und Leitwerk, ausgeschnittene Fenster mit Kabine dahinter, Fahrwerke, Blechstösse, Türen, Triebwerke und Lackierungen
+- Neuer Menüpunkt «Steuerung» im Hauptmenü und in der Pause: Belegung von Tastatur, PlayStation- und Xbox-Controller. Die Spalte des angeschlossenen Controllers ist hervorgehoben
 - Messflug mit dem Tempo der Jets (`?messflug=3`)
 
 ## 1.3.0 – 27.12.2026 (M9, ganze Innerschweiz)

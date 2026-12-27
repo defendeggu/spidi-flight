@@ -86,6 +86,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 
 ## Steuerung
 
+Im Spiel steht diese Übersicht im Hauptmenü und in der Pause unter «Steuerung».
+
 | Aktion | Tastatur | Tastatur, Spieler 2 | PlayStation | Xbox |
 | --- | --- | --- | --- | --- |
 | Rollen, Nicken | Pfeiltasten | `W` `A` `S` `D` | linker Stick | linker Stick |

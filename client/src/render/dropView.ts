@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DROP_FULL, JUMP_MIN, landingPlace, type DropRun, type FlightSim } from '@spidi-flight/shared';
-import { colored } from './airliner';
+import { colored } from './skin';
 
 const SUITS = ['#f2542d', '#2fa8e0', '#f6c21b', '#3fb56b', '#c45ad6'];
 /** drawn larger, to be seen from the aircraft */
