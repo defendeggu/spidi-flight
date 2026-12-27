@@ -69,6 +69,7 @@ export class MenuNav {
         e.preventDefault();
         this.move(dir);
       } else if (e.code === 'Escape' && !e.repeat) {
+        e.preventDefault();
         this.back();
       }
     });

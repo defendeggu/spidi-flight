@@ -56,6 +56,7 @@ export class Flight {
   /** Back from the pause menu: buttons pressed there do not count. */
   resume() {
     this.input.syncPads();
+    this.input.enabled = true;
     this.paused = false;
   }
 
@@ -71,7 +72,10 @@ export class Flight {
   frame(dt: number) {
     const { sim, input } = this;
     this.last = input.read(dt, sim.mode === 'pilot');
-    if (input.take('pause') && !this.paused) this.onPause();
+    if (input.take('pause') && !this.paused) {
+      input.enabled = false;
+      this.onPause();
+    }
     if (input.take('debug')) this.toggleDebug();
     if (input.take('restart') && !this.paused) this.restart();
     if (input.take('camera')) {

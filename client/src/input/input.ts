@@ -22,6 +22,8 @@ export class FlightInput {
   /** camera look from the right stick or the mouse */
   look = { x: 0, y: 0 };
   flaps = 0;
+  /** off while a menu is open */
+  enabled = true;
   /** last used device, for the hints */
   device: 'keys' | 'pad' = 'keys';
   private keys = new Set<string>();
@@ -35,6 +37,8 @@ export class FlightInput {
   constructor(private prefs: Prefs) {
     const signal = this.off.signal;
     window.addEventListener('keydown', (e) => {
+      // the menu in front gets the keys, also the one that closes it
+      if (!this.enabled || e.defaultPrevented) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return;
       const all = [...Object.values(KEYS), ...Object.values(ACTIONS)].flat() as string[];
       if (!all.includes(e.code)) return;
