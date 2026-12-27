@@ -64,7 +64,10 @@ export class App {
       w.setTime(this.prefs.time);
       audio.setVolume(this.prefs.volume);
       this.map = new MiniMap(w.terrain.field);
-      if (new URLSearchParams(location.search).get('messflug') === '1') this.measure();
+      const query = new URLSearchParams(location.search), view = query.get('blick')?.split(',').map(Number);
+      if (query.get('messflug') === '1') this.measure();
+      // fixed viewpoint for comparing pictures: x, y, z, course and tilt in degrees
+      else if (view?.length === 5 && view.every(Number.isFinite)) this.look(view[0], view[1], view[2], (-view[3] * Math.PI) / 180, (view[4] * Math.PI) / 180);
       else this.menu();
       let last = performance.now();
       const loop = (now: number) => {
@@ -232,16 +235,22 @@ export class App {
       // antialiasing is fixed when the WebGL context is created
       location.reload();
     } else if (a === 'free') {
-      this.unpark();
-      this.show('none', html``);
       const { spec } = this.home();
-      this.camera.position.set(spec.x + 1200, 1500, spec.z + 1200);
-      this.free = new FreeCamera(this.camera, this.world!.terrain.field, this.prefs.deadZone);
-      this.free.yaw = 0.9;
-      this.camera.fov = 55;
-      this.camera.updateProjectionMatrix();
-      setHtml(this.hud, html`<div class="help">WASD fliegen · Pfeile oder Maus drehen · R/F hoch/runter · Umschalt schneller · Esc Menü</div>`);
+      this.look(spec.x + 1200, 1500, spec.z + 1200, 0.9);
     } else if (a === 'credits') this.show('credits', credits());
+  }
+
+  /** Free camera at a place (local m); `yaw` counterclockwise from north. */
+  private look(x: number, y: number, z: number, yaw: number, pitch = -0.2) {
+    this.unpark();
+    this.show('none', html``);
+    this.camera.position.set(x, y, z);
+    this.free = new FreeCamera(this.camera, this.world!.terrain.field, this.prefs.deadZone);
+    [this.free.yaw, this.free.pitch] = [yaw, pitch];
+    this.camera.near = 1.5;
+    this.camera.fov = 55;
+    this.camera.updateProjectionMatrix();
+    setHtml(this.hud, html`<div class="help">WASD fliegen · Pfeile oder Maus drehen · R/F hoch/runter · Umschalt schneller · Esc Menü</div>`);
   }
 
   private frame(ms: number, time: number) {

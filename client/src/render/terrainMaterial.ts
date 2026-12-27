@@ -155,6 +155,8 @@ export function terrainMaterial(runways: Runway[], cache: TileCache, origin: THR
           float dist = distance(vWorld, cameraPosition), calm = 1.0 / (1.0 + dist * 0.0012);
           vec2 p = vWorld.xz;
           vec2 w = (vnoise4(p / 7.0 + uTime * vec2(0.35, 0.22)).xy - 0.5) * 0.10 + (vnoise4(p / 2.1 - uTime * vec2(0.5, 0.31)).zw - 0.5) * 0.09 * calm + (vnoise4(p / 60.0 + uTime * 0.05).xy - 0.5) * 0.05;
+          // waves finer than a pixel only make noise
+          w *= mix(1.0, 0.12, smoothstep(2.0, 30.0, max(length(dFdx(p)), length(dFdy(p)))));
           vec3 n = normalize(vec3(w.x, 1.0, w.y)), r = reflect(-toEye, n);
           r.y = abs(r.y);
           float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(n, toEye), 0.0), 5.0);
