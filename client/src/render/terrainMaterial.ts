@@ -66,19 +66,20 @@ export function terrainMaterial(runway: Runway, cache: TileCache, origin: THREE.
         uniform mediump sampler2DArray uSurface; uniform vec4 uRunway; uniform float uHalf; uniform float uWide; uniform float uTime;
         ${NOISE_GLSL} ${SKY_GLSL}
         float gWater; vec3 gUp;
-        float forest(vec2 p, float slope, float high) {
+        float forest(vec2 p, float slope, float high, float px) {
           vec2 d = p - uRunway.xy;
           float along = dot(d, uRunway.zw), across = -d.x * uRunway.w + d.y * uRunway.z;
           float clear = length(vec2(max(0.0, abs(along) - uHalf), across));
-          float n = vnoise(p / 420.0) * 0.62 + vnoise(p / 130.0) * 0.28 + vnoise(p / 34.0) * 0.1 + min(0.35, slope * 1.1) - max(0.0, (high - 1450.0) / 900.0);
-          return smoothstep(0.69, 0.71, n) * (1.0 - smoothstep(0.95, 1.3, slope)) * smoothstep(${CLEAR - 15}.0, ${CLEAR + 15}.0, clear);
+          float n = vnoise(p / 420.0) * 0.62 + mix(vnoise(p / 130.0), 0.5, smoothstep(60.0, 170.0, px)) * 0.28 + mix(vnoise(p / 34.0), 0.5, smoothstep(12.0, 34.0, px)) * 0.1 + min(0.35, slope * 1.1) - max(0.0, (high - 1450.0) / 900.0);
+          float soft = 0.01 + 0.13 * smoothstep(40.0, 260.0, px);
+          return smoothstep(0.7 - soft, 0.7 + soft, n) * (1.0 - smoothstep(0.95, 1.3, slope)) * smoothstep(${CLEAR - 15}.0, ${CLEAR + 15}.0, clear);
         }
         vec3 meadow(float k) {
           // linear colours: fresh grass, hay, corn, wheat, rape
           vec3 a = vec3(0.145, 0.300, 0.055), b = vec3(0.225, 0.385, 0.075), c = vec3(0.105, 0.235, 0.050), d = vec3(0.420, 0.400, 0.130), e = vec3(0.560, 0.430, 0.170);
           return k < 0.32 ? a : k < 0.58 ? b : k < 0.76 ? c : k < 0.9 ? d : e;
         }
-        vec3 ground(vec2 p, float slope, float dist, float high) {
+        vec3 ground(vec2 p, float slope, float dist, float high, float px) {
           // fields of unequal size with slightly bent borders
           vec2 q = vec2(p.x * 0.94 + p.y * 0.34, p.y * 0.94 - p.x * 0.34) + (vnoise4(p / 260.0).xy - 0.5) * 90.0;
           vec2 g = q / vec2(190.0, 120.0);
@@ -93,6 +94,8 @@ export function terrainMaterial(runway: Runway, cache: TileCache, origin: THREE.
           // paths and hedges between some of the fields
           float line = 1.0 - smoothstep(1.2, 1.2 + soft, border);
           c = mix(c, id.a > 0.55 ? vec3(0.42, 0.37, 0.26) : vec3(0.07, 0.15, 0.035), line * 0.65);
+          // where a pixel covers a whole field only the average is left, otherwise the distance flickers
+          c = mix(c, vec3(0.215, 0.310, 0.082), smoothstep(35.0, 150.0, px));
           c *= 0.86 + 0.28 * vnoise(p / 47.0);
           float near = 1.0 - smoothstep(120.0, 900.0, dist);
           c *= 1.0 + near * (0.34 * (vnoise(p / 2.3) - 0.5) + 0.3 * (vnoise(p / 0.6) - 0.5) * (1.0 - smoothstep(20.0, 160.0, dist)));
@@ -106,7 +109,7 @@ export function terrainMaterial(runway: Runway, cache: TileCache, origin: THREE.
           float worn = smoothstep(7.0, 1.0, abs(across)) * (0.25 + 0.6 * smoothstep(0.45, 0.8, abs(along) / uHalf)) * vnoise(vec2(across * 0.7, along * 0.06));
           lawn = mix(lawn, vec3(0.29, 0.235, 0.13), worn * 0.6);
           c = mix(c, lawn, strip);
-          float wood = forest(p, slope, high);
+          float wood = forest(p, slope, high, px);
           vec3 trees = vec3(0.030, 0.092, 0.030) * (0.55 + 0.6 * vnoise(p / 9.0) + 0.55 * vnoise(p / 75.0));
           c = mix(c, trees, wood);
           // up in the mountains: pastures without fields, then rock, and snow above 2700 m
@@ -121,6 +124,7 @@ export function terrainMaterial(runway: Runway, cache: TileCache, origin: THREE.
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', /* glsl */ `vec4 diffuseColor = vec4( diffuse, opacity );
         {
           vec2 p = vWorld.xz;
+          float px = max(length(dFdx(p)), length(dFdy(p)));
           vec4 s = mix(texture(uSurface, vOwn), texture(uSurface, vParent), vMorph);
           vec2 tilt = s.xy * 2.0 - 1.0;
           tilt *= step(0.006, length(tilt));
@@ -128,7 +132,7 @@ export function terrainMaterial(runway: Runway, cache: TileCache, origin: THREE.
           float dist = distance(vWorld, cameraPosition), slope = length(gUp.xz) / max(0.1, gUp.y);
           float wet = s.b + (vnoise(p / 11.0) - 0.5) * 0.12;
           gWater = smoothstep(0.47, 0.53, wet);
-          vec3 c = ground(p, slope, dist, vWorld.y);
+          vec3 c = ground(p, slope, dist, vWorld.y, px);
           // reeds and a light strip along the shore
           c = mix(c, vec3(0.33, 0.33, 0.17), smoothstep(0.12, 0.45, wet) * 0.7);
           diffuseColor.rgb = mix(c, mix(vec3(0.10, 0.22, 0.20), vec3(0.012, 0.075, 0.115), smoothstep(0.5, 0.95, wet)), gWater);

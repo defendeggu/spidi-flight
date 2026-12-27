@@ -5,17 +5,18 @@ import { BLOCKS } from './terrain.worker';
 import type { TileCache } from './tileCache';
 
 /** squares per side of a piece of ground */
-const QUADS = 32;
-/** size of the smallest piece (m); each step doubles it: 320, 640, … 10240 */
-const SMALL = 320;
+const QUADS = 16;
+/** size of the smallest piece (m); each step doubles it: 160, 320, … 5120 */
+const SMALL = 160;
 const DEPTH = 6;
 /**
- * How far the finest pieces reach; each step doubles it. The morph has to be finished inside the own ring and must
- * not have started where the next finer ring ends: 2 · MORPH · REACH > REACH + diagonal of the smallest piece.
+ * How far the finest pieces reach; each step doubles it. A piece is split as a whole, so its far corner may lie
+ * beyond the reach of its parts. There the parts have to be fully in the coarser grid, and the coarser neighbours
+ * must not have started their own morph: 2 · MORPH · REACH > REACH + diagonal of a piece of 320 m.
  */
-const REACH = graphics === 'high' ? 1500 : lowGraphics ? 760 : 1000;
+const REACH = graphics === 'high' ? 1400 : lowGraphics ? 760 : 860;
 export const MORPH = 0.8;
-const MAX = 700;
+const MAX = 2000;
 
 /** Where the heights of a piece lie: slot, first point (u, v), points per square. */
 type Source = [number, number, number, number];

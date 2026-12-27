@@ -17,8 +17,8 @@ export interface Slot {
 }
 
 /**
- * Tiles in memory and on the graphics card. The least recently used ones make room; the two coarsest levels stay,
- * so there is always something to draw. The heights of loaded tiles go to the height field of the physics.
+ * Tiles in memory and on the graphics card. The least recently used ones make room; those of `keep` stay: the two
+ * coarsest levels, so there is always something to draw, and the places where flights begin. The heights of loaded tiles go to the height field of the physics.
  */
 export class TileCache {
   readonly heights: THREE.DataArrayTexture;
@@ -27,6 +27,7 @@ export class TileCache {
   frame = 0;
   /** counts every new or dropped tile */
   changes = 0;
+  private kept = new Set<number>();
   private slots: (Slot | null)[] = Array.from({ length: SLOTS }, () => null);
   private at = new Map<number, number>();
   private wanted = new Map<number, number>();
@@ -79,12 +80,20 @@ export class TileCache {
     else if (!this.pending.has(id)) this.wanted.set(id, Math.min(urgency, this.wanted.get(id) ?? Infinity));
   }
 
+  /** This tile is never dropped. */
+  keep(level: number, tile: number) {
+    this.kept.add(this.id(level, tile));
+  }
+
   range(slot: number) {
     return this.slots[slot]!.range;
   }
 
   get loaded() {
     return this.at.size;
+  }
+  get bytes() {
+    return this.heights.image.data!.byteLength + this.surface.image.data!.byteLength;
   }
   get waiting() {
     return this.wanted.size + this.pending.size;
@@ -114,7 +123,7 @@ export class TileCache {
     for (let i = 0; i < SLOTS; i++) {
       const s = this.slots[i];
       if (!s) return i;
-      if (s.level < this.field.index.levels.length - 2 && s.used < this.frame - 2 && (best < 0 || s.used < this.slots[best]!.used)) best = i;
+      if (!this.kept.has(this.id(s.level, s.tile)) && s.used < this.frame - 2 && (best < 0 || s.used < this.slots[best]!.used)) best = i;
     }
     return best;
   }

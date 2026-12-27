@@ -210,9 +210,9 @@ Der Blickwinkel weitet sich leicht mit der Geschwindigkeit. Ein Schalter «Ruhig
 
 | Zone | Ausdehnung | Raster | Inhalt |
 | --- | --- | --- | --- |
-| **Kern** | rund 20 × 45 km, LV95 E 2652–2672, N 1198–1243 | 10 m | Seetal mit Hallwiler- und Baldeggersee, Hochdorf, Lindenberg, Luzern, Pilatus |
-| **Ring** | rund 60 × 60 km | 40 m | Rigi, Zugersee, Sempachersee, weitere Umgebung |
-| **Ferne** | rund 120 × 120 km | 160 m | Alpenkamm und Jura als Horizont |
+| **Kern** | 20,5 × 46 km, LV95 E 2651,9–2672,4, N 1197,7–1243,8 | 10 m, eingebettet in 20 m | Seetal mit Hallwiler- und Baldeggersee, Hochdorf, Lindenberg, Luzern, Pilatus |
+| **Ring** | 61 × 61 km | 40 m, darum herum 80 m | Rigi, Zugersee, Sempachersee, weitere Umgebung |
+| **Ferne** | 123 × 123 km, LV95 E 2600,7–2723,6, N 1156,8–1279,6 | 160 m | Alpenkamm und Jura als Horizont |
 
 Mit 200 km/h dauert ein Flug längs durch den Kern gut 12 Minuten. Im Ring darf man fliegen, es gibt dort aber keine Aufgaben und kaum Objekte. Am Rand der Ferne dreht das Spiel mit einem Hinweis sanft um.
 
@@ -230,7 +230,7 @@ Mit 200 km/h dauert ein Flug längs durch den Kern gut 12 Minuten. Im Ring darf 
 
 Pistenlage und Richtung liest Claude Code in M1 aus OpenStreetMap und prüft sie auf der Landeskarte. Die Platzgebäude sind frei gestaltet. Das Spiel ist ausdrücklich **keine Navigations- oder Schulungshilfe**, das steht auch in den Credits.
 
-Der Militärflugplatz Emmen liegt ebenfalls im Kern. Er erscheint als Landschaft, ohne Einrichtungen und ohne Aufgaben.
+Der Militärflugplatz Emmen liegt ebenfalls im Kern. Bis M8 erscheint er nur als Landschaft. Mit M9 kommen er und die übrigen Plätze der Innerschweiz dazu (5.5).
 
 ### 5.3 Höhendaten
 
@@ -244,14 +244,15 @@ Der Militärflugplatz Emmen liegt ebenfalls im Kern. Er erscheint als Landschaft
 scripts/import-terrain.mjs
   GeoTIFF (data-src/, nicht im Git)
   → Ausschnitt in LV95, ein gemeinsamer Rasterursprung für alle Stufen
-  → Kacheln mit 257 × 257 Punkten, Kanten mit den Nachbarn geteilt
+  → Kacheln mit 259 × 259 Punkten: 256 Zellen, gemeinsame Kanten, 1 Punkt Rand für die Normalen
   → Stufen 10, 20, 40, 80, 160 m
-  → Uint16 in 0,1-m-Schritten, komprimiert
+  → Uint16 in 0,1-m-Schritten als Differenzen, dazu 1 Bit Wasser pro Punkt, gzip
   → client/public/terrain/<stufe>/<x>_<y>.bin + index.json
 ```
 
-- **Gemessen in M0**: 15 × 15 km (36 Kacheln mit 10 m, 9 mit 20 m) ergeben komprimiert 2,3 MB, rund 50 KB pro Kachel. Hochgerechnet auf alle Zonen sind das 11 bis 15 MB.
-- Eine Kachel hat unkomprimiert 132 KB. Mit rund 215 Kacheln ergibt das **etwa 28 MB**, komprimiert weniger. Den echten Wert misst M0.
+- **Gemessen in M2**: 241 Kacheln, zusammen 15,1 MB, rund 63 KB pro Kachel. Beim Start lädt das Spiel nur einen Teil davon.
+- An den Rändern der Zonen gleitet das feine Gelände über 24 Zellen in das gröbere, damit keine Stufe entsteht.
+- Seen erkennt das Skript selbst an ebenen Flächen in den Höhendaten.
 - Der Prozess ist wiederholbar: gleiche Eingabe, gleiche Dateien.
 - Das Spiel lädt zur Laufzeit **nichts aus dem Internet**, nur vom eigenen Server.
 - Die GeoTIFFs sind cloud-optimiert und LZW-komprimiert, die Gesamtdatei von swissALTIRegio ist 10 GB gross. Das Skript lädt deshalb nur die nötigen Ausschnitte (HTTP-Range) und legt sie in `data-src/` ab. Es muss nichts von Hand heruntergeladen werden.
@@ -270,6 +271,30 @@ Kein Luftbild, sondern **stilisierte Farben** aus einer Karte der Landnutzung. D
 | Häuser | OpenStreetMap-Grundrisse, vereinfacht zu Quadern mit Dach | Instanzen, nur im Kern |
 | Hauptstrassen, Bahn | OpenStreetMap | Bänder im Bodenshader |
 | Seen | OpenStreetMap | ebene Fläche mit Wellen und Spiegelung des Himmels |
+
+### 5.5 Ausbau: ganze Innerschweiz (M9)
+
+Die Welt wächst auf die Kantone **Luzern, Schwyz, Uri, Nidwalden, Obwalden und Zug**. Die Ferne deckt sie heute schon grob ab, es fehlen die feinen Kacheln, die Landnutzung und die Plätze. Fein (10 m) werden die Täler und die Umgebung der Plätze, das Hochgebirge bleibt bei 20 m, sofern es im Tiefflug gut genug aussieht.
+
+Flugplätze nach OpenStreetMap (Stand 27.12.2026). Lage, Länge und Status prüft M9 nochmals:
+
+| Platz | Kanton | Piste | Im Spiel |
+| --- | --- | --- | --- |
+| **Beromünster** LSZO | LU | Gras, 510 m | ab M3 |
+| **Triengen** LSPN | LU | Asphalt, 570 m, 15/33 | M9 |
+| **Emmen** LSME | LU | Asphalt, 2500 m, 04/22, militärisch | M9 |
+| **Buochs** LSZC | NW | Asphalt, 2000 m, 06/24 | M9 |
+| **Alpnach** LSMA | OW | Asphalt, 1660 m, 01/19, militärisch | M9 |
+| **Kägiswil** LSPG | OW | 03/21, Länge offen | M9 |
+| **Wangen-Lachen** LSPV | SZ | Asphalt, 08/26, Länge offen | M9 |
+| **Schindellegi** LSXS | SZ | Heliport | M9, für den Helikopter aus M7 |
+| **Erstfeld** LSXE | UR | Heliport | M9, für den Helikopter aus M7 |
+
+- Im Kanton **Zug** ist kein Flugplatz eingetragen, in **Uri** nur der Heliport. Dort gibt es Landschaft und Sehenswürdigkeiten.
+- Zwei Pisten ohne Namen (47,2001 / 8,9596 und 47,1903 / 8,0905) klärt M9 ab.
+- Militärplätze sind normale Pisten zum Starten und Landen, ohne militärische Einrichtungen, Flugzeuge oder Aufgaben.
+- Der Startplatz wird im Menü gewählt. Pisten kommen wie heute aus `index.json`, das Spiel muss dafür mehrere Plätze gleichzeitig können (Vorarbeit in M3 mit Beromünster).
+- Die Datenmenge wächst nach grober Schätzung auf 40 bis 70 MB. Geladen wird weiterhin nur, was in der Nähe liegt.
 
 ---
 
@@ -363,13 +388,13 @@ Das ist der technisch schwierigste Teil und wird deshalb **vor** dem Ausbau der 
 
 | Thema | Lösung |
 | --- | --- |
-| Detailstufen | Quadtree. Pro Knoten ein Gitter mit 65 × 65 Punkten, Höhen aus der Kachel |
+| Detailstufen | Quadtree. Pro Knoten ein Gitter mit 17 × 17 Punkten, alle in einem Zeichenaufruf, Höhen aus der Kachel als Textur |
 | Übergänge | Höhen gleiten zwischen den Stufen, Schürzen am Rand verhindern Ritzen |
-| Auswahl | nach Bildschirmfehler, nur sichtbare Knoten |
+| Auswahl | nach Entfernung, nur sichtbare Knoten |
 | Nachladen | in Flugrichtung voraus. Die grobe Stufe bleibt, bis die feine bereit ist |
 | Entpacken | im Web Worker, höchstens zwei Kacheln pro Bild auf die Grafikkarte |
 | Speicher | begrenzter Zwischenspeicher, die am längsten unbenutzten Kacheln fallen weg |
-| Weite Sicht | `reversedDepthBuffer` von Three.js. Fehlt die nötige WebGL-Erweiterung, zeichnet das Spiel Ferne und Nähe in zwei Durchgängen |
+| Weite Sicht | gewöhnlicher Tiefenpuffer mit 24 Bit, nahe Ebene bei 1,5 m (Bugkamera 0,5 m), ferne bei 160 km. `reversedDepthBuffer` brächte ohne Tiefenpuffer in Gleitkommazahlen keinen Gewinn |
 | Zittern | Szene relativ zur Kamera zeichnen, Positionen in der Logik mit doppelter Genauigkeit |
 | Dunst | verdeckt den Übergang zur Ferne, Stärke nach Wetter |
 
@@ -407,7 +432,7 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 | Netzwerk | ungültige und unmögliche Nachrichten werden abgewiesen |
 | Bild | Screenshots fester Standorte im Headless-Browser |
 
-**Messflug**: `?messflug=1` fliegt eine feste Strecke von Buttwil über die Seen nach Luzern und schreibt Bildrate, längste Bildzeit, Dreiecke und Speicher ins Overlay. Die Bildrate muss auf echten Geräten gemessen werden. Der Headless-Browser rechnet ohne Grafikkarte und taugt dafür nicht.
+**Messflug**: `?messflug=1` (oder über die Einstellungen) fliegt in rund vier Minuten eine feste Strecke von Buttwil über die Seen und Luzern zum Pilatus, dreimal so schnell wie ein echtes Flugzeug und ohne dynamische Auflösung. Er schreibt Bildrate, längste Bildzeit, Dreiecke und Speicher ins Overlay. Die Bildrate muss auf echten Geräten gemessen werden. Der Headless-Browser rechnet ohne Grafikkarte und taugt dafür nicht.
 
 ---
 
@@ -440,6 +465,7 @@ Jeder Meilenstein ist ein eigener Pull Request mit Tests und Eintrag im `CHANGEL
 | M6 | 1.0.0 | Netzwerk, Rangliste, Profile, Apps |
 | M7 | 1.1.0 | Rettungshelikopter |
 | M8 | 1.2.0 | Segelflug, Rundflug, Wetter |
+| M9 | 1.3.0 | Innerschweiz: sechs Kantone mit allen Flugplätzen |
 
 ### M0 – Gerüst und Geländeprobe (0.1.0)
 Struktur aus Spidi Ski kopiert und umbenannt. Netzwerk, Rangliste, Profile und Apps kommen erst in M5/M6 dazu. `import-terrain.mjs` für ein Gebiet von 15 × 15 km (LV95 E 2657,0–2672,4, N 1225,9–1241,2). Darin liegen Buttwil, Beromünster, der Hallwilersee und fast der ganze Baldeggersee. Einfache Ansicht mit freier Kamera.
@@ -480,6 +506,10 @@ Eigenes Flugmodell mit Schweben, bei «Einfach» mit gehaltener Höhe. Winde, f�
 Segelflugzeug mit Schleppstart, Hangaufwind, Fotoaufgaben, Föhn und Hochnebel.
 **Abnahme**: Bei Wind lässt sich am Pilatus ohne Motor Höhe gewinnen.
 
+### M9 – Innerschweiz (1.3.0)
+Welt auf die Kantone LU, SZ, UR, NW, OW und ZG erweitern, mit allen Flugplätzen und Heliports aus 5.5, Platzwahl im Menü und Karte mit allen Plätzen.
+**Abnahme**: Der Bot startet und landet auf jedem Platz mit einem passenden Flugzeug. Der Messflug erreicht auch auf einer zweiten Strecke durch das Urner Reusstal die Werte aus M2.
+
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Wasserflugzeug auf dem Hallwilersee, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
 
@@ -492,7 +522,7 @@ FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Wasserflugzeug auf de
 | Gelände ruckelt beim Nachladen | Spiel wirkt unfertig | M2 vor den Inhalten, Messflug, Kern verkleinern |
 | Fliegen fühlt sich träge oder nervös an | kein Spass | Entscheidungspunkt nach M1, Regler im Overlay |
 | Zwei Ansichten zu langsam | kein Splitscreen | dynamische Auflösung, geringere Sichtweite pro Ansicht |
-| Flimmern in der Ferne | unruhiges Bild | umgekehrter Tiefenpuffer, zwei Durchgänge als Ersatz |
+| Flimmern in der Ferne | unruhiges Bild | nahe Ebene weit vorne, Muster am Boden in der Ferne ausblenden |
 | Landung zu schwierig | Frust | Landehilfe, Schatten, breite Toleranz bei «Einfach» |
 | Übelkeit | Abbruch | ruhige Kamera, wenig Mitrollen |
 | Umfang wächst | wird nie fertig | 1.0 endet bei M6, alles andere später |

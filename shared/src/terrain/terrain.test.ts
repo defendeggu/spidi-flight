@@ -87,3 +87,16 @@ describe('runway', () => {
     }
   });
 });
+
+it('Pilatus can be seen from above Buttwil', () => {
+  const { field, runway } = loadTestField(), { x, z } = runway.spec, top = { x: -500, y: 0, z: 17000 };
+  // highest point around the mountain
+  for (let dz = -2500; dz <= 2500; dz += 50) for (let dx = -2500; dx <= 2500; dx += 50) {
+    const h = field.heightAt(dx, 17000 + dz);
+    if (h > top.y) Object.assign(top, { x: dx, y: h, z: 17000 + dz });
+  }
+  expect(top.y).toBeGreaterThan(2090);
+  expect(top.y).toBeLessThan(2135);
+  const eye = field.heightAt(x, z) + 150;
+  for (let t = 0.005; t < 0.99; t += 0.002) expect(field.heightAt(x + (top.x - x) * t, z + (top.z - z) * t), `${t}`).toBeLessThan(eye + (top.y - eye) * t);
+});

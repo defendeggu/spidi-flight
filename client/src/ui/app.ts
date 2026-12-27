@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AIRCRAFT, startState, type FlightMode, type StartPlace } from '@spidi-flight/shared';
 import { FreeCamera } from '../camera/freeCamera';
 import { Flight } from '../game/flight';
+import { Survey } from '../game/survey';
 import { AircraftModel } from '../render/aircraftModel';
 import { RenderScale } from '../render/renderScale';
 import { World } from '../render/world';
@@ -13,7 +14,7 @@ import { loadPrefs, savePrefs, type GraphicsLevel } from './prefs';
 
 const GRAPHICS: [GraphicsLevel, string][] = [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']];
 
-type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'none';
+type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'none';
 
 const MODES: [FlightMode, string, string][] = [['easy', 'Einfach', 'Hält sich selbst in der Luft'], ['pilot', 'Pilot', 'Du steuerst alles selbst']];
 const STARTS: [StartPlace, string][] = [['air', 'In der Luft, über dem Hallwilersee'], ['runway', 'Auf der Piste in Buttwil']];
@@ -27,6 +28,10 @@ export class App {
   private world: World | null = null;
   private free: FreeCamera | null = null;
   private flight: Flight | null = null;
+  private survey: Survey | null = null;
+  private report = '';
+  /** computing time of the last picture (ms) */
+  private work = 0;
   /** the chosen aircraft, parked on the runway behind the menu */
   private parked: { id: string; model: AircraftModel } | null = null;
   private map: MiniMap | null = null;
@@ -41,7 +46,7 @@ export class App {
       if (b) this.action(b.dataset.a!, b.dataset.id ?? '');
     });
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Escape' && this.free) this.menu();
+      if (e.code === 'Escape' && (this.free || this.survey)) this.menu();
     });
     setHtml(this.ui, html`<div class="panel"><h2>Spidi Flight</h2><p class="hint" id="load">Gelände wird geladen …</p></div>`);
     World.load((s) => {
@@ -50,12 +55,16 @@ export class App {
     }).then((w) => {
       this.world = w;
       this.map = new MiniMap(w.terrain.field, w.terrain.runway);
-      this.menu();
+      if (new URLSearchParams(location.search).get('messflug') === '1') this.measure();
+      else this.menu();
       let last = performance.now();
       const loop = (now: number) => {
         requestAnimationFrame(loop);
-        this.frame(Math.min(0.1, (now - last) / 1000), now / 1000);
-        last = now;
+        const start = performance.now();
+        // the first picture may have been due before the loop was started: time must not run backwards
+        this.frame(Math.max(0, now - last), now / 1000);
+        this.work = performance.now() - start;
+        last = Math.max(last, now);
       };
       requestAnimationFrame(loop);
     }, (e: unknown) => {
@@ -74,7 +83,8 @@ export class App {
   private menu() {
     this.free?.dispose();
     this.flight?.dispose();
-    this.free = this.flight = null;
+    this.survey?.dispose();
+    this.free = this.flight = this.survey = null;
     this.ui.classList.remove('dim');
     this.park();
     setHtml(this.hud, html``);
@@ -121,7 +131,7 @@ export class App {
       <div class="toggle"><span>Ruhige Kamera</span>${onOff('calm')}</div>
       <div class="toggle"><span>Pilot: Stick hoch = steigen</span>${onOff('invert')}</div>
       <div class="toggle"><span>Einheiten</span><button data-a="units" data-id="metric" class="${p.units === 'metric' ? 'on' : ''}">km/h, Meter</button><button data-a="units" data-id="aviation" class="${p.units === 'aviation' ? 'on' : ''}">Knoten, Fuss</button></div>
-      <div class="row"><button data-a="back">Zurück</button></div></div>`);
+      <div class="row"><button data-a="back">Zurück</button><button data-a="measure">Messflug (rund 4 Minuten)</button></div></div>`);
   }
 
   private fly() {
@@ -130,6 +140,22 @@ export class App {
     this.show('none', html``);
     this.ui.classList.remove('dim');
     this.flight = new Flight(this.world!, this.camera, this.prefs, this.map!, this.hud, () => this.pause());
+  }
+
+  private measure() {
+    this.survey?.dispose();
+    this.unpark();
+    this.show('none', html``);
+    this.ui.classList.remove('dim');
+    setHtml(this.hud, html``);
+    setRenderScale(1);
+    const start = Number(new URLSearchParams(location.search).get('ab')) || 0;
+    this.survey = new Survey(this.world!, this.camera, start, (report) => {
+      this.menu();
+      this.report = report;
+      this.show('report', html`<div class="panel wide"><h2>Messflug</h2><pre class="report">${report}</pre>
+        <div class="row"><button data-a="menu">Hauptmenü</button><button data-a="copy">Ergebnis kopieren</button><button data-a="measure">Nochmals</button></div></div>`);
+    });
   }
 
   private pause() {
@@ -156,6 +182,13 @@ export class App {
     else if (a === 'mode') change({ mode: id as FlightMode }, () => this.menu());
     else if (a === 'start') change({ start: id as StartPlace }, () => this.menu());
     else if (a === 'settings') this.settings();
+    else if (a === 'measure') this.measure();
+    else if (a === 'copy') {
+      // the clipboard needs https or localhost
+      const ask = () => void window.prompt('Ergebnis', this.report);
+      if (navigator.clipboard) navigator.clipboard.writeText(this.report).then(() => (this.ui.querySelector('[data-a=copy]')!.textContent = 'Kopiert'), ask);
+      else ask();
+    }
     else if (a === 'set-calm') change({ calm: id === 'true' }, () => this.settings());
     else if (a === 'set-invert') change({ invert: id === 'true' }, () => this.settings());
     else if (a === 'units') change({ units: id === 'metric' ? 'metric' : 'aviation' }, () => this.settings());
@@ -177,13 +210,14 @@ export class App {
     } else if (a === 'credits') this.show('credits', credits());
   }
 
-  private frame(dt: number, time: number) {
-    const w = this.world!;
+  private frame(ms: number, time: number) {
+    const w = this.world!, dt = Math.min(0.1, ms / 1000), survey = this.survey?.motion;
     // physics waits for its tiles instead of guessing heights
-    const st = this.flight?.sim.state, ready = w.stream(st?.pos ?? this.camera.position, st?.vel ?? { x: 0, z: 0 });
-    if (this.flight) this.flight.frame(dt, ready);
+    const st = survey ?? this.flight?.sim.state, ready = w.stream(st?.pos ?? this.camera.position, st?.vel ?? { x: 0, z: 0 });
+    if (this.survey) this.survey.frame(dt, ms, this.work, ready);
+    else if (this.flight) this.flight.frame(dt, ready);
     else if (this.free) this.free.update(dt);
-    else {
+    if (!this.survey && !this.flight && !this.free) {
       // menu: slow circle around the parked aircraft, which stands on the right half of the picture
       const spec = this.plane(), at = this.parked!.model.root.position, a = 2.2 + time * 0.12, r = 9 + Math.sqrt(spec.wingArea * spec.aspect) * 0.75;
       this.camera.fov = 42;
@@ -196,7 +230,7 @@ export class App {
     const scale = this.flight && !this.flight.paused ? this.scale.frame(dt) : null;
     if (scale !== null) setRenderScale(scale);
     const p = this.camera.position;
-    renderViewports(w.scene, [{ camera: this.camera, rect: [0, 0, 1, 1], before: () => w.update(this.camera, this.flight?.focus ?? this.parked?.model.root.position ?? p) }]);
+    renderViewports(w.scene, [{ camera: this.camera, rect: [0, 0, 1, 1], before: () => w.update(this.camera, this.survey?.focus ?? this.flight?.focus ?? this.parked?.model.root.position ?? p) }]);
   }
 }
 

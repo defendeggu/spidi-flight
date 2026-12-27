@@ -17,10 +17,11 @@ export async function loadTerrain(): Promise<Terrain> {
   return { field, cache: new TileCache(field), runway: field.runways[0] };
 }
 
-/** Orders the finest tiles around some places and the two coarsest levels, and waits for them. */
+/** Orders the finest tiles around some places and the two coarsest levels, waits for them and keeps them. */
 export async function loadAround({ field, cache }: Terrain, places: { x: number; z: number }[], progress: (share: number) => void) {
   const need = places.flatMap((p) => field.finest(p.x, p.z, PHYSICS_REACH)), { levels } = field.index;
   for (const k of [levels.length - 1, levels.length - 2]) levels[k].files.forEach((_, i) => need.push([k, i]));
+  for (const [k, i] of need) cache.keep(k, i);
   const deadline = performance.now() + 60_000;
   for (;;) {
     const left = need.filter(([k, i]) => cache.slot(k, i, levels.length - k) < 0).length;

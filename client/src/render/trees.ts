@@ -9,7 +9,7 @@ import { isForest } from './terrainMaterial';
 const PATCH = 320;
 const STEP = 15;
 const NEAR = 1;
-const FAR = lowGraphics ? 4 : 7;
+const FAR = graphics === 'high' ? 7 : lowGraphics ? 4 : 6;
 
 /** wide enough for the picture plus the turn until the next choice */
 const VIEW = Math.cos((72 * Math.PI) / 180);
