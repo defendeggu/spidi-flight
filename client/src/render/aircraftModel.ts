@@ -76,9 +76,10 @@ export class AircraftModel extends BuiltModel {
   private legs: Leg[] = [];
   private spin = 0;
 
-  /** `livery`: index in LIVERIES */
-  constructor(readonly spec: AircraftSpec, livery = 0) {
+  /** `livery`: index in LIVERIES; `parked`: scenery, see Kit */
+  constructor(readonly spec: AircraftSpec, livery = 0, parked = false) {
     super(spec.id === 'piper' ? 0.15 : 0.5);
+    this.kit.parked = parked;
     const { paint: colours } = LIVERIES[livery] ?? LIVERIES[0], table = REPAINT[spec.id], swap: Swap = colours && table ? (v) => (table[v] ? colours[table[v]] : v) : keep;
     const look = LOOKS[spec.id] ?? LOOKS.trainer, { kit, root } = this;
     kit.shell({ ...look.shell, swap });

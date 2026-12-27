@@ -158,6 +158,8 @@ export type Finish = 'gloss' | 'matt' | 'metal';
 /** Collects parts and joins those that never move against each other. */
 export class Kit {
   private readonly mats: Record<Finish, THREE.Material>;
+  /** scenery: nobody on board (`person` leaves only the seat), pictures at half size */
+  parked = false;
   private readonly bins = new Map<THREE.Object3D, Map<Finish, THREE.BufferGeometry[]>>();
 
   constructor(readonly root: THREE.Object3D, shine = 0.5) {
@@ -203,7 +205,7 @@ export class Kit {
   /** Fuselage with a picture for each side; its windows are holes with glass behind and a dark inside. */
   shell(o: Shell) {
     const ends = o.ends ?? [0.12, 0.04], st = smoothStations(o.body, o.fine), g = fuselage(st, ends), { z0, z1, lo, hi } = extent(st, ends);
-    const at = g.attributes.position as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute, idx = g.index!.array, panes = o.glass ?? [], size = lowGraphics ? 1024 : 2048;
+    const at = g.attributes.position as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute, idx = g.index!.array, panes = o.glass ?? [], size = lowGraphics || this.parked ? 1024 : 2048;
     const zs = panes.flatMap((p) => p.pts.map((q) => q[0])), from = Math.min(...zs) - 0.25, to = Math.max(...zs) + 0.25;
     const part = (list: number[], base: THREE.BufferGeometry) => {
       const p = new THREE.BufferGeometry();
@@ -321,24 +323,26 @@ export function person(kit: Kit, at: [number, number, number], look: 'cap' | 'he
   const put = (g: THREE.BufferGeometry, color: string, finish: Finish = 'matt') => kit.put(g.translate(...at), color, finish, to);
   // body and seat lean back about the neck
   const low = (g: THREE.BufferGeometry, color: string) => put(g.translate(0, 0.12, 0).rotateX(lean).translate(0, -0.12, 0), color);
-  put(new THREE.SphereGeometry(0.1, 14, 10).scale(0.86, 1.14, 1), '#d9a47c');
-  put(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 8).translate(0, -0.14, 0.01), '#d9a47c');
-  if (look === 'cap') {
-    put(new THREE.SphereGeometry(0.107, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.46).scale(0.9, 1.1, 1.04).translate(0, 0.022, 0), '#c5161f');
-    put(new THREE.CylinderGeometry(0.075, 0.08, 0.01, 14, 1, false, Math.PI * 0.55, Math.PI * 0.9).scale(1, 1, 1.25).rotateX(0.12).translate(0, 0.04, -0.07), '#c5161f');
-    put(new THREE.CylinderGeometry(0.088, 0.088, 0.036, 14, 1, true, Math.PI * 0.62, Math.PI * 0.76).scale(0.98, 1, 1.12).translate(0, 0.008, -0.004), '#15181d');
-    for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.034, 0.034, 0.03, 10).rotateZ(Math.PI / 2).translate(s * 0.097, 0, 0.012), '#1a1c20');
-    put(new THREE.TorusGeometry(0.104, 0.008, 5, 14, Math.PI).translate(0, 0.012, 0.014), '#1a1c20');
-  } else {
-    put(new THREE.SphereGeometry(0.135, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.68).scale(0.92, 1.05, 1.05).translate(0, 0.022, 0.012), '#dfe2e4', 'gloss');
-    put(new THREE.SphereGeometry(0.139, 14, 6, Math.PI * 1.12, Math.PI * 0.76, Math.PI * 0.33, Math.PI * 0.26).scale(0.92, 1.05, 1.05).translate(0, 0.022, 0.008), '#14171c', 'gloss');
-    put(new THREE.CylinderGeometry(0.03, 0.045, 0.07, 10).rotateX(Math.PI / 2 - 0.4).translate(0, -0.062, -0.095), '#23262b');
-  }
-  low(new THREE.CapsuleGeometry(0.135, 0.26, 4, 12).scale(1.28, 1, 0.8).translate(0, -0.42, 0.03), suit);
-  for (const s of [-1, 1]) {
-    const arm = new THREE.CapsuleGeometry(0.045, 0.24, 3, 8);
-    low(arm.clone().rotateX(0.5).translate(s * 0.2, -0.38, -0.05), suit);
-    low(arm.rotateX(1.25).translate(s * 0.17, -0.5, -0.22), suit);
+  if (!kit.parked) {
+    put(new THREE.SphereGeometry(0.1, 14, 10).scale(0.86, 1.14, 1), '#d9a47c');
+    put(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 8).translate(0, -0.14, 0.01), '#d9a47c');
+    if (look === 'cap') {
+      put(new THREE.SphereGeometry(0.107, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.46).scale(0.9, 1.1, 1.04).translate(0, 0.022, 0), '#c5161f');
+      put(new THREE.CylinderGeometry(0.075, 0.08, 0.01, 14, 1, false, Math.PI * 0.55, Math.PI * 0.9).scale(1, 1, 1.25).rotateX(0.12).translate(0, 0.04, -0.07), '#c5161f');
+      put(new THREE.CylinderGeometry(0.088, 0.088, 0.036, 14, 1, true, Math.PI * 0.62, Math.PI * 0.76).scale(0.98, 1, 1.12).translate(0, 0.008, -0.004), '#15181d');
+      for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.034, 0.034, 0.03, 10).rotateZ(Math.PI / 2).translate(s * 0.097, 0, 0.012), '#1a1c20');
+      put(new THREE.TorusGeometry(0.104, 0.008, 5, 14, Math.PI).translate(0, 0.012, 0.014), '#1a1c20');
+    } else {
+      put(new THREE.SphereGeometry(0.135, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.68).scale(0.92, 1.05, 1.05).translate(0, 0.022, 0.012), '#dfe2e4', 'gloss');
+      put(new THREE.SphereGeometry(0.139, 14, 6, Math.PI * 1.12, Math.PI * 0.76, Math.PI * 0.33, Math.PI * 0.26).scale(0.92, 1.05, 1.05).translate(0, 0.022, 0.008), '#14171c', 'gloss');
+      put(new THREE.CylinderGeometry(0.03, 0.045, 0.07, 10).rotateX(Math.PI / 2 - 0.4).translate(0, -0.062, -0.095), '#23262b');
+    }
+    low(new THREE.CapsuleGeometry(0.135, 0.26, 4, 12).scale(1.28, 1, 0.8).translate(0, -0.42, 0.03), suit);
+    for (const s of [-1, 1]) {
+      const arm = new THREE.CapsuleGeometry(0.045, 0.24, 3, 8);
+      low(arm.clone().rotateX(0.5).translate(s * 0.2, -0.38, -0.05), suit);
+      low(arm.rotateX(1.25).translate(s * 0.17, -0.5, -0.22), suit);
+    }
   }
   low(new THREE.BoxGeometry(0.4, 0.62, 0.07, 1, 1, 1).rotateX(0.12).translate(0, -0.4, 0.17), seat);
   low(new THREE.BoxGeometry(0.24, 0.16, 0.06).rotateX(0.12).translate(0, 0.0, 0.2), seat);
