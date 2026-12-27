@@ -59,7 +59,8 @@ export interface Badge {
 export const BADGES: readonly Badge[] = [
   { id: 'first', name: 'Erste Landung', info: 'Einmal auf einer Piste landen', earned: (l) => l.landings >= 1 },
   { id: 'regular', name: 'Stammgast', info: 'Eine Stunde in der Luft', earned: (l) => l.seconds >= 3600 },
-  { id: 'both', name: 'Überlandflug', info: 'In Buttwil und in Beromünster landen', earned: (l) => l.places.length >= 2 },
+  { id: 'both', name: 'Überlandflug', info: 'Auf zwei verschiedenen Plätzen landen', earned: (l) => l.places.length >= 2 },
+  { id: 'region', name: 'Innerschweizer', info: 'Auf acht verschiedenen Plätzen landen', earned: (l) => l.places.length >= 8 },
   { id: 'ten', name: 'Zehn Landungen', info: 'Zehnmal auf einer Piste landen', earned: (l) => l.landings >= 10 },
   { id: 'school', name: 'Brevet', info: 'Sieben Lektionen der Flugschule schaffen', earned: (l) => starred(l, LESSONS, 1) >= 7 },
   { id: 'courses', name: 'Ringjäger', info: 'Alle drei Parcours fertig fliegen', earned: (l) => starred(l, COURSES, 1) === COURSES.length },

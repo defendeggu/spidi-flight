@@ -52,10 +52,10 @@ export class HeightField {
     this.levels[level].tiles[i] = tile;
   }
 
-  /** Number of the tile of a level at a place, −1 outside its area. */
+  /** Number of the tile of a level at a place, −1 where it has none. */
   tileAt(level: number, x: number, z: number) {
     const l = this.levels[level], tx = Math.floor((x - l.x) / l.size), tz = Math.floor((z - l.z) / l.size);
-    return tx >= 0 && tz >= 0 && tx < l.nx && tz < l.ny ? tz * l.nx + tx : -1;
+    return tx >= 0 && tz >= 0 && tx < l.nx && tz < l.ny && l.files[tz * l.nx + tx] ? tz * l.nx + tx : -1;
   }
 
   /** All tiles of the finest level around a place, as [level, tile]. */

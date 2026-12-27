@@ -49,8 +49,8 @@ self.onmessage = async (e: MessageEvent<TileJob>) => {
     const n = cells + 3, metres = new Float32Array(n * n), surface = new Uint8Array(n * n * 4), range = new Float32Array(BLOCKS * BLOCKS * 2), size = cells * cell;
     for (let i = 0; i < metres.length; i++) metres[i] = heights[i] / 10;
     for (const spec of runways) {
-      if (spec.x < x - 600 || spec.x > x + size + 600 || spec.z < z - 600 || spec.z > z + size + 600) continue;
-      const r = new Runway(spec);
+      const r = new Runway(spec), far = r.reach + 2 * cell;
+      if (spec.x < x - far || spec.x > x + size + far || spec.z < z - far || spec.z > z + size + far) continue;
       for (let j = 0, i = 0; j < n; j++) for (let k = 0; k < n; k++, i++) metres[i] = r.blend(x + (k - 1) * cell, z + (j - 1) * cell, metres[i]);
     }
     const wet = (i: number) => (water[i >> 3] >> (i & 7)) & 1;

@@ -3,17 +3,19 @@
  *
  *   node scripts/import-landuse.mjs      (nach import-terrain.mjs)
  *
- * Die Rohdaten kommen einmalig von der Overpass API und bleiben in data-src/osm/ liegen. Gleiche Eingabe ergibt
+ * Die Rohdaten kommen einmalig als Auszug von Geofabrik und bleiben in data-src/osm/ liegen. Gleiche Eingabe ergibt
  * gleiche Dateien. Pro Geländekachel der Stufen 10, 20 und 40 m eine Datei (gzip):
  *   259 × 259 Bytes Klasse pro Höhenpunkt (siehe CLASS), dann in den Stufen 10 und 20 m
  *   518 × 518 Bytes Strassen: oberes Halbbyte Strasse, unteres Bahn (Abdeckung 0..15), dann in der Stufe 10 m
  *   Häuser zu 9 Bytes: x, z (Uint16, 1/16 m ab der Kachelecke), halbe Länge, halbe Breite, Höhe (je 1/4 m), Winkel (π/256), Art
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pipeline } from 'node:stream/promises';
 import { gzipSync } from 'node:zlib';
+import { readOsm } from './osm-pbf.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'data-src/osm');
@@ -27,27 +29,21 @@ const CLASS = { meadow: 1, forest: 2, farmland: 3, built: 4, paved: 5, orchard: 
 const KIND = { house: 0, flat: 1, barn: 2, church: 3, hangar: 4, block: 5 };
 /** gezeichnete Breite (m), etwas breiter als in Wirklichkeit */
 const ROADS = { motorway: 13, trunk: 12, primary: 10, secondary: 9, tertiary: 8, motorway_link: 7, trunk_link: 7, primary_link: 7, unclassified: 5.5, residential: 5.5 };
-const CORE = '46.905,8.12,47.335,8.41', RING = '46.84,7.83,47.41,8.68';
-const QUERIES = {
-  'buildings.json': `[out:json][timeout:150][bbox:${CORE}];way[building];out tags geom qt;`,
-  'roads.json': `[out:json][timeout:150][bbox:${CORE}];(way[highway~"^(${Object.keys(ROADS).join('|')})$"];way[railway=rail];);out tags geom qt;`,
-  'cover.json': `[out:json][timeout:160][maxsize:1000000000][bbox:${RING}];(wr[landuse~"^(forest|residential|industrial|commercial|retail|farmland|orchard|vineyard|railway|quarry)$"];wr[natural=wood];);out body geom qt;`,
-};
+/** Auszug der Schweiz von Geofabrik; ein anderer Stand ergibt andere Dateien */
+const EXTRACT = 'switzerland-261226.osm.pbf';
+/** Gebiet der Stufe 40 m (Süd, West, Nord, Ost) */
+const BOX = [46.45, 7.8, 47.42, 9.09];
+const COVER = new Set(['forest', 'residential', 'industrial', 'commercial', 'retail', 'farmland', 'orchard', 'vineyard', 'railway', 'quarry']);
 
-async function load(name) {
-  const file = join(CACHE, name);
-  if (!existsSync(file)) {
-    mkdirSync(CACHE, { recursive: true });
-    console.log(`Lade ${name} …`);
-    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'user-agent': 'terrain-import' }, body: new URLSearchParams({ data: QUERIES[name] }) });
-    if (!res.ok) throw new Error(`Overpass: HTTP ${res.status}`);
-    const text = await res.text(), data = JSON.parse(text);
-    if (data.remark || !data.elements.length) throw new Error(`Overpass: ${data.remark ?? 'keine Daten'}`);
-    writeFileSync(file, text);
-  }
-  // feste Reihenfolge, unabhängig vom Server
-  return JSON.parse(readFileSync(file, 'utf8')).elements.sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : a.id - b.id));
+if (!existsSync(join(CACHE, EXTRACT))) {
+  mkdirSync(CACHE, { recursive: true });
+  console.log('Lade den Auszug der Schweiz (550 MB) …');
+  const res = await fetch(`https://download.geofabrik.de/europe/switzerland/${EXTRACT}`, { headers: { 'user-agent': 'terrain-import' } });
+  if (!res.ok) throw new Error(`Geofabrik: HTTP ${res.status}`);
+  await pipeline(res.body, createWriteStream(join(CACHE, `${EXTRACT}.part`)));
+  renameSync(join(CACHE, `${EXTRACT}.part`), join(CACHE, EXTRACT));
 }
+const osm = readOsm(join(CACHE, EXTRACT), BOX, ['buildings', 'roads', 'cover'], (t, type) => (COVER.has(t.landuse) || t.natural === 'wood' ? 'cover' : type === 'relation' ? null : t.building ? 'buildings' : (t.highway && t.highway in ROADS) || t.railway === 'rail' ? 'roads' : null));
 
 /** WGS84 → LV95 (Näherung von swisstopo, besser als 1 m) → lokal [x, z] */
 function local({ lat, lon }) {
@@ -58,13 +54,12 @@ function local({ lat, lon }) {
 }
 /** Kapellbrücke, Wasserturm und Türme der Museggmauer haben eigene Modelle (client/src/render/lucerne.ts) */
 const OWN = new Set([35862663, 87220690, 87220720, 87220808, 87220893, 87221036, 87221074, 87221083, 87221127, 87221175, 396669328]);
-const [cover, roads, buildings] = await Promise.all(['cover.json', 'roads.json', 'buildings.json'].map(load));
 
 // ------------------------------------------------------------ Klassen
 
 const classOf = (t) => (t.natural === 'wood' || t.landuse === 'forest' ? CLASS.forest : t.landuse === 'residential' ? CLASS.built : t.landuse === 'farmland' ? CLASS.farmland : ['orchard', 'vineyard'].includes(t.landuse) ? CLASS.orchard : CLASS.paved);
 /** alle Kanten einer Fläche; für die Regel «ungerade = innen» müssen die Ringe nicht zusammengesetzt werden */
-const areas = cover.map((el) => {
+const areas = osm.cover.map((el) => {
   const lines = el.type === 'way' ? [el.geometry] : el.members.filter((m) => m.type === 'way' && m.geometry && ['outer', 'inner', ''].includes(m.role)).map((m) => m.geometry);
   return { cls: classOf(el.tags), lines: lines.map((g) => g.filter(Boolean).map(local)) };
 });
@@ -97,7 +92,7 @@ function paint(l) {
 
 // ------------------------------------------------------------ Strassen und Bahn
 
-const lines = roads.filter((r) => r.geometry && !['yes', 'building_passage'].includes(r.tags.tunnel) && r.tags.covered !== 'yes' && !(r.tags.service && r.tags.railway)).map((r) => ({ rail: !!r.tags.railway, half: (r.tags.railway ? 5 : ROADS[r.tags.highway]) / 2, line: r.geometry.map(local) }));
+const lines = osm.roads.filter((r) => !['yes', 'building_passage'].includes(r.tags.tunnel) && r.tags.covered !== 'yes' && !(r.tags.service && r.tags.railway)).map((r) => ({ rail: !!r.tags.railway, half: (r.tags.railway ? 5 : ROADS[r.tags.highway]) / 2, line: r.geometry.map(local) }));
 
 /** Abdeckung pro halbe Zelle; Bildpunkte wie bei einer Textur über dieselbe Fläche wie die Höhenpunkte. */
 function stroke(l) {
@@ -177,19 +172,23 @@ for (const l of terrain.levels) {
   }
   const c = paint(l), s = l.cell <= 20 ? stroke(l) : null, files = [];
   if (l === core)
-    for (const b of buildings) {
-      if (!b.geometry || b.tags.building === 'no' || OWN.has(b.id)) continue;
-      const h = box(b.geometry.map(local));
+    for (const { id, tags, geometry } of osm.buildings) {
+      if (tags.building === 'no' || OWN.has(id)) continue;
+      const h = box(geometry.map(local));
       if (!h) continue;
       const tx = Math.floor((h.x - tileX) / size), tz = Math.floor((h.z - tileZ) / size);
-      if (tx < 0 || tz < 0 || tx >= core.nx || tz >= core.ny) continue;
+      if (tx < 0 || tz < 0 || tx >= core.nx || tz >= core.ny || !core.files[tz * core.nx + tx]) continue;
       const cls = c.a[(Math.round((h.z - tileZ) / core.cell) + 1) * c.w + Math.round((h.x - tileX) / core.cell) + 1];
-      houses[tz * core.nx + tx].push({ ...h, ...describe(b.tags, h.area, cls), x: h.x - tileX - tx * size, z: h.z - tileZ - tz * size });
+      houses[tz * core.nx + tx].push({ ...h, ...describe(tags, h.area, cls), x: h.x - tileX - tx * size, z: h.z - tileZ - tz * size });
       count++;
     }
   mkdirSync(join(OUT, String(l.cell)), { recursive: true });
   for (let ty = 0; ty < l.ny; ty++)
     for (let tx = 0; tx < l.nx; tx++) {
+      if (!l.files[ty * l.nx + tx]) {
+        files.push('');
+        continue;
+      }
       const parts = [Buffer.alloc(N * N)];
       for (let r = 0; r < N; r++) Buffer.from(c.a.buffer, (ty * CELLS + r) * c.w + tx * CELLS, N).copy(parts[0], r * N);
       if (s) {

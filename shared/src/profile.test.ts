@@ -13,7 +13,7 @@ describe('profiles', () => {
     const gold = LIVERIES.length - 1;
     expect(parseProfile({ id, name: 'Mia', livery: gold })!.livery).toBe(0);
     const stars = Object.fromEntries(['straight', 'turns', 'climb', 'rings', 'takeoff', 'approach', 'landing', 'crosswind', 'lake', 'ridge', 'tower', 'rescue-hike', 'rescue-wood', 'rescue-esel', 'rescue-ridge', 'rescue-alps', 'soar-ridge', 'tour-luzern', 'tour-seetal', 'tour-berge'].map((t) => [`${t}:pilot`, 3]));
-    const log = { seconds: 4000, landings: 12, places: ['buttwil', 'beromuenster'], stars, points: 95, races: 5 };
+    const log = { seconds: 4000, landings: 12, places: ['buttwil', 'beromuenster', 'triengen', 'emmen', 'buochs', 'alpnach', 'kaegiswil', 'wangen'], stars, points: 95, races: 5 };
     expect(badgesOf(log)).toHaveLength(BADGES.length);
     expect(parseProfile({ id, name: 'Mia', livery: gold, log })!.livery).toBe(gold);
     expect(badgesOf(emptyLog())).toHaveLength(0);

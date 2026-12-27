@@ -19,8 +19,8 @@ export interface Slot {
 }
 
 /**
- * Tiles in memory and on the graphics card. The least recently used ones make room; those of `keep` stay: the two
- * coarsest levels, so there is always something to draw, and the places where flights begin. The heights of loaded tiles go to the height field of the physics.
+ * Tiles in memory and on the graphics card. The least recently used ones make room; those of `keep` stay: the
+ * coarsest level, so there is always something to draw. The heights of loaded tiles go to the height field of the physics.
  */
 export class TileCache {
   readonly heights: THREE.DataArrayTexture;

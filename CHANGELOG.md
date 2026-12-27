@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 – 27.12.2026 (M9, ganze Innerschweiz)
+
+- Die Welt reicht über die Kantone Luzern, Schwyz, Uri, Nidwalden, Obwalden und Zug, von Pfaffnau bis Andermatt und Lachen. Täler, Orte und Flugplätze sind im 10-m-Raster, die Berge dazwischen im 20-m-Raster
+- Sechs neue Flugplätze: Triengen, Emmen, Buochs, Alpnach, Kägiswil und Wangen-Lachen, mit Asphaltpiste, Markierungen und Lampen. Dazu die Heliports Pfaffnau, Schindellegi und Erstfeld für den Rettungshelikopter
+- Startplatz auf einer Karte wählen
+- Landewertung auf allen acht Flugplätzen, mit Rangliste; neues Abzeichen «Innerschweizer»
+- Wälder, Dörfer, Strassen und Bahnlinien im ganzen Gebiet
+- Zweiter Messflug durch das Urner Reusstal (`?messflug=2`)
+- «Einfach» führt auch dann zur Piste, wenn der Anflug über einen See geht (Buochs, Wangen)
+- Gelände und Anflug haben sich geändert: Geister aus früheren Versionen lassen sich nicht mehr herausfordern, die Einträge der Rangliste bleiben
+
 ## 1.2.0 – 27.12.2026 (M8, Segelflug, Rundflug, Wetter)
 
 - Segelflugzeug: Schleppstart am Seil hinter der Piper, danach ohne Motor. Wo der Wind auf einen Hang trifft, trägt er; dahinter sinkt die Luft. Anzeige für Steigen und Sinken, Bremsklappen zum Landen

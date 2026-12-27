@@ -9,7 +9,7 @@ export interface LevelIndex {
   y0: number;
   nx: number;
   ny: number;
-  /** files row by row */
+  /** files row by row, empty where this level has no tile: a coarser one takes over */
   files: string[];
 }
 

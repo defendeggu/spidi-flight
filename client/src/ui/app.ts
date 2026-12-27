@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIRCRAFT, aircraftFor, badgesOf, createTasks, encodeInputs, fits, ownAircraft, PHYSICS, ranked, startState, timed, WEATHERS, weatherById, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun, type Weather } from '@spidi-flight/shared';
+import { AIRCRAFT, aircraftFor, badgesOf, createTasks, encodeInputs, fits, ownAircraft, PHYSICS, ranked, runwayFor, startState, timed, WEATHERS, weatherById, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun, type Weather } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FreeCamera } from '../camera/freeCamera';
 import { Flight, type Crash, type Outcome, type Player } from '../game/flight';
@@ -8,6 +8,7 @@ import { Profiles } from '../game/profiles';
 import { RemoteFlight } from '../game/remote';
 import { Results, type Best } from '../game/results';
 import { Survey } from '../game/survey';
+import { SURVEY_ROUTES } from '../game/surveyRoute';
 import { submitFlight } from '../net/api';
 import { NetRace } from '../net/netRace';
 import { Seats } from '../input/seats';
@@ -23,21 +24,21 @@ import { COLOURS, Lobby } from './lobby';
 import { MenuNav } from './menuNav';
 import { MiniMap } from './minimap';
 import { showBoard } from './board';
+import { showPlaces } from './places';
 import { showProfiles } from './profiles';
 import { NetworkSession } from './network';
 import { showServer } from './server';
 import { androidVersion, serverFailed } from '../android';
-import { loadPrefs, savePrefs, type DayTime, type GraphicsLevel, type Start } from './prefs';
+import { loadPrefs, savePrefs, type DayTime, type GraphicsLevel } from './prefs';
 
 const LOGO = html`<h1 class="logo">SPIDI<span>FLIGHT</span></h1>`;
 const GRAPHICS: [GraphicsLevel, string][] = [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']];
 
-export type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'lobby' | 'none' | 'profiles' | 'profile' | 'board' | 'net' | 'net-rooms' | 'net-room' | 'net-menu' | 'net-results' | 'server';
+export type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'lobby' | 'none' | 'profiles' | 'profile' | 'board' | 'net' | 'net-rooms' | 'net-room' | 'net-menu' | 'net-results' | 'server' | 'places';
 /** Buttons of a screen: data-a → what happens. */
 export type Actions = Record<string, (id: string, el: HTMLElement) => void>;
 
 const MODES: [FlightMode, string, string][] = [['easy', 'Einfach', 'Hält sich selbst in der Luft'], ['pilot', 'Pilot', 'Du steuerst alles selbst']];
-const STARTS: [Start, string][] = [['air', 'In der Luft, über dem Hallwilersee'], ['buttwil', 'Piste Buttwil'], ['beromuenster', 'Piste Beromünster']];
 const TIMES: [DayTime, string][] = [['morning', 'Morgen'], ['noon', 'Mittag'], ['evening', 'Abend']];
 const VOLUMES: [number, string][] = [[0, 'Aus'], [0.3, 'Leise'], [0.6, 'Normal'], [1, 'Laut']];
 const CAUSES: Record<CrashCause, string> = {
@@ -78,6 +79,7 @@ export class App {
   private raceEnd = 0;
   private survey: Survey | null = null;
   private report = '';
+  private route = 0;
   private results = new Results(this.profiles.active?.id);
   tasks: Task[] = [];
   /** what is being flown; null: free flight */
@@ -86,7 +88,7 @@ export class App {
   private work = 0;
   /** the chosen aircraft, parked on the runway behind the menu */
   private parked: { id: string; model: Model } | null = null;
-  private map: MiniMap | null = null;
+  map: MiniMap | null = null;
   private scale = new RenderScale(targetFps);
   screen: Screen = 'main';
   private nav: MenuNav;
@@ -108,7 +110,7 @@ export class App {
       const el = document.getElementById('load');
       if (el) el.textContent = `Gelände wird geladen … ${Math.round(s * 100)} %`;
       this.ui.querySelector<HTMLElement>('.loading .bar i')?.style.setProperty('width', `${s * 100}%`);
-    }).then((w) => {
+    }, this.prefs.start).then((w) => {
       this.world = w;
       this.tasks = createTasks(w.terrain.runways);
       void this.profiles.sync().then((news) => news && this.screen === 'main' && this.menu());
@@ -116,7 +118,7 @@ export class App {
       audio.setVolume(this.prefs.volume);
       this.map = new MiniMap(w.terrain.field);
       const query = new URLSearchParams(location.search), view = query.get('blick')?.split(',').map(Number);
-      if (query.get('messflug') === '1') this.measure();
+      if (['1', '2'].includes(query.get('messflug') ?? '')) this.measure(Number(query.get('messflug')) - 1);
       // fixed viewpoint for comparing pictures: x, y, z, course and tilt in degrees
       else if (view?.length === 5 && view.every(Number.isFinite)) this.look(view[0], view[1], view[2], (-view[3] * Math.PI) / 180, (view[4] * Math.PI) / 180);
       else this.menu();
@@ -170,7 +172,7 @@ export class App {
     setHtml(this.hud, html``);
     this.show('main', html`<div class="menu main">
       ${LOGO}
-      <div class="tagline">Über den Lindenberg und das Seetal</div>
+      <div class="tagline">Über der ganzen Innerschweiz</div>
       <button class="big" data-a="fly" autofocus>Losfliegen<small>${this.plane().name} · ${MODES.find(([m]) => m === this.prefs.mode)![1]}</small></button>
       <button class="big" data-a="tasks">Aufgaben<small>Flugschule, Ringe, Rettung, Segelflug, Fotos</small></button>
       <div class="pair">${!isTouchDevice() && html`<button class="big" data-a="lobby">Zu zweit<small>Geteilter Bildschirm</small></button>`}
@@ -179,7 +181,8 @@ export class App {
       ${this.planes()}
       <div class="hint shade">${this.plane().info}</div>
       ${this.modes()}
-      <div class="toggle"><span>Start</span>${STARTS.map(([id, name]) => html`<button data-a="start" data-id="${id}" class="${id === this.prefs.start ? 'on' : ''}">${name}</button>`)}</div>
+      <div class="toggle"><span>Start</span><button data-a="start" data-id="air" class="${this.prefs.start === 'air' ? 'on' : ''}">In der Luft, über dem Hallwilersee</button>
+        <button data-a="start" data-id="${this.home().spec.id}" class="${this.prefs.start === 'air' ? '' : 'on'}">${this.home().spec.name}</button><button data-a="places">Karte …</button></div>
       <div class="toggle"><span>Tageszeit</span>${TIMES.map(([id, name]) => html`<button data-a="time" data-id="${id}" class="${id === this.prefs.time ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Wetter</span>${WEATHERS.map((w) => html`<button data-a="weather" data-id="${w.id}" class="${w.id === this.prefs.weather ? 'on' : ''}">${w.name}</button>`)}</div>
       <div class="hint shade">${weatherById(this.prefs.weather).info}</div>
@@ -266,7 +269,7 @@ export class App {
   }
 
   private park() {
-    const w = this.world!, spec = this.plane(), id = `${spec.id} ${this.prefs.start} ${this.profiles.active?.livery ?? 0}`;
+    const w = this.world!, spec = this.plane(), id = `${spec.id} ${this.home().spec.id} ${this.profiles.active?.livery ?? 0}`;
     if (this.parked?.id === id) return;
     this.unpark();
     const model = createModel(spec, this.profiles.active?.livery), st = startState(spec, 'runway', w.terrain.field, this.home());
@@ -283,9 +286,8 @@ export class App {
   }
 
   /** runway of the chosen start */
-  private home() {
-    const { runways } = this.world!.terrain;
-    return runways.find((r) => r.spec.id === this.prefs.start) ?? runways[0];
+  home() {
+    return runwayFor(this.world!.terrain.runways, this.prefs.start, !!this.plane().rotor);
   }
 
   /** Another player on this device: his own best results. */
@@ -293,7 +295,7 @@ export class App {
     this.results = new Results(this.profiles.active?.id);
   }
 
-  private plane() {
+  plane() {
     return AIRCRAFT.find((a) => a.id === this.prefs.aircraft)!;
   }
 
@@ -308,7 +310,7 @@ export class App {
       ${isTouchDevice() && html`<div class="toggle"><span>Lenken auf dem Handy</span>${([[false, 'Stick'], [true, 'Neigen']] as const).map(([v, name]) => html`<button data-a="tilt" data-id="${String(v)}" class="${p.tilt === v ? 'on' : ''}">${name}</button>`)}</div>`}
       <div class="toggle"><span>Ton</span>${VOLUMES.map(([v, name]) => html`<button data-a="volume" data-id="${String(v)}" class="${p.volume === v ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Einheiten</span><button data-a="units" data-id="metric" class="${p.units === 'metric' ? 'on' : ''}">km/h, Meter</button><button data-a="units" data-id="aviation" class="${p.units === 'aviation' ? 'on' : ''}">Knoten, Fuss</button></div>
-      <div class="row"><button data-a="back">Zurück</button><button data-a="measure">Messflug (rund 4 Minuten)</button></div></div>`);
+      <div class="row"><button data-a="back">Zurück</button><button data-a="measure" data-id="0">Messflug Seetal (4 Minuten)</button><button data-a="measure" data-id="1">Messflug Uri (5 Minuten)</button></div></div>`);
   }
 
   /** Ends all flights. */
@@ -510,7 +512,9 @@ export class App {
       ${this.task && html`<p class="hint">Der Versuch «${this.task.name}» ist beendet.</p>`}<div class="menu"><button class="big" data-a="fly" autofocus>Nochmals</button>${this.task && html`<button class="big secondary" data-a="tasks">Aufgaben</button>`}<button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
   }
 
-  private measure() {
+  /** `route`: 0 = Seetal to the Pilatus, 1 = through the Reuss valley of Uri */
+  private measure(route: number) {
+    this.route = route;
     this.survey?.dispose();
     this.unpark();
     // every measurement under the same sky
@@ -520,7 +524,7 @@ export class App {
     setHtml(this.hud, html``);
     setRenderScale(1);
     const start = Number(new URLSearchParams(location.search).get('ab')) || 0;
-    this.survey = new Survey(this.world!, Math.min(4, Math.max(1, Math.round(Number(new URLSearchParams(location.search).get('ansichten'))) || 1)), start, (report) => {
+    this.survey = new Survey(this.world!, SURVEY_ROUTES[route], Math.min(4, Math.max(1, Math.round(Number(new URLSearchParams(location.search).get('ansichten'))) || 1)), start, (report) => {
       this.menu();
       this.report = report;
       this.show('report', html`<div class="panel wide"><h2>Messflug</h2><pre class="report">${report}</pre>
@@ -578,7 +582,8 @@ export class App {
       this.flights.forEach((f) => f.resume());
     } else if (a === 'aircraft') change({ aircraft: id }, here);
     else if (a === 'mode') change({ mode: id as FlightMode }, here);
-    else if (a === 'start') change({ start: id as Start }, () => this.menu());
+    else if (a === 'start') change({ start: id }, () => this.menu());
+    else if (a === 'places') showPlaces(this, this.world!.terrain.runways);
     else if (a === 'time') change({ time: id as DayTime }, () => {
       this.menu();
     });
@@ -588,7 +593,7 @@ export class App {
       this.settings();
     });
     else if (a === 'settings') this.settings();
-    else if (a === 'measure') this.measure();
+    else if (a === 'measure') this.measure(id ? Number(id) : this.route);
     else if (a === 'copy') {
       // the clipboard needs https or localhost
       const ask = () => void window.prompt('Ergebnis', this.report);

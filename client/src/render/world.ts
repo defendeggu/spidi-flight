@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { graphics, lowGraphics, renderer } from '../renderer';
-import { FOG_DEEP, FOG_TOP, startState, TRAINER, vec3, type Vec3, type Weather } from '@spidi-flight/shared';
+import { FOG_DEEP, FOG_TOP, runwayFor, startState, TRAINER, vec3, type Vec3, type Weather } from '@spidi-flight/shared';
 import { loadAround, loadTerrain, PHYSICS_REACH, type Terrain } from './loadTerrain';
 import { Sights } from './lucerne';
 import { DAY_TIMES, FogSea, HAZE, LOOKS, setGloom, setLight, Sky, SUN_DIR } from './sky';
@@ -67,9 +67,10 @@ export class World {
     this.ambient.intensity = l.sky * (1 + 0.35 * low);
   }
 
-  static async load(progress: (share: number) => void) {
+  /** `home`: runway of the first flight */
+  static async load(progress: (share: number) => void, home: string) {
     const terrain = await loadTerrain(), { field, runways } = terrain, lake = startState(TRAINER, 'air', field, runways[0]).pos;
-    await loadAround(terrain, [runways[0].spec, lake], progress);
+    await loadAround(terrain, [runwayFor(runways, home, true).spec, ...(home === 'air' ? [lake] : [])], progress);
     return new World(terrain, new TerrainView(terrain));
   }
 

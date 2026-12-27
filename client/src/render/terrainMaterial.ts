@@ -17,8 +17,11 @@ export function isForest(field: HeightField, x: number, z: number, slope: number
  * Ground painted per pixel from the position in the world: fields, woods, rock, shore and water. No vertex colours,
  * so the edges stay smooth at every level of detail. The heights come from textures, see quadtree.ts. Woods, settlements, fields and roads come from OpenStreetMap, the borders of the single fields are invented.
  */
-export function terrainMaterial(runways: Runway[], cache: TileCache, origin: THREE.Vector3) {
-  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }), N = runways.length;
+/** Runways painted at the same time: the nearest ones, more of them would cost time in every pixel. */
+const NEAREST = 3;
+
+export function terrainMaterial(cache: TileCache, origin: THREE.Vector3) {
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }), N = NEAREST, uRunway = { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uHalf = { value: Array.from({ length: N }, () => new THREE.Vector3()) };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, skyUniforms, {
       uHeights: { value: cache.heights },
@@ -27,8 +30,8 @@ export function terrainMaterial(runways: Runway[], cache: TileCache, origin: THR
       uPoints: { value: cache.n },
       uCover: { value: cache.cover },
       uLines: { value: cache.lines },
-      uRunway: { value: runways.map((r) => new THREE.Vector4(r.spec.x, r.spec.z, r.dx, r.dz)) },
-      uHalf: { value: runways.map((r) => new THREE.Vector2(r.spec.length / 2, r.spec.width / 2)) },
+      uRunway,
+      uHalf,
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', /* glsl */ `#include <common>
@@ -58,7 +61,7 @@ export function terrainMaterial(runways: Runway[], cache: TileCache, origin: THR
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
         varying vec3 vWorld; varying vec3 vOwn; varying vec3 vParent; varying float vMorph;
-        uniform mediump sampler2DArray uSurface; uniform mediump sampler2DArray uCover; uniform mediump sampler2DArray uLines; uniform vec4 uRunway[${N}]; uniform vec2 uHalf[${N}]; uniform float uTime; const float uFar = ${HOUSE_REACH}.0;
+        uniform mediump sampler2DArray uSurface; uniform mediump sampler2DArray uCover; uniform mediump sampler2DArray uLines; uniform vec4 uRunway[${N}]; uniform vec3 uHalf[${N}]; uniform float uTime; const float uFar = ${HOUSE_REACH}.0;
         ${NOISE_GLSL} ${SKY_GLSL}
         float gWater; vec3 gUp;
         float forest(vec2 p, float slope, float high, float px) {
@@ -113,7 +116,17 @@ export function terrainMaterial(runways: Runway[], cache: TileCache, origin: THR
             vec3 lawn = mix(vec3(0.150, 0.300, 0.062), vec3(0.205, 0.370, 0.085), smoothstep(-0.12, 0.12, sin(across / 5.0 * 3.1416)));
             lawn *= (0.86 + 0.28 * vnoise(p / 14.0)) * (1.0 + 0.35 * near2 * (vnoise(p / 0.45) - 0.5) + 0.3 * near2 * (vnoise(p / 1.9) - 0.5));
             float worn = smoothstep(7.0, 1.0, abs(across)) * (0.25 + 0.6 * smoothstep(0.45, 0.8, abs(along) / uHalf[i].x)) * vnoise(vec2(across * 0.7, along * 0.06));
-            c = mix(c, mix(lawn, vec3(0.29, 0.235, 0.13), worn * 0.6), on);
+            vec3 top = mix(lawn, vec3(0.29, 0.235, 0.13), worn * 0.6);
+            if (uHalf[i].z > 0.5) {
+              // asphalt: dark where wheels touch down, dashes in the middle, bars at the ends, a line along each side
+              float l = abs(along), w = abs(across), half_ = uHalf[i].y, end = uHalf[i].x - l, soft = 0.12 + px * 0.6;
+              top = vec3(0.150, 0.152, 0.158) * (0.88 + 0.16 * vnoise(p / 5.0) + 0.08 * vnoise(p / 0.7)) * (1.0 - 0.3 * smoothstep(half_ * 0.45, 0.0, w) * smoothstep(420.0, 250.0, end) * smoothstep(60.0, 130.0, end));
+              float dash = (1.0 - smoothstep(0.35, 0.35 + soft, w)) * smoothstep(0.0, soft, 15.0 - abs(mod(along, 50.0) - 25.0)) * step(70.0, end);
+              float bars = step(6.0, end) * step(end, 36.0) * smoothstep(0.45 - soft, 0.45 + soft, abs(fract(across / 3.6) - 0.5) * 2.0) * step(w, half_ - 1.5) * step(0.9, w);
+              float side = 1.0 - smoothstep(0.3, 0.3 + soft, abs(w - half_ + 0.9));
+              top = mix(top, vec3(0.74), max(max(dash, bars), side) * 0.9);
+            }
+            c = mix(c, top, on);
             strip = max(strip, on);
           }
           float edge = 0.08 + 0.2 * smoothstep(20.0, 120.0, px);
@@ -179,5 +192,13 @@ export function terrainMaterial(runways: Runway[], cache: TileCache, origin: THR
         }
         #include <opaque_fragment>`);
   };
-  return mat;
+  /** Before each view: which runways are painted. */
+  const near = (runways: readonly Runway[], camera: THREE.Vector3) => {
+    const far = (r: Runway) => Math.hypot(r.spec.x - camera.x, r.spec.z - camera.z);
+    [...runways].filter((r) => !r.pad).sort((a, b) => far(a) - far(b)).slice(0, N).forEach((r, i) => {
+      uRunway.value[i].set(r.spec.x, r.spec.z, r.dx, r.dz);
+      uHalf.value[i].set(r.spec.length / 2, r.spec.width / 2, Number(r.spec.surface === 'asphalt'));
+    });
+  };
+  return { mat, near };
 }

@@ -497,3 +497,19 @@ button.go { font-weight: 700; border-color: #ff9a9a; background: linear-gradient
 @keyframes polaroid { from { transform: translateY(-30px) rotate(-8deg); opacity: 0; } }
 @media (max-height: 520px) { .polaroid img { width: 140px; } }
 .target.off { display: none; }
+
+/* choice of the airfield */
+.places-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(190px, 1fr); gap: 16px; align-items: start; }
+.places-map { position: relative; border: 2px solid #fff; border-radius: 6px; overflow: hidden; line-height: 0; }
+.places-map canvas { width: 100%; height: auto; }
+.places-map i { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: #fff; border: 2px solid #1b3f86; box-sizing: border-box; }
+.places-map i.pad { border-radius: 2px; background: #9fc4e8; }
+.places-map i.on { background: var(--accent); border-color: #fff; width: 16px; height: 16px; margin: -8px; }
+.places-map b { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font: bold 12px/1 Verdana, Arial, sans-serif; color: #fff; text-shadow: 0 0 3px #0a2040, 0 0 3px #0a2040, 0 1px 2px #0a2040; white-space: nowrap; }
+.places-map i.left b { left: auto; right: 14px; }
+.places-list { display: grid; gap: 5px; }
+.places-list button { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 12px; font-size: 14px; }
+.places-list button.on { background: linear-gradient(#ff5a4a, #c92626); border-color: #fff; }
+.places-list small { font-size: 12px; opacity: 0.85; }
+.places-list .hint { margin: 4px 0 0; }
+@media (max-width: 700px) { .places-grid { grid-template-columns: 1fr; } }

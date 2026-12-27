@@ -4,7 +4,7 @@ import { FlightCamera } from '../camera/flightCamera';
 import { AircraftModel } from '../render/aircraftModel';
 import type { World } from '../render/world';
 import { graphics, renderer } from '../renderer';
-import { surveyRoute, SURVEY_SPEED } from './surveyRoute';
+import { SURVEY_SPEED, type SurveyRoute } from './surveyRoute';
 import { SurveyStats } from './surveyStats';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -21,7 +21,7 @@ export class Survey {
   /** one per view (?ansichten=2 or 4): the same route, one behind the other */
   readonly views: { camera: THREE.PerspectiveCamera; focus: THREE.Vector3; wind: undefined }[];
   private cameras: FlightCamera[];
-  private length = surveyRoute.getLength();
+  private length: number;
   private way: number;
   private time = 0;
   private shown = -1;
@@ -30,7 +30,8 @@ export class Survey {
   private hidden = () => (this.skip = true);
 
   /** `start`: share of the route to begin at */
-  constructor(private world: World, count: number, start: number, private done: (report: string) => void) {
+  constructor(private world: World, private route: SurveyRoute, count: number, start: number, private done: (report: string) => void) {
+    this.length = route.curve.getLength();
     this.views = Array.from({ length: count }, () => ({ camera: new THREE.PerspectiveCamera(55, 1, 1.5, 160000), focus: new THREE.Vector3(), wind: undefined }));
     this.cameras = this.views.map((v) => new FlightCamera(v.camera, TRAINER, world.terrain.field));
     this.way = Math.max(0, Math.min(0.999, start)) * this.length;
@@ -46,8 +47,8 @@ export class Survey {
 
   /** for loading ahead */
   get motions() {
-    const v = surveyRoute.getTangentAt(this.way / this.length).multiplyScalar(SURVEY_SPEED);
-    return this.views.map((_, i) => ({ pos: surveyRoute.getPointAt(Math.max(0, this.way - i * GAP) / this.length), vel: v }));
+    const v = this.route.curve.getTangentAt(this.way / this.length).multiplyScalar(SURVEY_SPEED);
+    return this.views.map((_, i) => ({ pos: this.route.curve.getPointAt(Math.max(0, this.way - i * GAP) / this.length), vel: v }));
   }
 
   /** `ms`: true time since the last picture; `work`: computing time of the last picture */
@@ -59,20 +60,20 @@ export class Survey {
     this.time += dt;
     this.way += SURVEY_SPEED * dt;
     if (this.way >= this.length) return this.done(this.report());
-    const u = this.way / this.length, pos = surveyRoute.getPointAt(u), dir = surveyRoute.getTangentAt(u), next = surveyRoute.getTangentAt(Math.min(1, u + 200 / this.length));
+    const u = this.way / this.length, pos = this.route.curve.getPointAt(u), dir = this.route.curve.getTangentAt(u), next = this.route.curve.getTangentAt(Math.min(1, u + 200 / this.length));
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, pos.clone().add(dir), UP));
     q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.max(-0.9, Math.min(0.9, (dir.x * next.z - dir.z * next.x) * -3))));
     this.model.root.position.copy(pos);
     this.model.root.quaternion.copy(q);
     this.views.forEach((v, i) => {
       // the others look at the same landscape from a little further back
-      const back = i ? surveyRoute.getPointAt(Math.max(0, u - (i * GAP) / this.length)) : pos;
+      const back = i ? this.route.curve.getPointAt(Math.max(0, u - (i * GAP) / this.length)) : pos;
       v.focus.copy(back);
       this.cameras[i].update(back, q, dir.clone().multiplyScalar(60), 'chase', { x: 0, y: 0 }, false, dt);
     });
     if (this.time - this.shown > 0.5) {
       this.shown = this.time;
-      this.el.firstElementChild!.textContent = `Messflug ${Math.round(u * 100)} %\n${this.report()}`;
+      this.el.firstElementChild!.textContent = `Messflug ${this.route.name} ${Math.round(u * 100)} %\n${this.report()}`;
     }
   }
 
@@ -81,6 +82,7 @@ export class Survey {
     // Chrome only
     const heap = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize, mb = (v: number) => `${Math.round(v / 1048576)} MB`;
     return [
+      `Strecke      ${this.route.name}`,
       `Bildrate     ${r.fps.toFixed(1)} Bilder/s (langsamstes 1 %: ${r.low.toFixed(1)})`,
       `Längstes     ${r.longest.toFixed(0)} ms, ${r.over50} von ${r.frames} Bildern über 50 ms`,
       `Rechenzeit   ${r.work.toFixed(1)} ms pro Bild, höchstens ${s.peak.toFixed(0)} ms`,

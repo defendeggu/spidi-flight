@@ -27,22 +27,43 @@ const RASTER = { e: 2600685, n: 1279635 };
 const ORIGIN = { e: 2662000, n: 1220500 };
 const CELLS = 256;
 const BASE = 10;
-/** Gebiete in Kacheln der jeweiligen Stufe: Kern (10, 20 m), Ring (40, 80 m), Ferne (160 m) */
+/**
+ * Gebiete in Kacheln der jeweiligen Stufe. In den Stufen 10 und 20 m fehlen Kacheln, die niemand braucht: 20 m gibt es
+ * in den sechs Kantonen der Innerschweiz, 10 m in ihren Tälern, um die Flugplätze und im ersten Kern (CORE).
+ */
 const LEVELS = [
-  { cell: 10, x0: 20, y0: 14, nx: 8, ny: 18 },
-  { cell: 20, x0: 10, y0: 7, nx: 4, ny: 9 },
-  { cell: 40, x0: 3, y0: 3, nx: 6, ny: 6 },
-  { cell: 80, x0: 1, y0: 1, nx: 4, ny: 4 },
-  { cell: 160, x0: 0, y0: 0, nx: 3, ny: 3 },
+  { cell: 10, x0: 12, y0: 14, nx: 36, ny: 36 },
+  { cell: 20, x0: 6, y0: 7, nx: 18, ny: 18 },
+  { cell: 40, x0: 3, y0: 3, nx: 9, ny: 10 },
+  { cell: 80, x0: 1, y0: 1, nx: 6, ny: 6 },
+  { cell: 160, x0: 0, y0: 0, nx: 4, ny: 4 },
 ];
+/** Seetal, Luzern und Pilatus: lückenlos fein (Kacheln zu 10 m) */
+const CORE = { x0: 20, y0: 14, x1: 28, y1: 32 };
+/** Orte in den Bergen, die auch fein sein sollen (LV95): Andermatt, Engelberg, Göschenen, Einsiedeln, Muotathal, Oberiberg */
+const PLACES = [[2688500, 1165500], [2674000, 1185800], [2688200, 1169300], [2699500, 1220500], [2700000, 1203500], [2702600, 1210600]];
+/** Höher oben ist ein Tal kein Talboden mehr (m ü. M.). */
+const VALLEY = 900;
 /** So weit vor dem Rand gleitet eine Stufe in die nächste gröbere über (Zellen). */
 const FADE = 24;
 /** Namen für die automatisch gefundenen Seen: ein Punkt darin */
-const LAKE_NAMES = { Hallwilersee: [2658757, 1237270], Baldeggersee: [2662290, 1227966], Sempachersee: [2654500, 1221500], Zugersee: [2679000, 1218000], Vierwaldstättersee: [2671000, 1208500], Ägerisee: [2690500, 1218500], Zürichsee: [2688000, 1236000], Sarnersee: [2658500, 1191500], Lauerzersee: [2688000, 1210000] };
-/** Enden der Graspisten aus OpenStreetMap (WGS84), Länge wie publiziert */
+const LAKE_NAMES = { Hallwilersee: [2658757, 1237270], Baldeggersee: [2662290, 1227966], Sempachersee: [2654500, 1221500], Zugersee: [2679000, 1218000], Vierwaldstättersee: [2671000, 1208500], Ägerisee: [2690500, 1218500], Zürichsee: [2688000, 1236000], Sarnersee: [2658500, 1191500], Lauerzersee: [2688000, 1210000], Sihlsee: [2702500, 1221000], Lungerersee: [2654900, 1184300], Göscheneralpsee: [2681400, 1166700] };
+/**
+ * Enden der Pisten aus OpenStreetMap (WGS84), Länge wie publiziert. In welcher Richtung geflogen wird, bestimmt das
+ * Gelände: dort, wo der Anflug freier ist, ausser bei `fixed`. `pad`: Heliport, Mitte des Landeplatzes.
+ */
 const RUNWAYS = [
-  { id: 'buttwil', name: 'Flugplatz Buttwil', a: [47.2679333, 8.3008729], b: [47.2617204, 8.304146], length: 675, width: 40 },
-  { id: 'beromuenster', name: 'Flugplatz Beromünster', a: [47.1921996, 8.2034129], b: [47.1877931, 8.2060656], length: 510, width: 30 },
+  { id: 'buttwil', name: 'Flugplatz Buttwil', a: [47.2679333, 8.3008729], b: [47.2617204, 8.304146], length: 675, width: 40, surface: 'grass', fixed: true },
+  { id: 'beromuenster', name: 'Flugplatz Beromünster', a: [47.1921996, 8.2034129], b: [47.1877931, 8.2060656], length: 510, width: 30, surface: 'grass', fixed: true },
+  { id: 'triengen', name: 'Flugplatz Triengen', a: [47.2278294, 8.0768804], b: [47.2245668, 8.0797739], width: 15, surface: 'asphalt' },
+  { id: 'emmen', name: 'Flugplatz Emmen', a: [47.100065, 8.3137977], b: [47.0843062, 8.2959582], width: 40, surface: 'asphalt' },
+  { id: 'buochs', name: 'Flugplatz Buochs', a: [46.9707293, 8.3857998], b: [46.9780326, 8.4080514], width: 40, surface: 'asphalt' },
+  { id: 'alpnach', name: 'Flugplatz Alpnach', a: [46.9362254, 8.2818291], b: [46.9494133, 8.2858486], width: 40, surface: 'asphalt' },
+  { id: 'kaegiswil', name: 'Flugplatz Kägiswil', a: [46.9040482, 8.2507349], b: [46.9109355, 8.2557484], width: 20, surface: 'asphalt' },
+  { id: 'wangen', name: 'Flugplatz Wangen-Lachen', a: [47.205285, 8.8705832], b: [47.2044024, 8.8641413], width: 18, surface: 'asphalt', fixed: true },
+  { id: 'pfaffnau', name: 'Heliport Pfaffnau', pad: [47.2352, 7.90997] },
+  { id: 'schindellegi', name: 'Heliport Schindellegi', pad: [47.1704571, 8.7136814] },
+  { id: 'erstfeld', name: 'Heliport Erstfeld', pad: [46.8341946, 8.6391918] },
 ];
 
 // ------------------------------------------------------------ GeoTIFF
@@ -168,8 +189,10 @@ async function openTiff() {
     }));
     return out;
   }
+  sample.forget = () => cache.clear();
+  return sample;
   /** Höhen auf einem Raster mit `cell` m, erster Punkt bei e/n. */
-  return async function sample(e, n, cell, w, h) {
+  async function sample(e, n, cell, w, h) {
     if (cell === 2 * BASE) {
       // keine Fassung 1:2 in der Datei: gewichtetes Mittel aus 3 × 3 Punkten
       const W = 2 * w + 1, fine = await sample(e - BASE, n + BASE, BASE, W, 2 * h + 1), out = new Float32Array(w * h);
@@ -189,8 +212,54 @@ async function openTiff() {
         out[r * w + c] = (src[i] * (1 - u) + src[i + 1] * u) * (1 - v) + (src[i + s] * (1 - u) + src[i + s + 1] * u) * v;
       }
     return out;
-  };
+  }
 }
+
+/** WGS84 → LV95 (Näherung von swisstopo, besser als 1 m) → lokal */
+function local([lat, lon]) {
+  const f = (lat * 3600 - 169028.66) / 10000, l = (lon * 3600 - 26782.5) / 10000;
+  const e = 2600072.37 + 211455.93 * l - 10938.51 * l * f - 0.36 * l * f * f - 44.54 * l ** 3;
+  const n = 1200147.07 + 308807.95 * f + 3745.25 * l * l + 76.63 * f * f - 194.56 * l * l * f + 119.79 * f ** 3;
+  return { x: e - ORIGIN.e, z: ORIGIN.n - n };
+}
+
+// ------------------------------------------------------------ OpenStreetMap
+
+async function overpass(name, query) {
+  const file = join(ROOT, 'data-src/osm', name);
+  if (!existsSync(file)) {
+    mkdirSync(dirname(file), { recursive: true });
+    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'user-agent': 'terrain-import' }, body: new URLSearchParams({ data: query }) });
+    if (!res.ok) throw new Error(`Overpass: HTTP ${res.status}`);
+    const text = await res.text(), got = JSON.parse(text);
+    if (got.remark || !got.elements.length) throw new Error(`Overpass: ${got.remark ?? 'keine Daten'}`);
+    writeFileSync(file, text);
+  }
+  /** pro Fläche ihre Linien in lokalen Metern; für «ungerade = innen» müssen die Ringe nicht zusammengesetzt werden */
+  return JSON.parse(readFileSync(file, 'utf8')).elements.map((el) => (el.type === 'way' ? [el.geometry] : el.members.filter((m) => m.type === 'way' && m.geometry).map((m) => m.geometry)).map((g) => g.filter(Boolean).map(({ lat, lon }) => local([lat, lon]))));
+}
+/** Rasterpunkte in mindestens einer der Flächen, Zeile für Zeile; g: { e, n, cell, w, h } */
+function maskOf(areas, g) {
+  const mask = new Uint8Array(g.w * g.h), x0 = g.e - ORIGIN.e, z0 = ORIGIN.n - g.n;
+  for (const lines of areas) {
+    const rows = new Map();
+    for (const line of lines)
+      for (let i = 1; i < line.length; i++) {
+        const [a, b] = line[i - 1].z < line[i].z ? [line[i - 1], line[i]] : [line[i], line[i - 1]];
+        for (let r = Math.max(0, Math.ceil((a.z - z0) / g.cell)); r < g.h && z0 + r * g.cell < b.z; r++) {
+          if (!rows.has(r)) rows.set(r, []);
+          rows.get(r).push((a.x + ((z0 + r * g.cell - a.z) / (b.z - a.z)) * (b.x - a.x) - x0) / g.cell);
+        }
+      }
+    for (const [r, xs] of rows) {
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) for (let c = Math.max(0, Math.ceil(xs[k])); c < g.w && c < xs[k + 1]; c++) mask[r * g.w + c] = 1;
+    }
+  }
+  return mask;
+}
+const cantons = await overpass('cantons.json', '[out:json][timeout:90];rel[boundary=administrative][admin_level=4]["ISO3166-2"~"^CH-(LU|SZ|UR|NW|OW|ZG)$"];out geom;');
+const rivers = await overpass('rivers.json', '[out:json][timeout:150][bbox:46.55,7.8,47.43,9.05];(wr[natural=water][water~"^(river|canal)$"];wr[waterway=riverbank];);out geom qt;');
 
 // ------------------------------------------------------------ Raster aller Stufen
 
@@ -202,27 +271,73 @@ for (const l of LEVELS) {
   const w = l.nx * CELLS + 3, h = l.ny * CELLS + 3;
   const e = RASTER.e + (l.x0 * CELLS - 1) * l.cell, n = RASTER.n - (l.y0 * CELLS - 1) * l.cell;
   grids.push({ ...l, w, h, e, n, a: await sample(e, n, l.cell, w, h) });
+  sample.forget();
+}
+
+// ------------------------------------------------------------ Welche feinen Kacheln es gibt
+
+{
+  const [fine, mid] = grids, inside = maskOf(cantons, { ...mid, cell: 160, w: mid.nx * 32 + 1, h: mid.ny * 32 + 1, e: mid.e + 20, n: mid.n - 20 });
+  const near = [...PLACES, ...RUNWAYS.map(({ a, b, pad }) => { const p = local(pad ?? a), q = local(pad ?? b); return [ORIGIN.e + (p.x + q.x) / 2, ORIGIN.n - (p.z + q.z) / 2]; })];
+  fine.has = Array.from({ length: fine.nx * fine.ny }, (_, i) => {
+    const tx = i % fine.nx, ty = Math.floor(i / fine.nx), x = tx + fine.x0, y = ty + fine.y0;
+    if (x >= CORE.x0 && x < CORE.x1 && y >= CORE.y0 && y < CORE.y1) return true;
+    // höchstens 3 km neben einem Platz
+    const e0 = RASTER.e + x * 2560, n0 = RASTER.n - y * 2560;
+    if (near.some(([e, n]) => Math.hypot(Math.max(e0 - e, 0, e - e0 - 2560), Math.max(n - n0, 0, n0 - 2560 - n)) < 1800)) return true;
+    // Talboden: tief gelegen und nicht steil
+    let low = 0, all = 0;
+    for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
+      if (!inside[(ty * 16 + r) * (mid.nx * 32 + 1) + tx * 16 + c]) continue;
+      const j = (ty * CELLS + r * 16 + 9) * fine.w + tx * CELLS + c * 16 + 9, h = fine.a[j], slope = Math.hypot(fine.a[j + 4] - fine.a[j - 4], fine.a[j + 4 * fine.w] - fine.a[j - 4 * fine.w]) / 80;
+      all++;
+      if (h < VALLEY && slope < 0.14) low++;
+    }
+    return all > 40 && low > 64;
+  });
+  mid.has = Array.from({ length: mid.nx * mid.ny }, (_, i) => {
+    const tx = i % mid.nx, ty = Math.floor(i / mid.nx);
+    for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) if (fine.has[(ty * 2 + j) * fine.nx + tx * 2 + k]) return true;
+    let all = 0;
+    for (let r = 0; r <= 32; r++) for (let c = 0; c <= 32; c++) all += inside[(ty * 32 + r) * (mid.nx * 32 + 1) + tx * 32 + c];
+    return all > 60;
+  });
+  for (const g of [fine, mid]) {
+    console.log(`${g.cell} m: ${g.has.filter(Boolean).length} Kacheln`);
+    for (let y = 0; y < g.ny; y++) console.log(g.has.slice(y * g.nx, y * g.nx + g.nx).map((v) => (v ? '#' : '·')).join(''));
+  }
+  if (process.argv.includes('--plan')) process.exit(0);
 }
 const bilinear = (g, e, n) => {
   const fc = Math.min(g.w - 1.001, Math.max(0, (e - g.e) / g.cell)), fr = Math.min(g.h - 1.001, Math.max(0, (g.n - n) / g.cell)), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, i = r * g.w + c;
   return (g.a[i] * (1 - u) + g.a[i + 1] * u) * (1 - v) + (g.a[i + g.w] * (1 - u) + g.a[i + g.w + 1] * u) * v;
 };
-// Am Rand ihres Gebiets gleitet jede Stufe in die nächste mit grösserem Gebiet über, sonst gäbe es dort eine Kante.
+// Am Rand ihres Gebiets und vor jeder Lücke gleitet eine Stufe in die nächste über, sonst gäbe es dort eine Kante.
 for (let k = LEVELS.length - 2; k >= 0; k--) {
-  const g = grids[k], next = grids.slice(k + 1).find((o) => o.nx * o.cell > g.nx * g.cell);
-  for (let r = 0; r < g.h; r++)
-    for (let c = 0; c < g.w; c++) {
-      const d = Math.min(c - 1, r - 1, g.w - 2 - c, g.h - 2 - r);
-      if (d >= FADE) continue;
-      const t = Math.max(0, d / FADE), s = t * t * (3 - 2 * t), i = r * g.w + c;
-      g.a[i] = bilinear(next, g.e + c * g.cell, g.n - r * g.cell) * (1 - s) + g.a[i] * s;
+  const g = grids[k], next = grids[k + 1], there = (x, y) => x >= 0 && y >= 0 && x < g.nx && y < g.ny && (!g.has || g.has[y * g.nx + x]);
+  for (let ty = -1; ty <= g.ny; ty++)
+    for (let tx = -1; tx <= g.nx; tx++) {
+      if (there(tx, ty)) continue;
+      // Lücke mit einem Saum von FADE Zellen: der kleinste Abstand zu einer Lücke zählt
+      for (let r = Math.max(0, ty * CELLS + 1 - FADE); r < Math.min(g.h, (ty + 1) * CELLS + 2 + FADE); r++)
+        for (let c = Math.max(0, tx * CELLS + 1 - FADE); c < Math.min(g.w, (tx + 1) * CELLS + 2 + FADE); c++) {
+          const d = Math.max(tx * CELLS + 1 - c, c - (tx + 1) * CELLS - 1, ty * CELLS + 1 - r, r - (ty + 1) * CELLS - 1, 0), i = r * g.w + c;
+          g.gap ??= new Uint8Array(g.w * g.h).fill(FADE);
+          if (d < g.gap[i]) g.gap[i] = d;
+        }
     }
+  for (let i = 0; i < g.gap.length; i++) {
+    if (g.gap[i] >= FADE) continue;
+    const t = g.gap[i] / FADE, f = t * t * (3 - 2 * t), r = Math.floor(i / g.w), c = i % g.w;
+    g.a[i] = bilinear(next, g.e + c * g.cell, g.n - r * g.cell) * (1 - f) + g.a[i] * f;
+  }
+  delete g.gap;
 }
 
 // ------------------------------------------------------------ Seen: grosse, völlig ebene Flächen
 
 const far = grids.at(-1), LC = 40, lw = far.nx * CELLS * 4 + 3, lh = far.ny * CELLS * 4 + 3, le = RASTER.e - LC, ln = RASTER.n + LC;
-const lakeGrid = await sample(le, ln, LC, lw, lh), lakeId = new Uint8Array(lw * lh), lakes = [];
+const lakeGrid = await sample(le, ln, LC, lw, lh), lakeId = new Uint16Array(lw * lh), lakes = [];
 const flat = (i) => Math.abs(lakeGrid[i] - lakeGrid[i + 1]) < 0.02 && Math.abs(lakeGrid[i] - lakeGrid[i + lw]) < 0.02;
 const seen = new Uint8Array(lw * lh);
 for (let s = 0; s < lw * (lh - 1) - 1; s++) {
@@ -239,7 +354,7 @@ for (let s = 0; s < lw * (lh - 1) - 1; s++) {
     }
   if (list.length * LC * LC < 250_000) continue;
   lakes.push({ level: Math.round(h0 * 100) / 100, area: Math.round((list.length * LC * LC) / 1e4) / 100 });
-  if (lakes.length > 250) throw new Error('Zu viele Seen');
+  if (lakes.length > 1000) throw new Error('Zu viele Seen');
   for (const j of list) lakeId[j] = lakes.length;
 }
 const lakeAt = (e, n, reach) => {
@@ -262,47 +377,6 @@ for (const [name, [e, n]] of Object.entries(LAKE_NAMES)) {
   else console.warn(`${name}: kein See gefunden`);
 }
 
-/** WGS84 → LV95 (Näherung von swisstopo, besser als 1 m) → lokal */
-function local([lat, lon]) {
-  const f = (lat * 3600 - 169028.66) / 10000, l = (lon * 3600 - 26782.5) / 10000;
-  const e = 2600072.37 + 211455.93 * l - 10938.51 * l * f - 0.36 * l * f * f - 44.54 * l ** 3;
-  const n = 1200147.07 + 308807.95 * f + 3745.25 * l * l + 76.63 * f * f - 194.56 * l * l * f + 119.79 * f ** 3;
-  return { x: e - ORIGIN.e, z: ORIGIN.n - n };
-}
-
-// ------------------------------------------------------------ Flüsse: Flächen aus OpenStreetMap, nur in den feinen Stufen
-
-const RIVERS = join(ROOT, 'data-src/osm/rivers.json');
-if (!existsSync(RIVERS)) {
-  mkdirSync(dirname(RIVERS), { recursive: true });
-  const data = '[out:json][timeout:150][bbox:46.55,7.8,47.43,9.05];(wr[natural=water][water~"^(river|canal)$"];wr[waterway=riverbank];);out geom qt;';
-  const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'user-agent': 'terrain-import' }, body: new URLSearchParams({ data }) });
-  if (!res.ok) throw new Error(`Overpass: HTTP ${res.status}`);
-  const text = await res.text(), got = JSON.parse(text);
-  if (got.remark || !got.elements.length) throw new Error(`Overpass: ${got.remark ?? 'keine Daten'}`);
-  writeFileSync(RIVERS, text);
-}
-const rivers = JSON.parse(readFileSync(RIVERS, 'utf8')).elements.map((el) => (el.type === 'way' ? [el.geometry] : el.members.filter((m) => m.type === 'way' && m.geometry).map((m) => m.geometry)).map((g) => g.filter(Boolean).map(({ lat, lon }) => local([lat, lon]))));
-/** Rasterpunkte in einer Flussfläche (Regel «ungerade = innen», Zeile für Zeile) */
-function riverMask(g) {
-  const mask = new Uint8Array(g.w * g.h), x0 = g.e - ORIGIN.e, z0 = ORIGIN.n - g.n;
-  for (const lines of rivers) {
-    const rows = new Map();
-    for (const line of lines)
-      for (let i = 1; i < line.length; i++) {
-        const [a, b] = line[i - 1].z < line[i].z ? [line[i - 1], line[i]] : [line[i], line[i - 1]];
-        for (let r = Math.max(0, Math.ceil((a.z - z0) / g.cell)); r < g.h && z0 + r * g.cell < b.z; r++) {
-          if (!rows.has(r)) rows.set(r, []);
-          rows.get(r).push((a.x + ((z0 + r * g.cell - a.z) / (b.z - a.z)) * (b.x - a.x) - x0) / g.cell);
-        }
-      }
-    for (const [r, xs] of rows) {
-      xs.sort((p, q) => p - q);
-      for (let k = 0; k + 1 < xs.length; k += 2) for (let c = Math.max(0, Math.ceil(xs[k])); c < g.w && c < xs[k + 1]; c++) mask[r * g.w + c] = 1;
-    }
-  }
-  return mask;
-}
 
 // ------------------------------------------------------------ Kacheln
 
@@ -310,10 +384,14 @@ rmSync(OUT, { recursive: true, force: true });
 const N = CELLS + 3, levels = [];
 let total = 0;
 for (const g of grids) {
-  const files = [], river = g.cell < 40 ? riverMask(g) : null;
+  const files = [], river = g.cell < 40 ? maskOf(rivers, g) : null;
   mkdirSync(join(OUT, String(g.cell)), { recursive: true });
   for (let ty = 0; ty < g.ny; ty++)
     for (let tx = 0; tx < g.nx; tx++) {
+      if (g.has && !g.has[ty * g.nx + tx]) {
+        files.push('');
+        continue;
+      }
       const buf = Buffer.alloc(N * N * 2 + Math.ceil((N * N) / 8));
       for (let r = 0, i = 0; r < N; r++) {
         let left = 0;
@@ -337,22 +415,43 @@ for (const g of grids) {
 
 // ------------------------------------------------------------ Pisten: Parabel durch das natürliche Gelände
 
-const runways = RUNWAYS.map(({ id, name, a, b, length, width }) => {
-  const p = local(a), q = local(b), x = (p.x + q.x) / 2, z = (p.z + q.z) / 2, heading = Math.atan2(q.x - p.x, p.z - q.z), m = 61;
+const ground = (x, z) => bilinear(grids[0], ORIGIN.e + x, ORIGIN.n - z), round = (v) => Math.round(v * 1000) / 1000;
+/** Wie weit der Gleitweg (3°) über dem Gelände bleibt, bis 6 km vor der Piste (m); darunter hilft auch das Gelände danach. */
+function clearance(x, z, heading, length) {
+  let least = Infinity;
+  const h = ground(x - Math.sin(heading) * (length / 2), z + Math.cos(heading) * (length / 2));
+  for (let d = 300; d < 6000; d += 50) for (const side of [-0.06, 0, 0.06]) {
+    const a = length / 2 + d, px = x - Math.sin(heading + side) * a, pz = z + Math.cos(heading + side) * a;
+    least = Math.min(least, h + d * 0.0524 - ground(px, pz));
+  }
+  return least;
+}
+const runways = RUNWAYS.map(({ id, name, a, b, pad, width = 30, surface = 'pad', fixed, ...o }) => {
+  if (pad) {
+    const { x, z } = local(pad);
+    return { id, name, x: round(x), z: round(z), heading: 0, length: 30, width: 30, surface, profile: [round(ground(x, z)), 0, 0] };
+  }
+  const p = local(a), q = local(b), x = (p.x + q.x) / 2, z = (p.z + q.z) / 2, length = o.length ?? Math.round(Math.hypot(q.x - p.x, q.z - p.z) / 10) * 10, m = 61;
+  let heading = Math.atan2(q.x - p.x, p.z - q.z);
+  if (!fixed) {
+    const there = clearance(x, z, heading, length), back = clearance(x, z, heading + Math.PI, length);
+    console.log(`${name}: ${length} m, Anflug ${Math.round(((heading * 180) / Math.PI + 360) % 360)}° ${there.toFixed(0)} m frei, Gegenrichtung ${back.toFixed(0)} m`);
+    if (back > there) heading += heading > 0 ? -Math.PI : Math.PI;
+  }
   let s2 = 0, s4 = 0, h0 = 0, h1 = 0, h2 = 0;
   for (let i = 0; i < m; i++) {
-    const t = (2 * i) / (m - 1) - 1, d = (t * length) / 2, h = bilinear(grids[0], ORIGIN.e + x + Math.sin(heading) * d, ORIGIN.n - z + Math.cos(heading) * d);
+    const t = (2 * i) / (m - 1) - 1, d = (t * length) / 2, h = ground(x + Math.sin(heading) * d, z - Math.cos(heading) * d);
     s2 += t * t;
     s4 += t ** 4;
     h0 += h;
     h1 += h * t;
     h2 += h * t * t;
   }
-  const c = (h2 - (h0 * s2) / m) / (s4 - (s2 * s2) / m), r = (v) => Math.round(v * 1000) / 1000;
-  return { id, name, x: r(x), z: r(z), heading: Math.round(heading * 1e6) / 1e6, length, width, profile: [(h0 - c * s2) / m, h1 / s2, c].map(r) };
+  const c = (h2 - (h0 * s2) / m) / (s4 - (s2 * s2) / m);
+  return { id, name, x: round(x), z: round(z), heading: Math.round(heading * 1e6) / 1e6, length, width, surface, profile: [(h0 - c * s2) / m, h1 / s2, c].map(round) };
 });
 
 const index = { source: 'swissALTIRegio © swisstopo', origin: ORIGIN, raster: { x: RASTER.e - ORIGIN.e, z: ORIGIN.n - RASTER.n }, cells: CELLS, lakes: lakes.filter((l) => l.name), runways, levels };
 writeFileSync(join(OUT, 'index.json'), JSON.stringify(index, null, 1) + '\n');
-console.log(`${levels.map((l) => `${l.files.length} × ${l.cell} m`).join(', ')}: ${(total / 1e6).toFixed(2)} MB, ${lakes.length} Seen`);
+console.log(`${levels.map((l) => `${l.files.filter(Boolean).length} × ${l.cell} m`).join(', ')}: ${(total / 1e6).toFixed(2)} MB, ${lakes.length} Seen`);
 console.table(lakes.sort((a, b) => b.area - a.area).slice(0, 24));

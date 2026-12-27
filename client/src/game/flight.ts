@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aircraftById, aircraftFor, FlightSim, ROPE, TaskRun, taskWind, weatherById, type CrashCause, type FlightMode, type Logbook, type PlayerInput, NO_INPUT, type Task, type TaskResult, type Vec3, type Weather } from '@spidi-flight/shared';
+import { aircraftById, aircraftFor, FlightSim, ROPE, runwayFor, TaskRun, taskWind, weatherById, type CrashCause, type FlightMode, type Logbook, type PlayerInput, NO_INPUT, type Task, type TaskResult, type Vec3, type Weather } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FlightCamera } from '../camera/flightCamera';
 import { ALL_DEVICES, FlightInput, type DeviceSlot } from '../input/input';
@@ -149,7 +149,7 @@ export class Flight {
     [this.world, this.prefs, this.map, this.root, this.task, this.results, this.calls, this.player] = [world, prefs, o.map, o.root, task, o.results, o.calls, player ?? null];
     this.cam = prefs.camera;
     const spec = aircraftFor(task, prefs.aircraft), air = weatherById(o.weather ?? 'fair'), { field, runways } = world.terrain;
-    const home = task?.runway ?? prefs.start, runway = runways.find((r) => r.spec.id === home) ?? runways[0];
+    const home = task?.runway ?? prefs.start, runway = runwayFor(runways, home, !!spec.rotor);
     this.sim = new FlightSim(spec, prefs.mode, task?.start ?? (prefs.start === 'air' ? 'air' : 'runway'), field, runway, task ? taskWind(task, runway) : air.wind, player?.place ?? player?.nr, task ? !!task.weather : air.id !== 'fair');
     this.input = new FlightInput(prefs, player?.slot ?? ALL_DEVICES, o.touch);
     this.input.winch = spec.rotor !== undefined;
