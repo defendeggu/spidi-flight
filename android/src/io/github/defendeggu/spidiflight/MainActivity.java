@@ -158,6 +158,7 @@ public class MainActivity extends Activity {
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             // out of memory: start again instead of being closed by the system
+            Log.w("SpidiFlight", "Seite beendet, " + (detail.didCrash() ? "Absturz" : "vom System"));
             recreate();
             return true;
         }
