@@ -236,7 +236,7 @@ Der Militärflugplatz Emmen liegt ebenfalls im Kern. Er erscheint als Landschaft
 
 **Quelle**: swissALTIRegio von swisstopo. Das Modell hat 10 m Maschenweite, reicht mindestens 100 km über die Landesgrenze hinaus und deckt damit alle drei Zonen aus einem Datensatz ab. Es ist kostenlos als GeoTIFF erhältlich.
 
-**Ausnahme**: Rund um die beiden Pisten je 2 × 2 km aus swissALTI3D mit 2 m Raster. Bei 10 m wäre die Piste sonst wellig. Die Piste selbst wird zusätzlich geglättet und weich ins Gelände eingeblendet.
+**Ausnahme**: Die Pisten werden geglättet (Parabel durch das natürliche Gelände) und weich eingeblendet. Damit genügt vorerst das 10-m-Raster. swissALTI3D mit 2 m rund um die Pisten kommt nur, falls es beim Probefliegen stört.
 
 **Ablauf**, einmalig auf dem Entwicklungsrechner:
 
@@ -250,6 +250,7 @@ scripts/import-terrain.mjs
   → client/public/terrain/<stufe>/<x>_<y>.bin + index.json
 ```
 
+- **Gemessen in M0**: 15 × 15 km (36 Kacheln mit 10 m, 9 mit 20 m) ergeben komprimiert 2,3 MB, rund 50 KB pro Kachel. Hochgerechnet auf alle Zonen sind das 11 bis 15 MB.
 - Eine Kachel hat unkomprimiert 132 KB. Mit rund 215 Kacheln ergibt das **etwa 28 MB**, komprimiert weniger. Den echten Wert misst M0.
 - Der Prozess ist wiederholbar: gleiche Eingabe, gleiche Dateien.
 - Das Spiel lädt zur Laufzeit **nichts aus dem Internet**, nur vom eigenen Server.
@@ -441,7 +442,7 @@ Jeder Meilenstein ist ein eigener Pull Request mit Tests und Eintrag im `CHANGEL
 | M8 | 1.2.0 | Segelflug, Rundflug, Wetter |
 
 ### M0 – Gerüst und Geländeprobe (0.1.0)
-Struktur aus Spidi Ski kopiert und umbenannt. Netzwerk, Rangliste, Profile und Apps kommen erst in M5/M6 dazu. `import-terrain.mjs` für ein Gebiet von 10 × 10 km westlich um Buttwil (LV95 E 2657–2667, N 1231–1241), damit der Hallwilersee fast ganz darin liegt. Einfache Ansicht mit freier Kamera.
+Struktur aus Spidi Ski kopiert und umbenannt. Netzwerk, Rangliste, Profile und Apps kommen erst in M5/M6 dazu. `import-terrain.mjs` für ein Gebiet von 15 × 15 km (LV95 E 2657,0–2672,4, N 1225,9–1241,2). Darin liegen Buttwil, Beromünster, der Hallwilersee und fast der ganze Baldeggersee. Einfache Ansicht mit freier Kamera.
 **Abnahme**: `docker compose up -d --build` zeigt das Menü auf :8093. Das Gelände ist erkennbar der Lindenberg mit dem Hallwilersee. Stichproben stimmen mit der Landeskarte überein. Grösse der Kacheln ist gemessen und in 5.3 nachgetragen. CI grün.
 
 ### M1 – Prototyp (0.2.0)
