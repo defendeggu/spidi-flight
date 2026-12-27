@@ -3,6 +3,7 @@ import { assist, type PlayerInput } from '../flight/assist';
 import { hoverPower, isHeli } from '../flight/heli';
 import { airData, density, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
 import { TUNING as T } from '../flight/tuning';
+import { airAt } from '../flight/weather';
 import { clamp, copy3, quatFromAttitude, rotate, vec3, type Vec3 } from '../math';
 import type { HeightField } from '../terrain/heightField';
 import { packInput, unpackInput } from './input';
@@ -42,7 +43,7 @@ export function startState(s: AircraftSpec, place: StartPlace, field: HeightFiel
   const [main, , free] = s.wheels, sit = Math.atan2(free.y - main.y, free.z - main.z);
   const q = quatFromAttitude(runway.spec.heading, slope + (free.z > main.z ? sit : -Math.atan2(free.y - main.y, main.z - free.z)));
   const low = Math.min(...s.wheels.map((w) => rotate(q, w).y));
-  return { ...base, pos: vec3(p.x, y - low - T.strutSag, p.z), vel: vec3(), q, power: 0, onGround: true };
+  return { ...base, pos: vec3(p.x, y - low - T.strutSag, p.z), vel: vec3(), q, power: 0, onGround: true, ...(s.glider && { tow: true }) };
 }
 
 /** One aircraft with its player: deterministic, 60 steps per second. */
@@ -61,7 +62,7 @@ export class FlightSim {
   turned = 1e9;
   readonly env: Env;
 
-  constructor(readonly spec: AircraftSpec, readonly mode: FlightMode, readonly place: StartPlace, readonly field: HeightField, readonly runway: Runway, wind: Vec3 = vec3(), readonly nr = 0) {
+  constructor(readonly spec: AircraftSpec, readonly mode: FlightMode, readonly place: StartPlace, readonly field: HeightField, readonly runway: Runway, private wind: Vec3 = vec3(), readonly nr = 0, private flow = false) {
     this.env = { field, wind };
     this.state = this.prev = startState(spec, place, field, runway, nr);
     this.restart();
@@ -81,20 +82,30 @@ export class FlightSim {
     return { ...s, pos: copy3(s.pos), vel: copy3(s.vel), q: { ...s.q }, rate: copy3(s.rate) };
   }
 
+  /** The air at this place: with `flow` the wind follows the mountains. */
+  private blow() {
+    if (this.flow) this.env.wind = airAt(this.field, this.wind, this.state.pos);
+  }
+
   /** Flies with the rounded inputs (sim/input.ts) and keeps them: the same log always gives the same flight. */
   step(wanted: PlayerInput) {
     const packed = packInput(wanted), input = unpackInput(packed);
     if (this.log.length < LOG_MAX) this.log.push(packed);
+    // the assistant feels the air of this tick
+    this.blow();
     if (this.mode === 'easy') this.fly(assist(this.state, this.spec, this.env, input));
     else {
       const heli = isHeli(this.spec);
-      this.throttle = input.boost && !heli ? 1 : clamp(this.throttle + input.gas * 0.6 / 60, 0, 1);
+      // the tow plane has no lever: it pulls as soon as the glider is ready
+      if (this.spec.glider) this.throttle = this.state.tow && (!this.state.onGround || input.gas > 0.1 || input.boost || this.throttle > 0) ? 1 : 0;
+      else this.throttle = input.boost && !heli ? 1 : clamp(this.throttle + input.gas * 0.6 / 60, 0, 1);
       this.fly({ roll: input.roll, pitch: input.pitch, yaw: input.yaw, throttle: this.throttle, flaps: heli ? Number(input.boost) : input.flaps / 2, brake: input.brake });
     }
   }
 
   /** One tick with these rudders (players come through `step`). */
   fly(controls: Controls) {
+    this.blow();
     this.prev = this.copy();
     this.tick++;
     this.turned++;

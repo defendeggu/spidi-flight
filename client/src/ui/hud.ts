@@ -1,4 +1,4 @@
-import { attitude, EDGE_WARN, GLIDE_END, ROPE, runwayAhead, timed, type FlightSim, type Runway, type TaskRun, type Vec3 } from '@spidi-flight/shared';
+import { attitude, EDGE_WARN, GLIDE_END, ROPE, runwayAhead, timed, type FlightSim, type Runway, type Task, type TaskRun, type Vec3 } from '@spidi-flight/shared';
 import type { FlightInput } from '../input/input';
 import { Cockpit } from './cockpit';
 import { html, setHtml } from './html';
@@ -15,6 +15,8 @@ export function units(kind: Prefs['units']) {
 
 /** 83.4 s → 1:23.4 */
 export const clock = (ticks: number) => `${Math.floor(ticks / 3600)}:${((ticks % 3600) / 60).toFixed(1).padStart(4, '0')}`;
+/** Points of a landing, or how far a glider got. */
+export const scoreText = (t: Task, points: number) => (t.soar ? `${(points / 10).toFixed(1)} km` : `${points} Punkte`);
 /** white lights of the glide path above these angles (rad) */
 const PAPI = [3.1, 3.7, 4.3, 5].map((d) => (d * Math.PI) / 180);
 

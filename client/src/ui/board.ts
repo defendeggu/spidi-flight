@@ -2,7 +2,7 @@ import { AIRCRAFT, fits, ranked, timed, type BoardEntry, type FlightMode } from 
 import { fetchGhost, fetchRanking } from '../net/api';
 import type { App } from './app';
 import { html } from './html';
-import { clock } from './hud';
+import { clock, scoreText } from './hud';
 
 const swiss = (iso: string) => iso.split('-').reverse().join('.');
 
@@ -14,12 +14,12 @@ export function showBoard(app: App, taskId = 'lake', aircraft = app.prefs.aircra
   /** the keyboard stays in the row where something was chosen */
   const on = (row: string, chosen: boolean) => html`class="${chosen ? 'on' : ''}" ${chosen && row === touched && html`autofocus`}`;
   const render = (list: BoardEntry[] | null, error = '') => app.show('board', html`<div class="panel wide"><h2>Rangliste</h2>
-    <div class="toggle"><span>Aufgabe</span>${tasks.map((t) => html`<button data-a="which" data-id="${t.id}" ${on('which', t === task)}>${t.kind === 'landing' ? 'Landung ' : t.rescue ? 'Rettung ' : ''}${t.name}</button>`)}</div>
+    <div class="toggle"><span>Aufgabe</span>${tasks.map((t) => html`<button data-a="which" data-id="${t.id}" ${on('which', t === task)}>${t.kind === 'landing' ? 'Landung ' : t.rescue ? 'Rettung ' : t.soar ? 'Segelflug ' : ''}${t.name}</button>`)}</div>
     <div class="toggle"><span>Flugzeug</span>${planes.map((a) => html`<button data-a="plane" data-id="${a.id}" ${on('plane', a.id === aircraft)}>${a.name}</button>`)}</div>
     <div class="toggle"><span>Steuerung</span>${([['easy', 'Einfach'], ['pilot', 'Pilot']] as const).map(([m, name]) => html`<button data-a="how" data-id="${m}" ${on('how', m === mode)}>${name}</button>`)}</div>
     ${error && html`<p class="error">${error}</p>`}
     <div class="board">${!list ? !error && html`<p class="hint">Lade …</p>` : !list.length ? html`<p>Noch keine Einträge. Flieg die Aufgabe mit einem Profil!</p>`
-      : html`<table class="score">${list.map((e, i) => html`<tr><td>${i + 1}. ${e.name}</td><td>${rings ? clock(e.ticks) : `${e.points} Punkte`}</td><td>${e.missed ? `${e.missed} verfehlt` : ''}</td><td>${swiss(e.date)}</td><td>${rings && e.ghost && html`<button data-a="ghost" data-id="${e.id}">Herausfordern</button>`}</td></tr>`)}</table>`}</div>
+      : html`<table class="score">${list.map((e, i) => html`<tr><td>${i + 1}. ${e.name}</td><td>${rings ? clock(e.ticks) : scoreText(task, e.points)}</td><td>${e.missed ? `${e.missed} verfehlt` : ''}</td><td>${swiss(e.date)}</td><td>${rings && e.ghost && html`<button data-a="ghost" data-id="${e.id}">Herausfordern</button>`}</td></tr>`)}</table>`}</div>
     <div class="row"><button data-a="back">Zurück</button><span class="hint">Jedes Ergebnis hat der Server nachgeflogen.</span></div></div>`, {
     which: (id) => go('which', id),
     plane: (id) => go('plane', task.id, id),

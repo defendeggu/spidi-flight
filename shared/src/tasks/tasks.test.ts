@@ -43,7 +43,7 @@ describe('rings', () => {
 });
 
 describe('the bot solves every task', () => {
-  it.each(tasks.filter((t) => fits(t, TRAINER)).flatMap((t) => t.modes.map((m) => [t.id, m, t] as const)))('%s, %s', (_, mode, t) => {
+  it.each(tasks.filter((t) => fits(t, TRAINER) && !t.tour).flatMap((t) => t.modes.map((m) => [t.id, m, t] as const)))('%s, %s', (_, mode, t) => {
     for (const s of PLANES) for (const fast of t.kind === 'rings' ? [false, true] : [false]) {
       const run = start(t, s, mode), bot = new TaskBot(run, fast);
       while (!run.over && run.ticks < 400 * 60) bot.step();

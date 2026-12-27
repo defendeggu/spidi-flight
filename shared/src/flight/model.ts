@@ -45,6 +45,8 @@ export interface FlightState {
   touchdown: number;
   /** ticks in the air since the last contact */
   airTicks: number;
+  /** glider: hangs on the tow plane */
+  tow?: boolean;
 }
 
 export interface Air {
@@ -101,6 +103,7 @@ export interface Env {
 export function stepFlight(st: FlightState, c: Controls, s: AircraftSpec, env: Env, gentle: boolean) {
   if (st.crashed) return;
   if (isHeli(s)) return stepHeli(st, c, s, env, gentle);
+  if (s.glider) holdTow(st, c, s, env.field);
   const h = DT / SUB, { field, wind } = env;
   st.power += (clamp(c.throttle, 0, 1) - st.power) * Math.min(1, T.throttleLag * DT);
   st.flaps += clamp(clamp(c.flaps, 0, 1) - st.flaps, -T.flapSpeed * DT, T.flapSpeed * DT);
@@ -127,6 +130,13 @@ export function stepFlight(st: FlightState, c: Controls, s: AircraftSpec, env: E
       if (hit) return crash(st, hit);
     }
   }
+}
+
+/** The rope lets go high enough or with the brake; standing on a runway the glider is hooked up again. */
+function holdTow(st: FlightState, c: Controls, s: AircraftSpec, field: HeightField) {
+  const { x, y, z } = st.pos;
+  if (st.tow && !st.onGround && (c.brake || y + s.wheels[0].y - field.heightAt(x, z) > T.towHeight)) st.tow = false;
+  else if (!st.tow && st.onGround && Math.hypot(st.vel.x, st.vel.z) < 0.5 && field.runways.some((r) => r.contains(x, z, 0))) st.tow = true;
 }
 
 /** «Einfach»: the aircraft is led around the tower, and pushed away if it still gets too close. */
@@ -170,7 +180,7 @@ function substep(st: FlightState, c: Controls, s: AircraftSpec, field: HeightFie
     f.y += d.y * k;
     f.z += d.z * k;
   };
-  add(nose, thrust(s, speed, st.power));
+  if (!s.glider || st.tow) add(nose, thrust(s, speed, st.power));
   if (speed > 0.5) {
     const v = vec3((st.vel.x - wind.x) / speed, (st.vel.y - wind.y) / speed, (st.vel.z - wind.z) / speed);
     const cl = liftCoefficient(s, alpha, st.flaps), brake = c.brake ? T.airbrakeDrag : 0;

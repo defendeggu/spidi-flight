@@ -6,8 +6,12 @@ import { TOWER } from '../terrain/landuse';
 import { GLIDE, GLIDE_END } from '../flight/assist';
 import type { RescuePlan } from './rescue';
 import { ringsAlong, type Ring } from './rings';
+import type { Sight } from './sights';
+import type { SoarPlan } from './soar';
+import { weatherById, type Weather } from '../flight/weather';
+import { GLIDER, HELICOPTER } from '../aircraft/index';
 
-export type TaskKind = 'lesson' | 'rings' | 'landing' | 'rescue';
+export type TaskKind = 'lesson' | 'rings' | 'landing' | 'rescue' | 'soar' | 'tour';
 
 export interface Task {
   id: string;
@@ -23,6 +27,12 @@ export interface Task {
   land: boolean;
   /** only for the helicopter */
   rescue?: RescuePlan;
+  /** only for the glider */
+  soar?: SoarPlan;
+  /** sights to photograph, without a clock */
+  tour?: readonly Sight[];
+  /** moving air of the whole landscape instead of the wind across the runway */
+  weather?: Weather['id'];
   /** wind from the left across the runway (m/s) */
   crosswind: number;
   hint: Record<FlightMode, string>;
@@ -31,10 +41,12 @@ export interface Task {
 type Point = readonly [number, number, number];
 const BOTH: readonly FlightMode[] = ['easy', 'pilot'];
 
-/** Is this aircraft made for the task? Helicopters fly rescues and rings, all others everything else. */
-export const fits = (t: Task, s: AircraftSpec) => (s.rotor ? t.kind === 'rescue' || t.kind === 'rings' : t.kind !== 'rescue');
+/** Is this aircraft made for the task? Helicopters fly rescues, rings and tours, gliders only their own tasks. */
+export const fits = (t: Task, s: AircraftSpec) => (s.glider ? t.kind === 'soar' : s.rotor ? ['rescue', 'rings', 'tour'].includes(t.kind) : t.kind !== 'rescue' && t.kind !== 'soar');
+/** Some tasks come with their aircraft, whatever is chosen in the menu. */
+export const ownAircraft = (t: Task): AircraftSpec | null => (t.kind === 'rescue' ? HELICOPTER : t.kind === 'soar' ? GLIDER : null);
 /** The time counts, and the ghost of the best flight comes along. */
-export const timed = (t: Task) => t.kind === 'rings' || t.kind === 'rescue';
+export const timed = (t: Task) => t.kind === 'rings' || t.kind === 'rescue' || t.soar?.climb !== undefined;
 
 /** All tasks. The heights are fixed numbers, so that they do not depend on tiles that are loaded. */
 export function createTasks(runways: readonly Runway[]): Task[] {
@@ -124,6 +136,8 @@ export function createTasks(runways: readonly Runway[]): Task[] {
       hint: { easy: 'Auf die Piste zielen, langsamer halten bis zum Stillstand.', pilot: 'Zwei weisse und zwei rote Lichter: Der Gleitweg stimmt.' },
     })),
     ...rescues(buttwil),
+    ...soaring(out),
+    ...tours(),
   ];
 }
 
@@ -144,5 +158,49 @@ function rescues(buttwil: Runway): Task[] {
   ];
 }
 
-/** Wind of a task: from the left across its runway. */
-export const taskWind = (t: Task, r: Runway) => vec3(-r.dz * t.crosswind, 0, r.dx * t.crosswind);
+/** Flights without an engine: behind the tow plane, and in the wind that rises on the north side of the Pilatus. */
+function soaring(out: (far: number, side: number, up: number) => Point): Task[] {
+  const base = { kind: 'soar' as const, modes: BOTH, land: false, crosswind: 0, runway: 'buttwil' };
+  const wind = { ...base, rings: [], weather: 'northwest' as const };
+  return [
+    {
+      ...base, id: 'soar-tow', name: 'Schleppstart', info: 'Am Seil hinauf, dann allein durch die letzten Ringe',
+      start: 'runway', rings: ringsAlong(vec3(...out(0, 0, 0)), [out(900, 0, 190), out(1900, 0, 325), out(2900, -150, 465), out(4300, -700, 480), out(5400, -1700, 435)], 60),
+      hint: { easy: 'Gas halten: Das Schleppflugzeug zieht dich hinauf und klinkt oben aus.', pilot: 'Gas gibt dem Schleppflugzeug das Zeichen. Die Bremse klinkt früher aus.' },
+    },
+    {
+      ...wind, id: 'soar-ridge', name: 'Hangaufwind', info: 'Pilatus: ohne Motor auf 2300 m steigen',
+      start: { x: 100, y: 1900, z: 16450, heading: 4.35 }, soar: { climb: 2300, good: [420, 280] },
+      hint: { easy: 'Flieg nahe am Hang entlang. Dort drückt der Wind die Luft nach oben.', pilot: 'Flieg nahe am Hang entlang und wende immer vom Berg weg.' },
+    },
+    {
+      ...wind, id: 'soar-far', name: 'Weit hinaus', info: 'Vom Pilatus aus in 6 Minuten so weit weg wie möglich',
+      start: { x: 100, y: 2250, z: 16450, heading: 4.35 }, soar: { seconds: 360, good: [90, 120] },
+      hint: { easy: 'Zuerst am Hang Höhe holen oder gleich los? Nase runter macht schneller, kostet aber Höhe.', pilot: 'Zuerst am Hang Höhe holen oder gleich los? Tempo kostet Höhe.' },
+    },
+  ];
+}
+
+/** Sights to find and photograph, as long as it takes. */
+function tours(): Task[] {
+  const base = { kind: 'tour' as const, modes: BOTH, land: false, crosswind: 0, runway: 'buttwil', rings: [] };
+  const hint = { easy: 'Der Pfeil zeigt zum nächsten Motiv. Nahe heran, Nase darauf, dann B für das Foto.', pilot: 'Der Pfeil zeigt zum nächsten Motiv. Nahe heran, Nase darauf, dann B für das Foto.' };
+  const see = (id: string, name: string, x: number, y: number, z: number, near: number): Sight => ({ id, name, at: vec3(x, y, z), near });
+  return [
+    {
+      ...base, id: 'tour-luzern', name: 'Luzern', info: 'Kapellbrücke, Museggmauer, Hofkirche und der Raddampfer', hint, start: { x: 9000, y: 720, z: 10600, heading: -1.25 },
+      tour: [see('kapell', 'Kapellbrücke', 4003, 445, 8997, 350), see('musegg', 'Museggmauer', 3750, 490, 8670, 400), see('hof', 'Hofkirche', 4514, 465, 8507, 350), { id: 'steamer', name: 'Raddampfer', at: null, near: 400 }],
+    },
+    {
+      ...base, id: 'tour-seetal', name: 'Seetal', info: 'Drei Schlösser und Klöster, ein Stift und der Sendeturm', hint, start: { x: -3650, y: 750, z: -23500, heading: 3.3 },
+      tour: [see('hallwyl', 'Schloss Hallwyl', -4910, 455, -21150, 400), see('heidegg', 'Schloss Heidegg', 1212, 560, -9369, 400), see('hohenrain', 'Kommende Hohenrain', 4707, 615, -5286, 400), see('stift', 'Stiftskirche Beromünster', -5076, 655, -8103, 400), see('sender', 'Landessender', TOWER.x, 880, TOWER.z, 600)],
+    },
+    {
+      ...base, id: 'tour-berge', name: 'Berge am See', info: 'Pilatus, Bürgenstock und Rigi', hint, start: { x: 3500, y: 1900, z: 13500, heading: -2.3 },
+      tour: [see('esel', 'Pilatus Kulm', 150, 2090, 17010, 800), see('tomlis', 'Tomlishorn', -929, 2115, 17650, 700), see('buergen', 'Bürgenstock', 10989, 1110, 14581, 900), see('rigi', 'Rigi Kulm', 17517, 1790, 8231, 1000)],
+    },
+  ];
+}
+
+/** Wind of a task: that of its weather, or from the left across its runway. */
+export const taskWind = (t: Task, r: Runway) => t.weather ? weatherById(t.weather).wind : vec3(-r.dz * t.crosswind, 0, r.dx * t.crosswind);

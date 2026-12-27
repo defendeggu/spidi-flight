@@ -43,8 +43,8 @@ describe('rescues', () => {
   });
 
   it('only the helicopter flies them, and it does not take lessons', () => {
-    for (const t of tasks) expect(fits(t, HELICOPTER), t.id).toBe(t.kind === 'rescue' || t.kind === 'rings');
-    for (const t of tasks) expect(fits(t, TRAINER), t.id).toBe(t.kind !== 'rescue');
+    for (const t of tasks) expect(fits(t, HELICOPTER), t.id).toBe(['rescue', 'rings', 'tour'].includes(t.kind));
+    for (const t of tasks) expect(fits(t, TRAINER), t.id).toBe(t.kind !== 'rescue' && t.kind !== 'soar');
     const sub = { physics: PHYSICS, name: 'Anna', task: 'rescue-hike', mode: 'easy', nr: 0, ticks: 100, points: 0, inputs: encodeInputs([1, 2, 3]) };
     expect(parseSubmission({ ...sub, aircraft: 'helicopter' }, tasks)).not.toBeNull();
     expect(parseSubmission({ ...sub, aircraft: 'trainer' }, tasks)).toBeNull();

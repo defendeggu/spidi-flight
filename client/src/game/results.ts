@@ -6,7 +6,7 @@ const KEY = 'spidi-flight-results';
 export interface Best {
   ticks: number;
   stars: number;
-  /** landing, 0 otherwise */
+  /** landing or distance, 0 otherwise */
   points: number;
   splits: number[];
   /** only of the courses */
@@ -70,7 +70,7 @@ export class Results {
 
   /** Keeps the attempt if it is the best one so far. */
   add(run: TaskRun, r: TaskResult) {
-    const { task, sim } = run, b: Best = { ticks: r.ticks, stars: r.stars, points: r.landing?.total ?? 0, splits: run.splits, ghost: timed(task) ? run.ghost.data : null };
+    const { task, sim } = run, b: Best = { ticks: r.ticks, stars: r.stars, points: r.points, splits: run.splits, ghost: timed(task) ? run.ghost.data : null };
     const k = this.key(task.id, sim.mode, sim.spec.id);
     if (!r.stars || !better(b, this.all[k])) return false;
     this.all[k] = b;
