@@ -27,16 +27,31 @@ const pid = () => {
 };
 const start = () => adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
 
+/** The page of the app; a slow emulator needs several tries. Nothing has been sent to the page yet, so repeating is safe. */
+async function findPage() {
+  let last;
+  for (let i = 0; i < 4; i++) {
+    try {
+      adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${pid()}`);
+      const pages = await (await fetch(`http://127.0.0.1:${PORT}/json`, { signal: AbortSignal.timeout(15_000) })).json();
+      const page = pages.find((p) => p.type === 'page');
+      if (page) return page;
+      last = new Error('keine Seite');
+    } catch (e) {
+      last = e;
+    }
+    await pause(1000);
+  }
+  throw last;
+}
+
 /** Evaluates an expression in the page of the app (DevTools protocol, test build only). */
 async function evaluate(expression) {
-  adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${pid()}`);
-  const pages = await (await fetch(`http://127.0.0.1:${PORT}/json`, { signal: AbortSignal.timeout(5000) })).json();
-  const page = pages.find((p) => p.type === 'page');
-  if (!page) throw new Error('keine Seite');
+  const page = await findPage();
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   try {
     return await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Die Seite antwortet nicht')), 10_000);
+      const timer = setTimeout(() => reject(new Error('Die Seite antwortet nicht')), 30_000);
       ws.onerror = () => reject(new Error('Keine Verbindung zur Seite'));
       ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
       ws.onmessage = (m) => {
