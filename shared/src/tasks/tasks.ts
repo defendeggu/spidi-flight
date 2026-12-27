@@ -53,7 +53,7 @@ export function aircraftFor(t: Task | null, chosen: string): AircraftSpec {
 /** The time counts, and the ghost of the best flight comes along. */
 export const timed = (t: Task) => t.kind === 'rings' || t.kind === 'rescue' || t.soar?.climb !== undefined;
 
-/** All tasks. The heights are fixed numbers, so that they do not depend on tiles that are loaded. */
+/** All tasks (in Alpnach a hill stands in the approach: it begins behind it). The heights are fixed numbers, so that they do not depend on tiles that are loaded. */
 export function createTasks(runways: readonly Runway[]): Task[] {
   const field = (id: string) => runways.find((r) => r.spec.id === id)!, buttwil = field('buttwil');
   const base = { modes: BOTH, runway: 'buttwil', land: false, crosswind: 0 };
@@ -135,9 +135,9 @@ export function createTasks(runways: readonly Runway[]): Task[] {
       ...path(around(55, 1500, 860), [around(88, 1020, 870), around(122, 840, 890), around(158, 780, 905), around(194, 760, 915), around(230, 760, 925), around(266, 760, 935), around(302, 760, 935), around(338, 770, 925), around(14, 800, 910), [-5250, 870, -6890], [-4450, 815, -6640]], 30),
       hint: { easy: 'Der Turm bleibt immer rechts von dir.', pilot: 'Der Turm bleibt immer rechts von dir.' },
     },
-    ...(['buttwil', 'beromuenster'] as const).map((id): Task => ({
-      ...base, id: `land-${id}`, kind: 'landing', name: field(id).spec.name.replace('Flugplatz ', ''), runway: id, land: true, rings: [],
-      info: `Anflug aus 3 km, ${field(id).spec.length} m Gras`, start: approach(field(id), 3000, -180, 15),
+    ...runways.filter((r) => !r.pad).map((r) => ({ r, far: r.spec.id === 'alpnach' ? 1200 : 3000 })).map(({ r, far }): Task => ({
+      ...base, id: `land-${r.spec.id}`, kind: 'landing', name: r.spec.name.replace('Flugplatz ', ''), runway: r.spec.id, land: true, rings: [],
+      info: `Anflug aus ${(far / 1000).toFixed(far % 1000 ? 1 : 0).replace('.', ',')} km, ${r.spec.length} m ${r.spec.surface === 'grass' ? 'Gras' : 'Asphalt'}`, start: approach(r, far, far * -0.06, 15),
       hint: { easy: 'Auf die Piste zielen, langsamer halten bis zum Stillstand.', pilot: 'Zwei weisse und zwei rote Lichter: Der Gleitweg stimmt.' },
     })),
     ...rescues(buttwil),

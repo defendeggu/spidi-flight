@@ -98,6 +98,7 @@ export function glidePath(st: FlightState, s: AircraftSpec, runway: Runway) {
 /** The runway the aircraft is lined up with, roughly (landing aid). */
 export function runwayAhead(st: FlightState, runways: readonly Runway[]) {
   return runways.find((r) => {
+    if (r.pad) return false;
     const { along, across } = r.local(st.pos.x, st.pos.z), half = r.spec.length / 2, far = -half - along;
     return far < 4000 && along < half && Math.abs(across) < 50 + Math.max(0, far) * 0.3 && Math.abs(angleDiff(Math.atan2(st.vel.x, -st.vel.z), r.spec.heading)) < 55 * DEG;
   });
@@ -122,7 +123,9 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
   }
 
   const { height, rise } = groundBelow(st, s, env), overWater = field.isWater(st.pos.x, st.pos.z);
-  const landing = slow > 0.3 && !overWater;
+  // over water only towards a runway behind the shore
+  const ahead = slow > 0.3 && input.guide ? runwayAhead(st, field.runways) : undefined;
+  const landing = slow > 0.3 && (!overWater || !!ahead);
   let climb = input.pitch * T.easyClimb, stick = input.roll;
   const free = s.glider && !st.tow, sail = vs * (slow > 0.3 ? T.easySlow : T.soarCruise + (input.pitch > 0 ? T.soarSlow - T.soarCruise : T.soarCruise - T.soarFast) * input.pitch);
   // without an engine the sticks set the speed; rising air carries the glider up on top
@@ -130,7 +133,6 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
   // «slower» opens the air brakes and comes down
   if (free) climb = slow > 0.3 ? Math.min(hold, -T.soarSink + climb * 0.3) : hold;
   else if (s.glider) climb = T.towClimb + climb * 0.4;
-  const ahead = landing && input.guide ? runwayAhead(st, field.runways) : undefined;
   if (ahead) {
     // the sticks still count, on top of the way to the runway
     const g = glidePath(st, s, ahead);

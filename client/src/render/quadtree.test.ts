@@ -16,7 +16,8 @@ beforeAll(() => {
   const t = loadTestField(), { cells } = t.index, n = cells + 3, b = cells / BLOCKS, slots = new Map<string, number>();
   field = t.field;
   tiles = [];
-  t.index.levels.forEach((l, level) => l.files.forEach((_, tile) => {
+  t.index.levels.forEach((l, level) => l.files.forEach((file, tile) => {
+    if (!file) return;
     const { heights } = t.read(level, tile), range = new Float32Array(BLOCKS * BLOCKS * 2);
     for (let j = 0; j < BLOCKS; j++) for (let k = 0; k < BLOCKS; k++) {
       let lo = Infinity, hi = -Infinity;
@@ -59,7 +60,7 @@ function pieces(x: number, y: number, z: number) {
   return { list: [...out.values()], vertex };
 }
 
-const PLACES: [string, number, number, number][] = [['Buttwil', 3380, 760, -14740], ['Hallwilersee', -3000, 540, -15400], ['Luzern', 4600, 640, 8300], ['Pilatus', 0, 2300, 16500], ['Reuss', 20000, 900, -5000]];
+const PLACES: [string, number, number, number][] = [['Buttwil', 3380, 760, -14740], ['Hallwilersee', -3000, 540, -15400], ['Luzern', 4600, 640, 8300], ['Pilatus', 0, 2300, 16500], ['Reuss', 20000, 900, -5000], ['Andermatt', 26600, 1900, 55000], ['Klausen', 40000, 2300, 31000], ['Titlis', 13500, 3300, 39000]];
 
 it.each(PLACES)('ground without gaps and overlaps: %s', (_, x, y, z) => {
   const { list } = pieces(x, y, z);

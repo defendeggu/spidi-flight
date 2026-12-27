@@ -63,49 +63,91 @@ function parked(x: number, y: number, z: number, turn: number, colour: number) {
   return parts.map((g) => g.rotateY(turn).translate(x, y, z));
 }
 
+/** Places along and across the runway (m), right positive: middle of the parked aircraft, office. */
+interface Spot {
+  row: { along: number; across: number };
+  office: [number, number];
+}
+/** Buttwil: hangars 100–130 m, Beromünster 78–112 m right of the centre line */
+const SPOTS: Record<string, Spot> = { buttwil: { row: { along: -20, across: 78 }, office: [32, 92] }, beromuenster: { row: { along: 26, across: 55 }, office: [95, 52] } };
+
+/** Elsewhere: on the side with more buildings, as close to them as there is room. */
+function freeSpot(field: HeightField, runway: Runway): Spot {
+  const { length, width } = runway.spec, edge = width / 2 + 38;
+  const top = (along: number, across: number) => {
+    const p = runway.world(along, across);
+    return field.isWater(p.x, p.z) || field.roadAt(p.x, p.z) > 0.2 ? 9 : field.houseTop(p.x, p.z);
+  };
+  const free = (along: number, across: number, half: number) => {
+    for (let a = -half; a <= half; a += 6) for (let c = -10; c <= 10; c += 5) if (top(along + a, across + c)) return false;
+    return true;
+  };
+  let best: { score: number; spot: Spot } | null = null;
+  for (const side of [1, -1]) for (let along = -length / 2 + 150; along <= length / 2 - 60; along += 30) for (const across of [edge, edge + 25, edge + 50]) {
+    if (!free(along, side * across, 36) || !free(along + 62, side * across, 8)) continue;
+    let near = 0;
+    for (let a = -100; a <= 130; a += 15) for (let c = 0; c <= 120; c += 15) if (top(along + a, side * (across + c))) near++;
+    const score = near - (across - edge) * 0.2;
+    if (!best || score > best.score) best = { score, spot: { row: { along, across: side * across }, office: [along + 62, side * across] } };
+  }
+  return best?.spot ?? { row: { along: 0, across: edge }, office: [62, edge] };
+}
+
 /** What belongs to an airfield besides its hangars (those are houses): office with tower, aircraft, spectators, windsock. */
 export class Airfield {
   readonly group = new THREE.Group();
   private sock: THREE.Mesh;
 
-  /** `side`: 1 = the hangars are on the right of the runway direction */
   constructor(field: HeightField, runway: Runway, nr: number) {
     const { heading, width } = runway.spec, parts: THREE.BufferGeometry[] = [], turn = -heading;
     const at = (along: number, across: number) => {
       const p = runway.world(along, across);
       return { x: p.x, z: p.z, y: field.heightAt(p.x, p.z) };
     };
-    // Buttwil: hangars 100–130 m, Beromünster 78–112 m right of the centre line
-    const row = nr === 0 ? { along: -20, across: 78 } : { along: 26, across: 55 }, office = at(nr === 0 ? 32 : 95, nr === 0 ? 92 : 52);
+    if (runway.pad) {
+      const { x, z } = runway.spec, y = runway.surface(0), pole = at(-20, 18);
+      parts.push(box(26, 0.5, 26, x, y - 0.18, z, 0x8b8e92), paint(new THREE.CylinderGeometry(9.6, 9.6, 0.52, 40).translate(x, y - 0.17, z), WHITE), paint(new THREE.CylinderGeometry(8.9, 8.9, 0.54, 40).translate(x, y - 0.16, z), 0x74777c));
+      for (const s of [-1, 1]) parts.push(box(1.2, 0.56, 8, x + s * 2.6, y - 0.15, z, WHITE));
+      parts.push(box(4.2, 0.56, 1.2, x, y - 0.15, z, WHITE));
+      this.sock = this.finish(runway, parts, pole);
+      return;
+    }
+    const spot = SPOTS[runway.spec.id] ?? freeSpot(field, runway), { row } = spot, office = at(...spot.office), side = Math.sign(row.across);
     parts.push(
       box(9, 3.6, 7, office.x, office.y + 1.4, office.z, 0xf0e8d6, turn), box(4.2, 7.4, 4.2, office.x, office.y + 3.4, office.z, 0xe2d6bd, turn),
       box(5.2, 2.2, 5.2, office.x, office.y + 8, office.z, 0x2c4350, turn), box(6, 0.35, 6, office.x, office.y + 9.2, office.z, RED, turn),
     );
     [RED, 0x2a62a8, 0xe9b62e, 0x3b8550, 0xf08a24].forEach((c, i) => {
       const p = at(row.along + i * 14 - 28, row.across);
-      parts.push(...parked(p.x, p.y, p.z, turn + Math.PI / 2 + (hash(i, nr) - 0.5) * 0.3, c));
+      if (field.houseTop(p.x, p.z) || field.isWater(p.x, p.z)) return;
+      parts.push(...parked(p.x, p.y, p.z, turn + side * (Math.PI / 2) + (hash(i, nr) - 0.5) * 0.3, c));
     });
     // spectators behind a fence
-    const line = width / 2 + 24;
-    for (let i = 0; i < 22; i++) {
-      const p = at(row.along - 40 + i * 3.7 + hash(i, 3), line + 3 + hash(i, 4) * 4), h = 1.1 + hash(i, 5) * 0.65;
+    const line = side * (width / 2 + 24), crowd = runway.spec.length < 1000;
+    if (crowd) for (let i = 0; i < 22; i++) {
+      const p = at(row.along - 40 + i * 3.7 + hash(i, 3), line + side * (3 + hash(i, 4) * 4)), h = 1.1 + hash(i, 5) * 0.65;
       parts.push(box(0.5, h * 0.62, 0.32, p.x, p.y + h * 0.5, p.z, [RED, 0x2a62a8, 0xe9b62e, 0x3b8550, 0xf08a24, WHITE][i % 6], turn), box(0.26, 0.28, 0.26, p.x, p.y + h, p.z, 0xe0b08c));
     }
-    for (let i = 0; i <= 12; i++) {
+    if (crowd) for (let i = 0; i <= 12; i++) {
       const p = at(row.along - 44 + i * 7.5, line), q = at(row.along - 44 + (i + 1) * 7.5, line);
       parts.push(box(0.12, 1.1, 0.12, p.x, p.y + 0.55, p.z, 0xffffff));
       if (i < 12) parts.push(beam(new THREE.Vector3(p.x, p.y + 1, p.z), new THREE.Vector3(q.x, q.y + 1, q.z), 0.05, 0xffffff));
     }
-    const pole = at(-runway.spec.length / 2 + 90, width / 2 + 22);
+    this.sock = this.finish(runway, parts, at(-runway.spec.length / 2 + 90, side * (width / 2 + 22)));
+  }
+
+  /** Pole and windsock, and everything in one piece. */
+  private finish(runway: Runway, parts: THREE.BufferGeometry[], pole: { x: number; y: number; z: number }) {
     parts.push(beam(new THREE.Vector3(pole.x, pole.y, pole.z), new THREE.Vector3(pole.x, pole.y + 7, pole.z), 0.09, 0xffffff));
     // everything relative to the runway: large numbers would tremble
     const { x, z } = runway.spec, all = mesh(parts);
     all.geometry.translate(-x, 0, -z);
     all.position.set(x, 0, z);
     const rings = Array.from({ length: 5 }, (_, i) => paint(new THREE.CylinderGeometry(0.62 - i * 0.07, 0.55 - i * 0.07, 0.8, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.4 + i * 0.8), i % 2 ? WHITE : RED));
-    this.sock = mesh(rings);
-    this.sock.position.set(pole.x, pole.y + 6.8, pole.z);
-    this.group.add(all, this.sock);
+    const sock = mesh(rings);
+    sock.position.set(pole.x, pole.y + 6.8, pole.z);
+    this.group.add(all, sock);
+    return sock;
   }
 
   /** The windsock shows the wind of the simulation: limp in calm air, level from about 8 m/s. */

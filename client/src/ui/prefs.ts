@@ -15,15 +15,14 @@ export interface Seat {
 }
 
 /** over the lake, or on a runway (id in terrain/index.json) */
-export const STARTS = ['air', 'buttwil', 'beromuenster'] as const;
-export type Start = (typeof STARTS)[number];
 export const TIMES = ['morning', 'noon', 'evening'] as const;
 export type DayTime = (typeof TIMES)[number];
 
 export interface Prefs {
   aircraft: string;
   mode: FlightMode;
-  start: Start;
+  /** `air` or the id of an airfield (terrain/index.json); an unknown one means Buttwil */
+  start: string;
   time: DayTime;
   /** of the free flight; tasks bring their own */
   weather: Weather['id'];
@@ -66,9 +65,9 @@ export function parsePrefs(raw: string | null): Prefs {
     if (o.graphics && ['auto', 'high', 'medium', 'low'].includes(o.graphics)) p.graphics = o.graphics;
     if (typeof o.aircraft === 'string' && aircraftById(o.aircraft)) p.aircraft = o.aircraft;
     if (o.mode === 'easy' || o.mode === 'pilot') p.mode = o.mode;
-    if (STARTS.includes(o.start!)) p.start = o.start!;
     // up to 0.3.0 there was only one runway
-    else if ((o.start as string) === 'runway') p.start = 'buttwil';
+    if (o.start === 'runway') p.start = 'buttwil';
+    else if (typeof o.start === 'string' && /^[a-z]{1,20}$/.test(o.start)) p.start = o.start;
     if (TIMES.includes(o.time!)) p.time = o.time!;
     if (WEATHERS.some((w) => w.id === o.weather)) p.weather = o.weather!;
     if (typeof o.volume === 'number' && o.volume >= 0 && o.volume <= 1) p.volume = o.volume;

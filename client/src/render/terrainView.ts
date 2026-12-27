@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Runway } from '@spidi-flight/shared';
+import { TOWER, type Runway } from '@spidi-flight/shared';
 import type { Terrain } from './loadTerrain';
 import { Houses } from './houses';
 import { Airfield, transmitter } from './landmarks';
@@ -14,26 +14,48 @@ export class TerrainView {
   private ground: THREE.Mesh;
   /** trees and houses per view of a splitscreen */
   private views: { trees: Trees; houses: Houses }[] = [];
-  readonly airfields: Airfield[];
+  /** null: not built yet, its ground was never near */
+  private fields: (Airfield | null)[];
+  private tower = false;
+  private paint: ReturnType<typeof terrainMaterial>;
 
   constructor(private terrain: Terrain) {
     const { field, runways, cache } = terrain;
     this.tree = new Quadtree(field, cache);
-    this.ground = new THREE.Mesh(this.tree.geometry, terrainMaterial(runways, cache, this.tree.origin));
+    this.paint = terrainMaterial(cache, this.tree.origin);
+    this.ground = new THREE.Mesh(this.tree.geometry, this.paint.mat);
     this.ground.frustumCulled = false;
     this.ground.receiveShadow = true;
     // the ground is the most expensive per pixel: last, so that trees, houses and hills hide what they cover
     this.ground.renderOrder = 1;
-    this.airfields = runways.map((r, i) => new Airfield(field, r, i));
-    this.group.add(this.ground, transmitter(field), ...this.airfields.map((a) => a.group), ...runways.map((r) => this.markers(r)));
+    this.fields = runways.map(() => null);
+    this.group.add(this.ground, ...runways.filter((r) => !r.pad).map((r) => this.markers(r)));
   }
 
-  /** White markers beside the grass runway (its mown stripes are part of the ground, see terrainMaterial.ts). */
+  /** Buildings stand on the finest ground: they are made once it is there. */
+  private build(camera: THREE.Vector3) {
+    const { field, runways } = this.terrain, near = (p: { x: number; z: number }, r: number) => Math.hypot(p.x - camera.x, p.z - camera.z) < 12000 && field.ready(p.x, p.z, r);
+    if (!this.tower && near(TOWER, 20)) {
+      this.tower = true;
+      this.group.add(transmitter(field));
+    }
+    runways.forEach((r, i) => {
+      if (this.fields[i] || !near(r.spec, r.reach + 60)) return;
+      this.fields[i] = new Airfield(field, r, i);
+      this.group.add(this.fields[i]!.group);
+    });
+  }
+
+  get airfields() {
+    return this.fields.filter((a) => a !== null);
+  }
+
+  /** White markers beside a grass runway, lamps beside asphalt (the runway itself is part of the ground, see terrainMaterial.ts). */
   private markers(runway: Runway) {
-    const { field } = this.terrain, { length, width } = runway.spec, marks: [number, number, number, number][] = [];
-    for (let a = -length / 2; a <= length / 2 + 1; a += length / 12) for (const s of [-1, 1]) marks.push([a, (s * width) / 2, 6, 0.9]);
-    for (const s of [-1, 1]) for (let k = -3; k <= 3; k++) marks.push([s * (length / 2 - 8), k * 5, 12, 1.8]);
-    const box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.12, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), marks.length);
+    const { field } = this.terrain, { length, width, surface } = runway.spec, hard = surface === 'asphalt', marks: [number, number, number, number][] = [];
+    for (let a = -length / 2; a <= length / 2 + 1; a += hard ? length / Math.round(length / 60) : length / 12) for (const s of [-1, 1]) marks.push(hard ? [a, s * (width / 2 + 1.5), 0.4, 0.4] : [a, (s * width) / 2, 6, 0.9]);
+    if (!hard) for (const s of [-1, 1]) for (let k = -3; k <= 3; k++) marks.push([s * (length / 2 - 8), k * 5, 12, 1.8]);
+    const box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, hard ? 0.5 : 0.12, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), marks.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -runway.spec.heading);
     marks.forEach(([a, c, l, w], i) => {
       const p = runway.world(a, c);
@@ -61,6 +83,8 @@ export class TerrainView {
     }
     this.views.forEach((v, i) => (v.trees.group.visible = v.houses.group.visible = i === view));
     const { trees, houses } = this.views[view];
+    this.build(camera.position);
+    this.paint.near(this.terrain.runways, camera.position);
     this.tree.update(camera);
     this.ground.position.copy(this.tree.origin);
     trees.update(camera.position, forward);

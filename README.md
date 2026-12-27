@@ -1,11 +1,11 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-1.2.0-ffcc00)
+![Version](https://img.shields.io/badge/version-1.3.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
-Arcade-Flugspiel im Browser über dem **echten Gelände der Zentralschweiz**: vom Lindenberg über das Seetal bis nach Luzern
-und zum Pilatus, mit den Alpen am Horizont. Schwesterprojekt von [Spidi Race](https://github.com/defendeggu/spidi-race),
+Arcade-Flugspiel im Browser über dem **echten Gelände der Zentralschweiz**: vom Lindenberg über Luzern und den Pilatus
+bis nach Schwyz und Andermatt. Schwesterprojekt von [Spidi Race](https://github.com/defendeggu/spidi-race),
 [Spidi Run](https://github.com/defendeggu/spidi-run) und [Spidi Ski](https://github.com/defendeggu/spidi-ski), im gleichen Stil
 und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 
@@ -22,6 +22,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | ![Rettung mit der Winde](docs/rettung.jpg) | ![Rennen im Netzwerk](docs/netzwerk.jpg) |
 | **Vierwaldstättersee und Pilatus** | **Dörfer am echten Ort** |
 | ![Vierwaldstättersee und Pilatus](docs/pilatus.jpg) | ![Dorf mit Kirche](docs/dorf.jpg) |
+| **Altdorf am Urnersee** | **Andermatt und die Reuss** |
+| ![Altdorf am Urnersee](docs/altdorf.jpg) | ![Andermatt und die Reuss](docs/andermatt.jpg) |
 
 Änderungen: [CHANGELOG.md](CHANGELOG.md) · Konzept und Meilensteine: [docs/KONZEPT.md](docs/KONZEPT.md)
 
@@ -38,13 +40,16 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 
 ## Das Spiel
 
-- **Echtes Gelände**: 123 × 123 km aus den Höhendaten von swisstopo. Wälder, Seen, Strassen, Bahnlinien und rund 92 000 Häuser,
-  Hallen und Kirchen stehen dort, wo sie wirklich sind (OpenStreetMap). Dazu die Flugplätze Buttwil und Beromünster.
+- **Echtes Gelände**: 164 × 164 km aus den Höhendaten von swisstopo. Wälder, Seen, Strassen, Bahnlinien und rund 209 000 Häuser,
+  Hallen und Kirchen stehen dort, wo sie wirklich sind (OpenStreetMap). Fein gezeichnet sind die Kantone
+  Luzern, Schwyz, Uri, Nidwalden, Obwalden und Zug.
+- **Elf Plätze**: die Flugplätze Buttwil, Beromünster, Triengen, Emmen, Buochs, Alpnach, Kägiswil und Wangen-Lachen, dazu die
+  Heliports Pfaffnau, Schindellegi und Erstfeld. Den Startplatz wählst du auf der Karte.
 - **Zwei Steuerungen**: «Einfach» hält sich selbst in der Luft und führt auf Wunsch zur Piste. Bei «Pilot» steuerst du alles
   selbst, mit Strömungsabriss, Landeklappen und «Game Over».
 - **Flugschule**: acht kurze Lektionen, von «Geradeaus» bis «Landen bei Seitenwind».
 - **Ringe auf Zeit**: drei Parcours mit Sternen, Zwischenzeiten und dem Geist deiner Bestzeit.
-- **Landewertung**: bis zu 100 Punkte für Sinkrate, Mittellinie, Aufsetzpunkt, Schräglage und Hüpfer.
+- **Landewertung** auf acht Flugplätzen: bis zu 100 Punkte für Sinkrate, Mittellinie, Aufsetzpunkt, Schräglage und Hüpfer.
 - **Rettungseinsätze**: Mit dem Helikopter holst du Wanderer am Lindenberg und am Pilatus ab, mit der Winde oder durch Landen daneben.
 - **Segelflug**: Schleppstart in Buttwil, Steigen im Hangaufwind am Pilatus oder möglichst weit gleiten.
 - **Rundflug**: Kapellbrücke, Schlösser im Seetal oder die Gipfel am See suchen und fotografieren, ohne Zeitdruck.
@@ -157,7 +162,7 @@ Hilfen in der Adresszeile:
 
 | Adresse | Wirkung |
 | --- | --- |
-| `?messflug=1` | feste Strecke, misst Bildrate, längstes Bild, Dreiecke und Speicher; mit `&ansichten=2` oder `4` für mehrere Ansichten |
+| `?messflug=1` | feste Strecke durch das Seetal (`2`: durch das Urner Reusstal), misst Bildrate, längstes Bild, Dreiecke und Speicher; mit `&ansichten=2` oder `4` für mehrere Ansichten |
 | `?blick=x,y,z,kurs,neigung` | fester Blickpunkt, um Bilder zu vergleichen |
 | `?tempo=8` | Zeitraffer |
 

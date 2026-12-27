@@ -81,7 +81,8 @@ describe('«Einfach»', () => {
 });
 
 describe('«Pilot»', () => {
-  it.each(field.runways.flatMap((r) => planes.map(([id, s]) => [r.spec.id, id, s, r] as const)))('bot flies a circuit at %s with %s: take-off, pattern, landing on the runway', (_, _id, s, runway) => {
+  // the others lie between mountains, without room for a pattern on both sides: airfields.test.ts
+  it.each(field.runways.filter((r) => ['buttwil', 'beromuenster', 'emmen', 'wangen'].includes(r.spec.id)).flatMap((r) => planes.map(([id, s]) => [r.spec.id, id, s, r] as const)))('bot flies a circuit at %s with %s: take-off, pattern, landing on the runway', (_, _id, s, runway) => {
     for (const side of [1, -1] as const) {
       const sim = new FlightSim(s, 'pilot', 'runway', field, runway), bot = new CircuitBot(s, sim.env, runway, side), st = sim.state;
       let lift = Infinity, touch = -1;

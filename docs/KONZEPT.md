@@ -216,11 +216,12 @@ Der Blickwinkel weitet sich leicht mit der Geschwindigkeit. Ein Schalter «Ruhig
 
 | Zone | Ausdehnung | Raster | Inhalt |
 | --- | --- | --- | --- |
-| **Kern** | 20,5 × 46 km, LV95 E 2651,9–2672,4, N 1197,7–1243,8 | 10 m, eingebettet in 20 m | Seetal mit Hallwiler- und Baldeggersee, Hochdorf, Lindenberg, Luzern, Pilatus |
-| **Ring** | 61 × 61 km | 40 m, darum herum 80 m | Rigi, Zugersee, Sempachersee, weitere Umgebung |
-| **Ferne** | 123 × 123 km, LV95 E 2600,7–2723,6, N 1156,8–1279,6 | 160 m | Alpenkamm und Jura als Horizont |
+| **Kern** | Seetal, Luzern und Pilatus ganz, dazu Täler, Orte und Umgebung der Plätze in den sechs Kantonen | 10 m | Hier wird tief geflogen: Häuser, Strassen, Wald, Pisten |
+| **Kantone** | LU, SZ, UR, NW, OW, ZG | 20 m | Berge zwischen den Tälern |
+| **Ring** | 92 × 102 km rund um die Kantone | 40 m, darum herum 80 m | weitere Umgebung |
+| **Ferne** | 164 × 164 km | 160 m | Alpenkamm und Jura als Horizont |
 
-Mit 200 km/h dauert ein Flug längs durch den Kern gut 12 Minuten. Im Ring darf man fliegen, es gibt dort aber keine Aufgaben und kaum Objekte. Am Rand der Ferne dreht das Spiel mit einem Hinweis sanft um.
+Bis M8 war der Kern ein Rechteck von 20,5 × 46 km. Seit M9 folgen die feinen Stufen der Form der Täler und Kantone (5.5). Ausserhalb der Kantone darf man fliegen, es gibt dort aber keine Aufgaben und kaum Objekte. Am Rand der Ferne dreht das Spiel mit einem Hinweis sanft um.
 
 ### 5.2 Orte
 
@@ -232,11 +233,11 @@ Mit 200 km/h dauert ein Flug längs durch den Kern gut 12 Minuten. Im Ring darf 
 | **Hallwilersee, Baldeggersee** | Tiefflug, Ringe, Rennkurs | Seespiegel aus den Höhendaten |
 | **Pilatus** | Bergflug, Rettungen, Hangaufwind | im Kern, 10-m-Raster |
 | **Luzern** | Sightseeing | vereinfachte Häuser, wenige Wahrzeichen als eigene Modelle |
-| **Rigi** | Ausflugsziel | im Ring, gröber |
+| **Rigi** | Ausflugsziel | seit M8 mit Sendemast |
 
 Pistenlage und Richtung liest Claude Code in M1 aus OpenStreetMap und prüft sie auf der Landeskarte. Die Platzgebäude sind frei gestaltet. Das Spiel ist ausdrücklich **keine Navigations- oder Schulungshilfe**, das steht auch in den Credits.
 
-Der Militärflugplatz Emmen liegt ebenfalls im Kern. Bis M8 erscheint er nur als Landschaft. Mit M9 kommen er und die übrigen Plätze der Innerschweiz dazu (5.5).
+Seit M9 kommen Emmen und die übrigen Plätze der Innerschweiz dazu (5.5).
 
 ### 5.3 Höhendaten
 
@@ -256,8 +257,9 @@ scripts/import-terrain.mjs
   → client/public/terrain/<stufe>/<x>_<y>.bin + index.json
 ```
 
-- **Gemessen in M2**: 241 Kacheln, zusammen 15,1 MB, rund 63 KB pro Kachel. Beim Start lädt das Spiel nur einen Teil davon.
-- An den Rändern der Zonen gleitet das feine Gelände über 24 Zellen in das gröbere, damit keine Stufe entsteht.
+- **Gemessen in M2**: 241 Kacheln, zusammen 15,1 MB. **Seit M9**: 700 Kacheln, zusammen 47,3 MB, rund 68 KB pro Kachel. Beim Start lädt das Spiel nur einen Teil davon.
+- Die Stufen dürfen Lücken haben: Fehlt eine feine Kachel, gilt dort die nächstgröbere.
+- An den Rändern der Zonen und an jeder Lücke gleitet das feine Gelände über 24 Zellen in das gröbere, damit keine Stufe entsteht.
 - Seen erkennt das Skript selbst an ebenen Flächen in den Höhendaten.
 - Der Prozess ist wiederholbar: gleiche Eingabe, gleiche Dateien.
 - Das Spiel lädt zur Laufzeit **nichts aus dem Internet**, nur vom eigenen Server.
@@ -278,33 +280,35 @@ Kein Luftbild, sondern **stilisierte Farben** aus einer Karte der Landnutzung. D
 | Strassen, Bahn | OpenStreetMap | Bänder im Bodenshader, Raster 5 m, nur im Kern |
 | Seen | aus den Höhendaten | ebene Fläche mit Wellen und Spiegelung des Himmels |
 
-**Gemessen in M3**: 91 877 Häuser, 19 828 Strassen- und Gleisabschnitte, 20 395 Flächen, zusammen 3,6 MB. Die Hausform ist aus Grundriss, Art und Lage geschätzt, Höhen stehen nur selten in den Daten.
+**Gemessen in M3**: 91 877 Häuser, 19 828 Strassen- und Gleisabschnitte, 20 395 Flächen, zusammen 3,6 MB. Die Hausform ist aus Grundriss, Art und Lage geschätzt, Höhen stehen nur selten in den Daten. **Seit M9**: 208 737 Häuser, 115 348 Strassen- und Gleisabschnitte, 38 050 Flächen, zusammen 9,2 MB. Die Daten kommen aus dem Schweizer Auszug von Geofabrik statt aus einzelnen Abfragen.
 
 **Hindernisse**: Bei «Pilot» zählen Häuser, Wald (bis 11 m über Boden) und der Sendeturm als Hindernis. «Einfach» fliegt über Dächer und Baumkronen und wird um den Turm herumgeführt.
 
 ### 5.5 Ausbau: ganze Innerschweiz (M9)
 
-Die Welt wächst auf die Kantone **Luzern, Schwyz, Uri, Nidwalden, Obwalden und Zug**. Die Ferne deckt sie heute schon grob ab, es fehlen die feinen Kacheln, die Landnutzung und die Plätze. Fein (10 m) werden die Täler und die Umgebung der Plätze, das Hochgebirge bleibt bei 20 m, sofern es im Tiefflug gut genug aussieht.
+Die Welt umfasst die Kantone **Luzern, Schwyz, Uri, Nidwalden, Obwalden und Zug**. Fein (10 m) sind die Täler und die Umgebung der Plätze, das Hochgebirge bleibt bei 20 m.
 
-Flugplätze nach OpenStreetMap (Stand 27.12.2026). Lage, Länge und Status prüft M9 nochmals:
+Flugplätze nach OpenStreetMap (Stand 27.12.2026), mit der Pistenlänge im Spiel:
 
 | Platz | Kanton | Piste | Im Spiel |
 | --- | --- | --- | --- |
 | **Beromünster** LSZO | LU | Gras, 510 m | ab M3 |
-| **Triengen** LSPN | LU | Asphalt, 570 m, 15/33 | M9 |
-| **Emmen** LSME | LU | Asphalt, 2500 m, 04/22, militärisch | M9 |
-| **Buochs** LSZC | NW | Asphalt, 2000 m, 06/24 | M9 |
-| **Alpnach** LSMA | OW | Asphalt, 1660 m, 01/19, militärisch | M9 |
-| **Kägiswil** LSPG | OW | 03/21, Länge offen | M9 |
-| **Wangen-Lachen** LSPV | SZ | Asphalt, 08/26, Länge offen | M9 |
+| **Triengen** LSPN | LU | Asphalt, 420 m | M9 |
+| **Emmen** LSME | LU | Asphalt, 2210 m, militärisch | M9 |
+| **Buochs** LSZC | NW | Asphalt, 1880 m | M9 |
+| **Alpnach** LSMA | OW | Asphalt, 1500 m, militärisch | M9 |
+| **Kägiswil** LSPG | OW | Asphalt, 860 m | M9 |
+| **Wangen-Lachen** LSPV | SZ | Asphalt, 500 m | M9 |
+| **Pfaffnau** | LU | Heliport | M9, für den Helikopter aus M7 |
 | **Schindellegi** LSXS | SZ | Heliport | M9, für den Helikopter aus M7 |
 | **Erstfeld** LSXE | UR | Heliport | M9, für den Helikopter aus M7 |
 
 - Im Kanton **Zug** ist kein Flugplatz eingetragen, in **Uri** nur der Heliport. Dort gibt es Landschaft und Sehenswürdigkeiten.
-- Zwei Pisten ohne Namen (47,2001 / 8,9596 und 47,1903 / 8,0905) klärt M9 ab.
+- Zwei Pisten ohne Namen (47,2001 / 8,9596 und 47,1903 / 8,0905) sind nur rund 130 und 165 m lang, vermutlich Modellflugplätze. Sie bleiben weg.
 - Militärplätze sind normale Pisten zum Starten und Landen, ohne militärische Einrichtungen, Flugzeuge oder Aufgaben.
-- Der Startplatz wird im Menü gewählt. Pisten kommen wie heute aus `index.json`, das Spiel muss dafür mehrere Plätze gleichzeitig können (Vorarbeit in M3 mit Beromünster).
-- Die Datenmenge wächst nach grober Schätzung auf 40 bis 70 MB. Geladen wird weiterhin nur, was in der Nähe liegt.
+- Der Startplatz wird im Menü auf einer Karte gewählt. Pisten und Heliports kommen aus `index.json`.
+- Die Landerichtung ist die Seite mit dem freieren Anflug. In Alpnach steht ein Hügel davor, die Landewertung beginnt dort erst dahinter.
+- Die Datenmenge liegt bei 57 MB. Geladen wird nur, was in der Nähe liegt.
 
 ---
 
@@ -449,7 +453,7 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 | Netzwerk | ungültige und unmögliche Nachrichten werden abgewiesen |
 | Bild | Screenshots fester Standorte im Headless-Browser |
 
-**Messflug**: `?messflug=1` (oder über die Einstellungen) fliegt in rund vier Minuten eine feste Strecke von Buttwil über die Seen und Luzern zum Pilatus, dreimal so schnell wie ein echtes Flugzeug und ohne dynamische Auflösung. Er schreibt Bildrate, längste Bildzeit, Dreiecke und Speicher ins Overlay. Die Bildrate muss auf echten Geräten gemessen werden. Der Headless-Browser rechnet ohne Grafikkarte und taugt dafür nicht.
+**Messflug**: `?messflug=2` fliegt die zweite Strecke, durch das Urner Reusstal. `?messflug=1` (oder über die Einstellungen) fliegt in rund vier Minuten eine feste Strecke von Buttwil über die Seen und Luzern zum Pilatus, dreimal so schnell wie ein echtes Flugzeug und ohne dynamische Auflösung. Er schreibt Bildrate, längste Bildzeit, Dreiecke und Speicher ins Overlay. Die Bildrate muss auf echten Geräten gemessen werden. Der Headless-Browser rechnet ohne Grafikkarte und taugt dafür nicht.
 
 **Gemessen am 27.12.2026** (Version 0.3.0, Laptop, Grafik Mittel, 1536 × 701): 53,6 Bilder/s, langsamstes 1 % 25,6, längstes Bild 117 ms, 18 von 14 614 Bildern über 50 ms, 690 000 Dreiecke. Das Ziel aus M2 war damit knapp verfehlt.
 
@@ -552,7 +556,7 @@ Segelflugzeug mit Schleppstart, Hangaufwind, Fotoaufgaben, Föhn und Hochnebel.
 
 ### M9 – Innerschweiz (1.3.0)
 Welt auf die Kantone LU, SZ, UR, NW, OW und ZG erweitern, mit allen Flugplätzen und Heliports aus 5.5, Platzwahl im Menü und Karte mit allen Plätzen.
-**Abnahme**: Der Bot startet und landet auf jedem Platz mit einem passenden Flugzeug. Der Messflug erreicht auch auf einer zweiten Strecke durch das Urner Reusstal die Werte aus M2.
+**Abnahme**: Der Bot startet und landet auf jedem Platz mit einem passenden Flugzeug. *Erfüllt im Test, auf den Heliports mit dem Helikopter.* Der Messflug erreicht auch auf einer zweiten Strecke durch das Urner Reusstal die Werte aus M2. *Offen: Messung auf einem echten Gerät.*
 
 ### M10 – Grosse Flotte (1.4.0)
 Baut auf M9 auf, weil Emmen und Buochs dort erst als Flugplätze dazukommen.

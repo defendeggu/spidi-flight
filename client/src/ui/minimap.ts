@@ -9,11 +9,12 @@ const POINT = 110;
 /** Small map: shaded relief with lakes and airfield, moves along with the aircraft; north is up. */
 export class MiniMap {
   readonly canvas = document.createElement('canvas');
-  private back = document.createElement('canvas');
+  readonly size = POINT;
+  back = document.createElement('canvas');
   /** other players */
   others: { x: number; z: number; colour: string }[] = [];
-  private x0: number;
-  private z0: number;
+  x0: number;
+  z0: number;
 
   /** `other`: takes over its finished background */
   constructor(private field: HeightField, other?: MiniMap) {
@@ -50,7 +51,7 @@ export class MiniMap {
     g.drawImage(this.back, (x - half - this.x0) / POINT, (z - half - this.z0) / POINT, view / POINT, view / POINT, 0, 0, S, S);
     g.lineCap = 'round';
     for (const runway of this.field.runways) for (const [w, c] of [[9, '#1b3f86'], [5, '#fff']] as const) {
-      const a = runway.world(-600), b = runway.world(600);
+      const half = runway.pad ? 0 : Math.max(600, runway.spec.length / 2), a = runway.world(-half), b = runway.world(half);
       g.strokeStyle = c;
       g.lineWidth = w;
       g.beginPath();

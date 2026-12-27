@@ -12,5 +12,5 @@ it('keeps good values and replaces broken ones', () => {
 it('keeps the runway of versions up to 0.3.0, ignores broken values', () => {
   expect(parsePrefs('{"start":"runway"}').start).toBe('buttwil');
   expect(parsePrefs('{"start":"beromuenster","time":"evening","volume":0.3}')).toMatchObject({ start: 'beromuenster', time: 'evening', volume: 0.3 });
-  expect(parsePrefs('{"start":"moon","time":7,"volume":9}')).toMatchObject({ start: 'air', time: 'noon', volume: 0.6 });
+  expect(parsePrefs('{"start":"Mond 7","time":7,"volume":9}')).toMatchObject({ start: 'air', time: 'noon', volume: 0.6 });
 });

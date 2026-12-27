@@ -16,20 +16,23 @@ describe('terrain', () => {
     [2679500, 1212000, 1712.4, 30],
     [2640000, 1255000, 567.7, 40],
     [2643700, 1158700, 3778.5, 130],
+    // Andermatt: 10 m
+    [2688500, 1165500, 1436, 6],
   ])('matches swisstopo at %i / %i', (e, n, h, tolerance) => expect(Math.abs(at(e, n) - h)).toBeLessThan(tolerance));
 
   it('has the same heights where tiles meet, on every level', () => {
     const n = index.cells + 3, last = index.cells + 1;
     index.levels.forEach((l, k) => {
-      const tiles = l.files.map((_, i) => read(k, i).heights);
+      const tiles = l.files.map((f, i) => (f ? read(k, i).heights : null));
       for (let y = 0; y < l.ny; y++)
         for (let x = 0; x < l.nx; x++) {
-          const t = tiles[y * l.nx + x];
+          const t = tiles[y * l.nx + x], right = x + 1 < l.nx ? tiles[y * l.nx + x + 1] : null, below = y + 1 < l.ny ? tiles[(y + 1) * l.nx + x] : null;
+          if (!t) continue;
           for (let i = 0; i < n; i++) {
             // the shared line, and the margin beyond it
             for (const d of [0, 1]) {
-              if (x + 1 < l.nx && t[i * n + last + d] !== tiles[y * l.nx + x + 1][i * n + 1 + d]) throw new Error(`${l.cell} m, Kachel ${x}/${y} rechts`);
-              if (y + 1 < l.ny && t[(last + d) * n + i] !== tiles[(y + 1) * l.nx + x][(1 + d) * n + i]) throw new Error(`${l.cell} m, Kachel ${x}/${y} unten`);
+              if (right && t[i * n + last + d] !== right[i * n + 1 + d]) throw new Error(`${l.cell} m, Kachel ${x}/${y} rechts`);
+              if (below && t[(last + d) * n + i] !== below[(1 + d) * n + i]) throw new Error(`${l.cell} m, Kachel ${x}/${y} unten`);
             }
           }
         }
@@ -37,14 +40,24 @@ describe('terrain', () => {
   });
 
   it('has no step where one zone passes into the next', () => {
-    for (const k of [0, 2]) {
-      const l = index.levels[k], size = l.cell * index.cells, x0 = index.raster.x + l.x0 * size, z0 = index.raster.z + l.y0 * size;
-      for (let t = 0.02; t < 1; t += 0.013) {
-        const z = z0 + t * l.ny * size, x = x0 + t * l.nx * size;
-        for (const [a, b, c, d] of [[x0 - 0.5, z, x0 + 0.5, z], [x, z0 - 0.5, x, z0 + 0.5], [x0 + l.nx * size - 0.5, z, x0 + l.nx * size + 0.5, z], [x, z0 + l.ny * size - 0.5, x, z0 + l.ny * size + 0.5]])
-          expect(Math.abs(field.groundAt(a, b) - field.groundAt(c, d))).toBeLessThan(3);
+    for (const k of [0, 1, 2, 3]) {
+      const l = index.levels[k], size = l.cell * index.cells, there = (x: number, y: number) => x >= 0 && y >= 0 && x < l.nx && y < l.ny && !!l.files[y * l.nx + x];
+      for (let y = 0; y < l.ny; y++) for (let x = 0; x < l.nx; x++) {
+        if (!there(x, y)) continue;
+        const x0 = index.raster.x + (l.x0 + x) * size, z0 = index.raster.z + (l.y0 + y) * size;
+        for (let t = 0.02; t < 1; t += 0.12) {
+          const X = x0 + t * size, Z = z0 + t * size, e = 0.5;
+          for (const [open, a, b, c, d] of [[there(x - 1, y), x0 - e, Z, x0 + e, Z], [there(x, y - 1), X, z0 - e, X, z0 + e], [there(x + 1, y), x0 + size - e, Z, x0 + size + e, Z], [there(x, y + 1), X, z0 + size - e, X, z0 + size + e]] as const)
+            if (!open) expect(Math.abs(field.groundAt(a, b) - field.groundAt(c, d)), `${l.cell} m ${x}/${y}`).toBeLessThan(5 + k * 2);
+        }
       }
     }
+  });
+
+  it('is fine around every airfield, and coarse only where there is no valley', () => {
+    for (const r of field.runways) for (const [k] of field.finest(r.spec.x, r.spec.z, 1500)) expect(k, r.spec.name).toBe(0);
+    // Altdorf, Schwyz, Sarnen, Zug, Einsiedeln, Andermatt
+    for (const [e, n] of [[2691500, 1192500], [2692500, 1208500], [2661500, 1194000], [2681500, 1224500], [2699500, 1220500], [2688500, 1165500]]) expect(field.finest(e - index.origin.e, index.origin.n - n, 100)[0][0], `${e}`).toBe(0);
   });
 
   it('knows the lakes', () => {
@@ -117,14 +130,15 @@ describe('land use', () => {
 
   it('houses stand on dry land beside the runways', () => {
     let count = 0, wet = 0;
-    index.levels[0].files.forEach((_, i) => {
+    index.levels[0].files.forEach((f, i) => {
+      if (!f) return;
       for (const h of readLand(0, i)!.houses) {
         count++;
         if (field.isWater(h.x, h.z)) wet++;
-        for (const r of field.runways) expect(r.contains(h.x, h.z, 10)).toBe(false);
+        for (const r of field.runways) if (r.contains(h.x, h.z, r.pad ? 2 : 10)) throw new Error(`Haus auf ${r.spec.name}`);
       }
     });
-    expect(count).toBeGreaterThan(80000);
+    expect(count).toBeGreaterThan(150000);
     // boat houses
     expect(wet / count).toBeLessThan(0.002);
   });

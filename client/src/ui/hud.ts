@@ -107,7 +107,7 @@ export class Hud {
     }
     this.task(u, st.pos.y);
     // arrow to the next ring or the nearest airfield, relative to the view
-    const way = (r: Runway) => Math.hypot(r.spec.x - st.pos.x, r.spec.z - st.pos.z), runway = sim.field.runways.reduce((a, b) => (way(b) < way(a) ? b : a));
+    const way = (r: Runway) => Math.hypot(r.spec.x - st.pos.x, r.spec.z - st.pos.z), runway = sim.field.runways.filter((r) => !r.pad || sim.spec.rotor).reduce((a, b) => (way(b) < way(a) ? b : a));
     const { run } = this, people = run?.rescue?.where.includes('waiting'), goal: { x: number; z: number } = run ? run.target() : runway.spec, dx = goal.x - st.pos.x, dz = goal.z - st.pos.z, far = Math.hypot(dx, dz);
     const led = !pilot && this.prefs.guide && !st.onGround && input.slow && runwayAhead(st, sim.field.runways), ring = run?.task.rings[run.next], tour = run?.tour, sight = tour ? tour.nearest(st.pos, run!.seconds) : -1;
     const name = tour ? (tour.sights[sight]?.name ?? 'Alle Motive') : run?.rescue ? (people ? 'Person' : 'Landeplatz') : ring ? `Ring ${run!.next + 1}` : led ? `Landehilfe · ${led.spec.name}` : (run?.runway ?? runway).spec.name;
