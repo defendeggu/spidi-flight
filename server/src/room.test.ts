@@ -132,6 +132,13 @@ describe('what the server does not believe', () => {
     expect(p.report(row(12, from.x, from.y, from.z), 12)).toBe(true);
   });
 
+  it('in free flight a crash may put the aircraft back to its start', () => {
+    const pilot = new Pilot({ idx: 0, owner: 'a', k: 0, ...player('Anna') } as NetSlot, null, { x: 0, y: 500, z: 0 });
+    expect(pilot.report(row(60, 40, 500, 0), 60)).toBe(true);
+    expect(pilot.report(row(66, 9000, 500, 0), 66)).toBe(true);
+    expect(pilot.report(row(72, 9000, 500, 0, 5000), 72)).toBe(false);
+  });
+
   it('jumping from ring to ring brings nothing', () => {
     const p = new Pilot(slot, task, from);
     let t = 3;

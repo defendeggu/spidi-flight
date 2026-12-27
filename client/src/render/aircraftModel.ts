@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AircraftSpec, FlightState, Controls } from '@spidi-flight/shared';
+import { LIVERIES, type AircraftSpec, type FlightState, type Controls } from '@spidi-flight/shared';
 import { lowGraphics } from '../renderer';
 import { fuselage, hoop, ribAt, smoothStations, wing as wingPart, wingRibs, type Rib, type Station } from './loft';
 
@@ -258,6 +258,20 @@ LOOKS.aerobat = {
   },
 };
 
+/** Colours of these aircraft that a livery replaces: base, stripe, second. The others are painted like the real ones. */
+const REPAINT: Record<string, Record<string, 'base' | 'stripe' | 'second'>> = {
+  trainer: { '#fbfbf7': 'base', '#ffffff': 'base', '#ff3b3b': 'stripe', '#1b3f86': 'second' },
+  aerobat: { '#ffd21f': 'base', '#ff3b3b': 'stripe', '#123a6b': 'second' },
+};
+/** Can this aircraft wear a livery? */
+export const canRepaint = (id: string) => id in REPAINT;
+
+/** Paints with exchanged colours. */
+function repainted(c: CanvasRenderingContext2D, swap: (colour: string) => string) {
+  const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'fillStyle')!;
+  Object.defineProperty(c, 'fillStyle', { configurable: true, get: () => d.get!.call(c), set: (v: unknown) => d.set!.call(c, typeof v === 'string' ? swap(v) : v) });
+}
+
 /** Panel joints, rivets and a door over the paint: small things that show the size. */
 function details(c: CanvasRenderingContext2D, w: number, h: number, joints: number[], door: [number, number] | null) {
   c.strokeStyle = 'rgba(20, 28, 45, 0.28)';
@@ -357,12 +371,17 @@ export class AircraftModel {
   private rudder = new THREE.Group();
   private beacon: THREE.MeshBasicMaterial;
   private spin = 0;
+  private pale = false;
+  private swap: (colour: string) => string;
   private time = 0;
 
-  constructor(spec: AircraftSpec) {
+  /** `livery`: index in LIVERIES */
+  constructor(readonly spec: AircraftSpec, livery = 0) {
+    const { paint: colours } = LIVERIES[livery] ?? LIVERIES[0], swap = (v: string) => { const k = REPAINT[spec.id]?.[v]; return colours && k ? colours[k] : v; };
+    this.swap = swap;
     const look = LOOKS[spec.id] ?? LOOKS.trainer, { root } = this, std = (color: string | number, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const m: Materials = {
-      white: lacquer({ color: look.tailColor }), dark: std(0x1d2026, 0.7), metal: std(0xc4cad2, 0.25, 0.85), tire: std(0x17181b, 0.92), red: lacquer({ color: 0xd3202c }), seat: std(0x4a3b30, 0.9),
+      white: lacquer({ color: swap(look.tailColor) }), dark: std(0x1d2026, 0.7), metal: std(0xc4cad2, 0.25, 0.85), tire: std(0x17181b, 0.92), red: lacquer({ color: 0xd3202c }), seat: std(0x4a3b30, 0.9),
       glass: new THREE.MeshStandardMaterial({ color: 0x1a3346, roughness: 0.04, metalness: 0.2, envMapIntensity: 1.6, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }),
     };
     const add = (g: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, to: THREE.Object3D = root) => {
@@ -376,6 +395,7 @@ export class AircraftModel {
     const stations = smoothStations(look.body), body = fuselage(stations, look.box), at = body.attributes.position, lines = JOINTS[spec.id] ?? JOINTS.trainer;
     split(body, (i, j, k) => at.getX(i) + at.getX(j) + at.getX(k) > 0).forEach((part, right) => {
       const map = canvas(2048, 512, (c, w, h) => {
+        repainted(c, swap);
         const paint = () => look.paint(c, w, h);
         if (right) mirrored(c, paint);
         else paint();
@@ -392,6 +412,7 @@ export class AircraftModel {
     const ribs = wingRibs({ span: w.span, chord: w.chord, thick: 0.13, taperFrom: w.tip < 1 ? 0.52 : 1, tipChord: w.tip, round: w.round, dihedral: w.dihedral });
     const wingUv = (x: number, z: number): [number, number] => [x / w.span + 0.5, 1 - z / w.chord];
     const topPaint = lacquer({ map: canvas(2048, 256, (c, cw, ch) => {
+      repainted(c, swap);
       look.wingTop(c, cw, ch);
       c.fillStyle = 'rgba(20, 28, 45, 0.13)';
       // ribs under the fabric or rows of rivets
@@ -559,6 +580,7 @@ export class AircraftModel {
     }
     const z0 = Math.min(...fin.map((r) => r.le)), z1 = Math.max(...fin.map((r) => r.le + r.chord));
     const paint = [false, true].map((right) => lacquer({ map: canvas(512, 512, (c, cw, ch) => {
+      repainted(c, this.swap);
       const draw = () => look.fin(c, cw, ch);
       if (right) mirrored(c, draw);
       else draw();
@@ -633,7 +655,7 @@ export class AircraftModel {
   }
 
   /** Moves propeller and control surfaces. */
-  animate(st: FlightState, c: Controls, dt: number) {
+  animate(st: Pick<FlightState, 'flaps' | 'crashed' | 'power'>, c: Controls, dt: number) {
     const k = Math.min(1, dt * 12), ease = (o: THREE.Object3D, axis: 'x' | 'y', to: number) => (o.rotation[axis] += (to - o.rotation[axis]) * k);
     this.ailerons.forEach((a, i) => ease(a, 'x', (i ? -1 : 1) * c.roll * 0.35));
     this.flaps.forEach((f) => (f.rotation.x = st.flaps * 0.6));
@@ -646,6 +668,20 @@ export class AircraftModel {
     this.blades.rotation.z = this.spin;
     this.blades.visible = turns < 5 || st.crashed;
     this.disc.visible = !this.blades.visible || turns > 2;
+  }
+
+  /** Pale while another aircraft flies through it. */
+  fade(on: boolean) {
+    if (on === this.pale) return;
+    this.pale = on;
+    this.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o === this.disc) return;
+      for (const m of [o.material].flat() as THREE.Material[]) {
+        m.userData.solid ??= { transparent: m.transparent, opacity: m.opacity };
+        Object.assign(m, on ? { transparent: true, opacity: Math.min(0.35, m.userData.solid.opacity) } : m.userData.solid);
+        m.needsUpdate = true;
+      }
+    });
   }
 
   dispose() {

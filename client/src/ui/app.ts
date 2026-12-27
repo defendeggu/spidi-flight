@@ -1,12 +1,17 @@
 import * as THREE from 'three';
-import { AIRCRAFT, createTasks, startState, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind } from '@spidi-flight/shared';
+import { AIRCRAFT, badgesOf, createTasks, encodeInputs, PHYSICS, ranked, startState, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FreeCamera } from '../camera/freeCamera';
 import { Flight, type Crash, type Outcome, type Player } from '../game/flight';
 import { Countdown, ranking, type Finish } from '../game/race';
-import { Results } from '../game/results';
+import { Profiles } from '../game/profiles';
+import { RemoteFlight } from '../game/remote';
+import { Results, type Best } from '../game/results';
 import { Survey } from '../game/survey';
+import { submitFlight } from '../net/api';
+import { NetRace } from '../net/netRace';
 import { Seats } from '../input/seats';
+import { ALL_DEVICES } from '../input/input';
 import { isTouchDevice, requestTilt, TouchControls } from '../input/touch';
 import { AircraftModel } from '../render/aircraftModel';
 import { RenderScale } from '../render/renderScale';
@@ -14,15 +19,22 @@ import { World } from '../render/world';
 import { layout, renderViewports, setRenderScale, targetFps, viewAspect } from '../renderer';
 import { html, setHtml, type SafeHtml } from './html';
 import { clock, units } from './hud';
-import { Lobby } from './lobby';
+import { COLOURS, Lobby } from './lobby';
 import { MenuNav } from './menuNav';
 import { MiniMap } from './minimap';
+import { showBoard } from './board';
+import { showProfiles } from './profiles';
+import { NetworkSession } from './network';
+import { showServer } from './server';
+import { androidVersion, serverFailed } from '../android';
 import { loadPrefs, savePrefs, type DayTime, type GraphicsLevel, type Start } from './prefs';
 
 const LOGO = html`<h1 class="logo">SPIDI<span>FLIGHT</span></h1>`;
 const GRAPHICS: [GraphicsLevel, string][] = [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']];
 
-type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'lobby' | 'none';
+export type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'lobby' | 'none' | 'profiles' | 'profile' | 'board' | 'net' | 'net-rooms' | 'net-room' | 'net-menu' | 'net-results' | 'server';
+/** Buttons of a screen: data-a → what happens. */
+export type Actions = Record<string, (id: string, el: HTMLElement) => void>;
 
 const MODES: [FlightMode, string, string][] = [['easy', 'Einfach', 'Hält sich selbst in der Luft'], ['pilot', 'Pilot', 'Du steuerst alles selbst']];
 const STARTS: [Start, string][] = [['air', 'In der Luft, über dem Hallwilersee'], ['buttwil', 'Piste Buttwil'], ['beromuenster', 'Piste Beromünster']];
@@ -39,9 +51,17 @@ const stars = (n: number) => html`<span class="stars">${'★'.repeat(n)}<i>${'�
 
 /** Menus and the main loop. */
 export class App {
-  private ui = document.getElementById('ui')!;
+  readonly ui = document.getElementById('ui')!;
   private hud = document.getElementById('hud')!;
-  private prefs = loadPrefs();
+  readonly prefs = loadPrefs();
+  readonly profiles = new Profiles();
+  private actions: Actions = {};
+  private session: NetworkSession | null = null;
+  /** the running network race, its other aircraft and the start signal */
+  private net: NetRace | null = null;
+  private remotes = new Map<number, RemoteFlight>();
+  private counted = 4;
+  private rival: { task: string; best: Best; name: string } | null = null;
   private camera = new THREE.PerspectiveCamera(55, viewAspect(), 1.5, 160000);
   private world: World | null = null;
   private free: FreeCamera | null = null;
@@ -49,7 +69,7 @@ export class App {
   private flights: Flight[] = [];
   private touch: TouchControls | null = null;
   private lobby: Lobby | null = null;
-  private seats = new Seats();
+  readonly seats = new Seats();
   private course = { id: 'lake' };
   private players: Player[] = [];
   private countdown: Countdown | null = null;
@@ -58,8 +78,8 @@ export class App {
   private raceEnd = 0;
   private survey: Survey | null = null;
   private report = '';
-  private results = new Results();
-  private tasks: Task[] = [];
+  private results = new Results(this.profiles.active?.id);
+  tasks: Task[] = [];
   /** what is being flown; null: free flight */
   private task: Task | null = null;
   /** computing time of the last picture (ms) */
@@ -68,14 +88,17 @@ export class App {
   private parked: { id: string; model: AircraftModel } | null = null;
   private map: MiniMap | null = null;
   private scale = new RenderScale(targetFps);
-  private screen: Screen = 'main';
+  screen: Screen = 'main';
   private nav: MenuNav;
 
   constructor() {
     this.nav = new MenuNav(this.ui, () => this.screen !== 'none' && this.screen !== 'lobby');
     this.ui.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]');
-      if (b) this.action(b.dataset.a!, b.dataset.id ?? '');
+      if (!b) return;
+      const own = this.actions[b.dataset.a!];
+      if (own) own(b.dataset.id ?? '', b);
+      else this.action(b.dataset.a!, b.dataset.id ?? '');
     });
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && (this.free || this.survey)) this.menu();
@@ -88,6 +111,7 @@ export class App {
     }).then((w) => {
       this.world = w;
       this.tasks = createTasks(w.terrain.runways);
+      void this.profiles.sync().then((news) => news && this.screen === 'main' && this.menu());
       w.setTime(this.prefs.time);
       audio.setVolume(this.prefs.volume);
       this.map = new MiniMap(w.terrain.field);
@@ -112,15 +136,19 @@ export class App {
     });
   }
 
-  private show(screen: Screen, content: SafeHtml) {
+  /** `actions`: buttons only this screen has; they come before the common ones */
+  show(screen: Screen, content: SafeHtml, actions: Actions = {}) {
     this.screen = screen;
+    this.actions = actions;
     this.ui.classList.toggle('hidden', screen === 'none');
     setHtml(this.ui, content);
     if (screen !== 'none') this.nav.focusFirst(screen);
   }
 
-  private menu() {
+  menu() {
     this.free?.dispose();
+    this.session?.dispose();
+    this.session = null;
     this.land();
     this.lobby?.dispose();
     this.survey?.dispose();
@@ -133,15 +161,18 @@ export class App {
       <div class="tagline">Über den Lindenberg und das Seetal</div>
       <button class="big" data-a="fly" autofocus>Losfliegen<small>${this.plane().name} · ${MODES.find(([m]) => m === this.prefs.mode)![1]}</small></button>
       <button class="big" data-a="tasks">Aufgaben<small>Flugschule, Ringe auf Zeit, Landewertung</small></button>
-      ${!isTouchDevice() && html`<button class="big" data-a="lobby">Zu zweit<small>Rennen oder freier Flug, geteilter Bildschirm</small></button>`}
+      <div class="pair">${!isTouchDevice() && html`<button class="big" data-a="lobby">Zu zweit<small>Geteilter Bildschirm</small></button>`}
+        <button class="big" data-a="network">Netzwerk<small>Bis zu acht Flugzeuge im Heimnetz</small></button></div>
+      <div class="toggle"><span>Spieler</span><button data-a="profiles" class="who">${this.profiles.active ? html`<b>${this.profiles.active.name}</b> · ${badgesOf(this.profiles.active.log).length} Abzeichen` : 'Profil wählen'}</button><button data-a="board">Rangliste</button></div>
       ${this.planes()}
       <div class="hint shade">${this.plane().info}</div>
       ${this.modes()}
       <div class="toggle"><span>Start</span>${STARTS.map(([id, name]) => html`<button data-a="start" data-id="${id}" class="${id === this.prefs.start ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Tageszeit</span>${TIMES.map(([id, name]) => html`<button data-a="time" data-id="${id}" class="${id === this.prefs.time ? 'on' : ''}">${name}</button>`)}</div>
-      <button class="big secondary" data-a="settings">Einstellungen</button>
-      <button class="big secondary" data-a="free">Landschaft ansehen</button>
-      <button class="big secondary" data-a="credits">Credits</button>
+      <div class="pair"><button class="big secondary" data-a="settings">Einstellungen</button>
+        <button class="big secondary" data-a="free">Landschaft ansehen</button>
+        <button class="big secondary" data-a="credits">Credits</button>
+        ${androidVersion() && html`<button class="big secondary" data-a="server">Server</button>`}</div>
       <div class="hint shade">Version ${__APP_VERSION__}</div>
     </div>`);
   }
@@ -160,11 +191,35 @@ export class App {
     const card = (t: Task) => {
       const best = this.results.best(t.id, mode, aircraft), ok = t.modes.includes(mode);
       const note = !ok ? 'nur mit «Pilot»' : t.kind === 'lesson' || !best ? t.info : t.kind === 'rings' ? `Bestzeit ${clock(best.ticks)}` : `Bestwert ${best.points} Punkte`;
-      return html`<button class="card" data-a="task" data-id="${t.id}" ${!ok && 'disabled'}><b>${t.name}</b>${stars(this.results.stars(t.id, mode))}<small>${note}</small></button>`;
+      return html`<button class="card" data-a="task" data-id="${t.id}" ${!ok && 'disabled'}><b>${t.name}</b>${stars(this.earned(t.id))}<small>${note}</small></button>`;
     };
     this.show('tasks', html`<div class="panel wide tasks"><h2>Aufgaben</h2>${this.modes()}${this.planes()}
       ${KINDS.map(([kind, name]) => html`<h3>${name}</h3><div class="cards">${this.tasks.filter((t) => t.kind === kind).map(card)}</div>`)}
       <div class="row"><button data-a="back">Zurück</button></div></div>`);
+  }
+
+  private earned(task: string) {
+    return Math.max(this.results.stars(task, this.prefs.mode), this.profiles.active?.log.stars[`${task}:${this.prefs.mode}`] ?? 0);
+  }
+
+  /** Sends a finished flight to the ranking of the server; the answer appears in `#rank`, if it is still there. */
+  private submit(run: TaskRun, name: string | undefined, show = true) {
+    const { task, sim, result } = run, say = (text: string) => { const el = document.getElementById('rank'); if (el && show) el.textContent = text; };
+    if (!ranked(task) || !result?.stars) return;
+    if (!name) return say('Mit einem Profil kommt dein Ergebnis in die Rangliste.');
+    say('Rangliste: Der Server prüft den Flug …');
+    submitFlight({ physics: PHYSICS, name, task: task.id, aircraft: sim.spec.id, mode: sim.mode, nr: sim.nr, ticks: result.ticks, points: result.landing?.total ?? 0, inputs: encodeInputs(sim.log.slice(0, run.ticks)) })
+      .then((r) => say(r.rank ? `Rangliste: Platz ${r.rank}` : r.error ?? ''), (e: Error) => say(`Rangliste: ${e.message}`));
+  }
+
+  /** A ghost from the ranking: the same task, aircraft and controls. */
+  challenge(task: Task, aircraft: string, mode: FlightMode, name: string, best: Best) {
+    Object.assign(this.prefs, { aircraft, mode });
+    savePrefs(this.prefs);
+    this.players = [];
+    this.task = task;
+    this.rival = { task: task.id, best, name };
+    this.fly();
   }
 
   private showResult(o: Outcome) {
@@ -174,9 +229,18 @@ export class App {
     this.show('result', html`<div class="menu"><div class="panel over"><h2>${praise}</h2><div class="result-stars">${stars(r.stars)}</div>
       <p><b>${task.name}</b>${o.record && before ? ' · neue Bestleistung' : ''}</p>
       ${r.landing ? this.landing(r.landing) : html`<p class="hint">${r.missed ? `${r.missed} Ringe verfehlt` : 'Alle Ringe getroffen'}${task.kind === 'rings' ? ` · Zeit ${clock(r.ticks)}` : ''}</p>`}
-      ${task.kind === 'rings' && before && html`<p class="hint">Bisher ${clock(before.ticks)}</p>`}
+      ${task.kind === 'rings' && before && html`<p class="hint">${this.rival ? this.rival.name : 'Bisher'} ${clock(before.ticks)}</p>`}
+      ${ranked(task) && html`<p class="hint" id="rank"></p>`}
       <div class="menu">${follows && r.stars > 0 && html`<button class="big" data-a="task" data-id="${next.id}" autofocus>Weiter: ${next.name}</button>`}
         <button class="big ${follows && r.stars > 0 ? 'secondary' : ''}" data-a="fly">Nochmals</button><button class="big secondary" data-a="tasks">Aufgaben</button></div></div></div>`);
+    if (this.flights[0]?.run) this.submit(this.flights[0].run, this.profiles.active?.name);
+    this.keepLog();
+  }
+
+  /** Flight time, landings and stars of the ones who fly here. */
+  private keepLog() {
+    const all = this.players.length ? this.players.map((p) => this.profiles.get(p.profile)) : [this.profiles.active];
+    for (const p of all) if (p) this.profiles.save(p);
   }
 
   private landing(l: LandingScore) {
@@ -187,10 +251,10 @@ export class App {
   }
 
   private park() {
-    const w = this.world!, spec = this.plane(), id = `${spec.id} ${this.prefs.start}`;
+    const w = this.world!, spec = this.plane(), id = `${spec.id} ${this.prefs.start} ${this.profiles.active?.livery ?? 0}`;
     if (this.parked?.id === id) return;
     this.unpark();
-    const model = new AircraftModel(spec), st = startState(spec, 'runway', w.terrain.field, this.home());
+    const model = new AircraftModel(spec, this.profiles.active?.livery), st = startState(spec, 'runway', w.terrain.field, this.home());
     model.root.position.set(st.pos.x, st.pos.y, st.pos.z);
     model.root.quaternion.set(st.q.x, st.q.y, st.q.z, st.q.w);
     w.scene.add(model.root);
@@ -207,6 +271,11 @@ export class App {
   private home() {
     const { runways } = this.world!.terrain;
     return runways.find((r) => r.spec.id === this.prefs.start) ?? runways[0];
+  }
+
+  /** Another player on this device: his own best results. */
+  usePlayer() {
+    this.results = new Results(this.profiles.active?.id);
   }
 
   private plane() {
@@ -229,6 +298,11 @@ export class App {
 
   /** Ends all flights. */
   private land() {
+    if (this.flights.length) this.keepLog();
+    this.net?.dispose();
+    this.net = null;
+    this.remotes.forEach((r) => r.dispose());
+    this.remotes.clear();
     this.flights.forEach((f) => f.dispose());
     this.flights = [];
     this.touch?.dispose();
@@ -239,7 +313,7 @@ export class App {
 
   private openLobby() {
     this.menu();
-    this.lobby = new Lobby(this.ui, this.prefs, this.seats, this.tasks.filter((t) => t.kind === 'rings'), this.course, {
+    this.lobby = new Lobby(this.ui, this.prefs, this.seats, this.tasks.filter((t) => t.kind === 'rings'), this.course, this.profiles, {
       show: (content) => this.show('lobby', content),
       back: () => this.menu(),
       start: (players, task) => {
@@ -253,36 +327,114 @@ export class App {
   }
 
   /** Several players on this device: a race through the rings, or flying around freely. */
-  private together() {
+  private together(net: NetRace | null = null) {
     const { players, task } = this;
     this.land();
     this.unpark();
     this.show('none', html``);
     this.ui.classList.remove('dim');
+    this.net = net;
+    this.counted = 4;
     this.finished = players.map(() => null);
     this.raceEnd = 0;
     const rects = layout(players.length, this.prefs.split === 'side');
+    if (net && isTouchDevice()) this.touch = new TouchControls(document.getElementById('app')!, this.prefs.tilt);
     this.flights = players.map((player, i) => {
       const root = document.createElement('div'), [x, y, w, h] = rects[i];
-      root.className = 'hud-part';
+      root.className = players.length > 1 ? 'hud-part' : 'hud-part whole';
       Object.assign(root.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
       this.hud.append(root);
       const flight: Flight = new Flight({
-        world: this.world!, prefs: this.prefs, map: new MiniMap(this.world!.terrain.field, this.map!), root, task, results: null, player,
+        world: this.world!, prefs: this.prefs, map: new MiniMap(this.world!.terrain.field, this.map!), root, task, results: null, player, touch: this.touch, log: this.profiles.get(player.profile)?.log,
+        clock: net ? () => net.tick() : undefined,
+        ticked: net ? (n) => net.report(i, flight.sim, flight.run, n) : undefined,
         calls: {
-          pause: () => this.pause(),
+          pause: () => (net ? this.session?.showMenu() : this.pause()),
           crash: () => {
             if (!task) return flight.restart();
+            if (net) return flight.say('Ausgeschieden', 1e6);
             this.finished[i] = { name: player.name, ticks: null, missed: flight.run!.missed };
             flight.say('Ausgeschieden', 1e6);
           },
-          done: () => {},
+          done: () => {
+            const own = this.profiles.get(player.profile);
+            if (own) own.log.races++;
+            if (flight.run) this.submit(flight.run, own?.name, false);
+          },
         },
       });
-      flight.hold = task !== null;
+      flight.hold = task !== null && !net;
       return flight;
     });
-    this.countdown = task ? new Countdown() : null;
+    this.countdown = task && !net ? new Countdown() : null;
+    if (!net) return;
+    for (const s of net.others) this.remotes.set(s.idx, new RemoteFlight(s, pilotColour(s.idx), this.world!.scene));
+    net.onRow = (idx, row) => this.remotes.get(idx)?.push(row);
+    net.onFinish = (f) => {
+      const own = net.own.findIndex((s) => s.idx === f.idx);
+      if (own >= 0) this.flights[own]?.say(f.out ? 'Ausgeschieden' : `Im Ziel: ${clock(f.ticks)}`, 1e6);
+      else this.flights.forEach((v) => !v.run?.over && v.say(f.out ? `${f.name} ist ausgeschieden` : `${f.name} ist im Ziel`, 3));
+    };
+  }
+
+  /** The players of this device for a network race: those of the lobby for two, or the one of the main menu. */
+  netPlayers(two: boolean): Player[] {
+    if (two && this.players.length) return this.players;
+    const p = this.profiles.active;
+    return [{ nr: 0, count: 1, name: p?.name ?? (this.prefs.name || 'Gast'), colour: COLOURS[0], aircraft: this.prefs.aircraft, mode: this.prefs.mode, slot: ALL_DEVICES, livery: p?.livery ?? 0, profile: p?.id ?? null }];
+  }
+
+  startNet(net: NetRace, players: Player[]) {
+    this.players = net.own.map((s) => ({ ...players[s.k], place: s.idx, colour: pilotColour(s.idx), count: net.own.length, nr: s.k }));
+    this.task = this.tasks.find((t) => t.id === net.course) ?? null;
+    this.together(net);
+  }
+
+  /** Lobby for two in front of the rooms of the network. */
+  netLobby(done: (players: Player[] | null) => void) {
+    this.lobby = new Lobby(this.ui, this.prefs, this.seats, [], { id: '' }, this.profiles, {
+      show: (content) => this.show('lobby', content),
+      back: () => this.closeLobby(() => done(null)),
+      start: (players) => this.closeLobby(() => done((this.players = players))),
+    }, true);
+  }
+
+  private closeLobby(then: () => void) {
+    this.lobby?.dispose();
+    this.lobby = null;
+    then();
+  }
+
+  /** Back to the room after a network race. */
+  leaveNet() {
+    this.land();
+    this.park();
+    this.ui.classList.remove('dim');
+  }
+
+  resumeNet() {
+    this.show('none', html``);
+    this.ui.classList.remove('dim');
+    this.flights.forEach((f) => f.resume());
+  }
+
+  /** Common clock, countdown, the others and the places. */
+  private network(dt: number) {
+    const net = this.net!;
+    net.adjust();
+    const tick = net.tick(), n = Math.max(0, Math.ceil(-tick / 60));
+    if (n < this.counted) {
+      this.counted = n;
+      audio.beep(n === 0);
+      this.flights.forEach((f) => f.say(n ? String(n) : this.task ? 'Los!' : 'Guten Flug!', 1.2));
+    }
+    this.remotes.forEach((r) => r.update(tick, dt, this.flights.map((f) => f.focus)));
+    this.flights.forEach((f, i) => {
+      const dots = [...this.remotes.values()].flatMap((r) => (r.place ? [{ x: r.place.x, z: r.place.z, colour: r.colour }] : []));
+      f.map.others = [...dots, ...this.flights.flatMap((o) => (o === f ? [] : [{ x: o.focus.x, z: o.focus.z, colour: o.player!.colour }]))];
+      const place = net.places[net.own[i].idx];
+      f.place(this.task && place && tick > 0 ? `Platz ${place} von ${net.own.length + net.others.length}` : '');
+    });
   }
 
   /** Countdown, places at the finish and the end of a race. */
@@ -317,6 +469,7 @@ export class App {
 
   private fly() {
     if (this.players.length) return this.together();
+    if (this.rival && this.rival.task !== this.task?.id) this.rival = null;
     this.land();
     this.unpark();
     this.show('none', html``);
@@ -326,7 +479,7 @@ export class App {
     this.hud.append(root);
     if (isTouchDevice()) this.touch = new TouchControls(document.getElementById('app')!, this.prefs.tilt);
     this.flights = [new Flight({
-      world: this.world!, prefs: this.prefs, map: this.map!, root, task: this.task, results: this.results, touch: this.touch,
+      world: this.world!, prefs: this.prefs, map: this.map!, root, task: this.task, results: this.results, touch: this.touch, livery: this.profiles.active?.livery, log: this.profiles.active?.log, rival: this.rival?.best,
       calls: { pause: () => this.pause(), crash: (c) => this.over(c), done: (o) => this.showResult(o) },
     })];
   }
@@ -364,7 +517,12 @@ export class App {
       <div class="menu"><button class="big" data-a="resume" autofocus>Weiter</button><button class="big secondary" data-a="fly">Neu starten</button>${this.players.length ? html`<button class="big secondary" data-a="lobby">Andere Wahl</button>` : this.task && html`<button class="big secondary" data-a="tasks">Aufgaben</button>`}<button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
   }
 
-  private action(a: string, id: string) {
+  private startNetwork() {
+    this.menu();
+    this.session = new NetworkSession(this);
+  }
+
+  action(a: string, id: string) {
     const change = (what: Partial<typeof this.prefs>, again: () => void) => {
       Object.assign(this.prefs, what);
       savePrefs(this.prefs);
@@ -375,17 +533,22 @@ export class App {
     if (a === 'back' || a === 'menu') this.menu();
     else if (a === 'tasks') this.taskList();
     else if (a === 'lobby') this.openLobby();
+    else if (a === 'network') this.startNetwork();
+    else if (a === 'server') showServer(this);
+    else if (a === 'profiles') showProfiles(this);
+    else if (a === 'board') showBoard(this, this.task && ranked(this.task) ? this.task.id : undefined);
     else if (a === 'tilt') {
       if (id === 'true') void requestTilt();
       change({ tilt: id === 'true' }, () => this.settings());
     }
     else if (a === 'task') {
       this.players = [];
+      this.rival = null;
       this.task = this.tasks.find((t) => t.id === id) ?? null;
       this.fly();
     } else if (a === 'fly') {
       if (this.screen === 'main') {
-        this.task = null;
+        this.task = this.rival = null;
         this.players = [];
       }
       this.fly();
@@ -448,7 +611,8 @@ export class App {
     const places = survey ? survey.motions : flights.length ? flights.map((f) => f.sim.state) : [{ pos: this.camera.position, vel: { x: 0, z: 0 } }], ready = w.stream(places);
     if (survey) survey.frame(dt, ms, this.work, ready);
     else if (flights.length) {
-      if (this.players.length) this.race(dt, ready);
+      if (this.net) this.network(dt);
+      else if (this.players.length) this.race(dt, ready);
       flights.forEach((f) => f.frame(dt, ready));
     } else if (this.free) this.free.update(dt);
     if (!this.survey && !flights.length && !this.free) {
@@ -475,6 +639,10 @@ export class App {
     })));
   }
 }
+
+/** Eight colours that can be told apart in the sky. */
+const PILOTS = [...COLOURS, '#8e44c9', '#e2711d', '#0f9aa8', '#d6336c'];
+export const pilotColour = (idx: number) => PILOTS[idx % PILOTS.length];
 
 export function credits() {
   return html`<div class="panel wide">

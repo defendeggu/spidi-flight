@@ -1,0 +1,48 @@
+import * as THREE from 'three';
+import { aircraftById, RemoteAircraft, unpackState, type NetSlot } from '@spidi-flight/shared';
+import { AircraftModel } from '../render/aircraftModel';
+import { dropTag, nameTag } from '../render/nameTag';
+
+/** closer than this to an own aircraft another one is shown half transparent (m): there are no collisions */
+const CLOSE = 45;
+const STILL = { roll: 0, pitch: 0, yaw: 0, throttle: 0, flaps: 0, brake: false };
+
+/** Aircraft of another device. */
+export class RemoteFlight {
+  private states = new RemoteAircraft();
+  private model: AircraftModel;
+  private tag: THREE.Sprite;
+
+  constructor(readonly slot: NetSlot, readonly colour: string, private scene: THREE.Scene) {
+    this.model = new AircraftModel(aircraftById(slot.aircraft)!, slot.livery);
+    this.tag = nameTag(slot.name, colour);
+    this.model.root.add(this.tag);
+    this.model.root.visible = false;
+    scene.add(this.model.root);
+  }
+
+  push(row: number[]) {
+    this.states.push(unpackState(row));
+  }
+
+  get place() {
+    return this.model.root.visible ? this.model.root.position : null;
+  }
+
+  /** `tick`: race tick now; `own`: where the aircraft of this device are */
+  update(tick: number, dt: number, own: readonly THREE.Vector3[]) {
+    const s = this.states.at(tick), { root } = this.model;
+    root.visible = !!s && !s.crashed;
+    if (!s) return;
+    root.position.set(s.pos.x, s.pos.y, s.pos.z);
+    root.quaternion.set(s.q.x, s.q.y, s.q.z, s.q.w);
+    this.model.animate({ flaps: s.flaps, crashed: s.crashed, power: s.throttle }, STILL, dt);
+    this.model.fade(own.some((p) => p.distanceTo(root.position) < CLOSE));
+  }
+
+  dispose() {
+    dropTag(this.tag);
+    this.scene.remove(this.model.root);
+    this.model.dispose();
+  }
+}

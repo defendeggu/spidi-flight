@@ -31,11 +31,14 @@ export class Pilot {
     return this.finished || this.out;
   }
 
-  /** `now`: race tick by the server's clock. False: this cannot be, nothing has changed. */
+  /**
+   * `now`: race tick by the server's clock. False: this cannot be, nothing has changed.
+   * In free flight nothing is at stake and a crash puts the aircraft back to its start: jumps are allowed.
+   */
   report(row: number[], now: number): boolean {
     const s = unpackState(row), { last } = this, dt = (s.tick - last.tick) / 60;
     const way = Math.hypot(s.pos.x - last.pos.x, s.pos.y - last.pos.y, s.pos.z - last.pos.z);
-    if (dt <= 0 || s.tick > now + AHEAD || way > this.fastest * dt + 2 || Math.hypot(s.vel.x, s.vel.y, s.vel.z) > this.fastest) {
+    if (dt <= 0 || s.tick > now + AHEAD || (this.task && way > this.fastest * dt + 2) || Math.hypot(s.vel.x, s.vel.y, s.vel.z) > this.fastest) {
       this.refused++;
       return false;
     }
