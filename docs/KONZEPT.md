@@ -176,6 +176,7 @@ Ab 90 Punkten drei Sterne, ab 70 zwei, ab 40 einer. Über 4 m/s Sinkrate gilt di
 | Klappen aus / ein | □ (X) reihum, Steuerkreuz ↓ ↑ | `K` / `J` | `X` / `Y` |
 | Radbremse, in der Luft Luftbremse | ○ (B) | Leertaste | `C` |
 | Boost bei «Einfach», Winde beim Helikopter | ✕ (A) | Enter | Tab |
+| Helikopter: steigen / sinken (Stick: vorwärts und drehen) | R2 / L2 | . / - | R / F |
 | Kamera wechseln | △ (Y) | `,` | `V` |
 | Umsehen | rechter Stick | Maus | – |
 | Neustart am letzten Punkt | Select | Backspace | `1` |
@@ -536,7 +537,9 @@ Zwei Ansichten, Lobby mit Gerätezuweisung, Rennen, Cockpitansicht, Touch.
 
 ### M7 – Rettungshelikopter (1.1.0)
 Der Helikopter aus Spidi Ski (`render/helicopter.ts`) wird steuerbar. Eigenes Flugmodell mit Schweben, bei «Einfach» mit gehaltener Höhe. Winde, fünf Einsätze an Pilatus und Lindenberg.
-**Abnahme**: Ein Einsatz ist mit «Einfach» in unter fünf Minuten zu schaffen.
+**Einsätze**: «Müde Beine» und «Lichtung im Wald» am Lindenberg, «Letzte Bahn verpasst» (Esel), «Nebel am Grat» (Tomlishorn und Widderfeld) und «Gewitter im Anzug» (drei Alpen) am Pilatus. Niemand ist verletzt. Aufnehmen geht mit der Winde (45 m Seil, höchstens 5 m daneben) oder durch Landen im Umkreis von 30 m, wo es flach genug ist. Sterne gibt es nach der Zeit.
+**Flugmodell** (`shared/src/flight/heli.ts`): Der Stick stellt die Neigung, der Hebel den Auftrieb des Rotors. «Einfach» ist auch hier ein Regler davor und keine zweite Physik.
+**Abnahme**: Ein Einsatz ist mit «Einfach» in unter fünf Minuten zu schaffen. *Erfüllt: Der Bot schafft im Test alle fünf in dieser Zeit, von Hand über die Tasten dauerte «Müde Beine» 3:06 Minuten.*
 
 ### M8 – Segelflug, Rundflug, Wetter (1.2.0)
 Segelflugzeug mit Schleppstart, Hangaufwind, Fotoaufgaben, Föhn und Hochnebel.

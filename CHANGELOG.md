@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 – 27.12.2026 (M7, Rettungshelikopter)
+
+- Rettungshelikopter aus Spidi Ski zum Selberfliegen, mit eigenem Flugmodell: schweben, auf der Stelle drehen, seitwärts und rückwärts fliegen
+- «Einfach» hält Ort und Höhe, sobald du loslässt, weicht Hängen, Bäumen und Häusern aus und setzt knapp über dem Boden von selbst auf. Bei «Pilot» treibt der Helikopter weiter und kann abstürzen
+- Winde mit Seil: Boost-Taste halten lässt es hinunter, loslassen zieht es ein. Die Kamera schaut dabei von oben zu
+- Fünf Rettungseinsätze an Lindenberg und Pilatus, mit Sternen, Geist der Bestzeit und Rangliste; neues Abzeichen «Bergretter»
+- Der Helikopter fliegt auch die Parcours, zu zweit und im Netzwerk
+
 ## 1.0.0 – 27.12.2026 (M6, Netzwerk, Rangliste, Profile und Apps)
 
 - Netzwerk im Heimnetz: Räume mit bis zu acht Flugzeugen, ein oder zwei Spieler pro Gerät, Rennen oder freier Flug, mit gemeinsamem Countdown, Plätzen während des Rennens und Rangliste im Ziel
