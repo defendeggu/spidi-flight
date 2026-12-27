@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +8,7 @@ import { loadTestField } from '../../shared/src/terrain/testField';
 import { createApp } from './app';
 import { ServerTerrain } from './terrain';
 
-const staticDir = new URL('../../client/public', import.meta.url).pathname;
+const staticDir = fileURLToPath(new URL('../../client/public', import.meta.url));
 let app: ReturnType<typeof createApp>, dir = '', base = '', ip = 0;
 
 beforeAll(async () => {

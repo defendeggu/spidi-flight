@@ -1,10 +1,11 @@
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { attempt, NET, packState, TaskBot, type NetPlayer, type NetSlot, type ServerMsg, type TaskRun } from '@spidi-flight/shared';
 import { Pilot } from './pilot';
 import { Room, type Peer } from './room';
 import { ServerTerrain } from './terrain';
 
-const terrain = ServerTerrain.open(new URL('../../client/public', import.meta.url).pathname)!, courses = terrain.tasks.filter((t) => t.kind === 'rings');
+const terrain = ServerTerrain.open(fileURLToPath(new URL('../../client/public', import.meta.url)))!, courses = terrain.tasks.filter((t) => t.kind === 'rings');
 const player = (name: string, o: Partial<NetPlayer> = {}): NetPlayer => ({ name, aircraft: 'trainer', mode: 'easy', livery: 0, ...o });
 type Of<T extends ServerMsg['type']> = Extract<ServerMsg, { type: T }>;
 
