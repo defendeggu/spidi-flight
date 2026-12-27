@@ -69,7 +69,7 @@ html, body {
 
 /* phones held sideways: two columns of buttons, small logo */
 @media (max-height: 520px) {
-  .menu.main { display: grid; grid-template-columns: auto auto; gap: 8px 12px; justify-items: start; }
+  .menu.main { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; justify-items: start; }
   .menu.main > :not(.big) { grid-column: 1 / -1; margin: 0; }
   .menu.main .logo { font-size: 44px; }
   .menu.main .logo span { display: inline; margin-left: 0.3em; font-size: 1em; }
