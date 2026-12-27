@@ -4,3 +4,9 @@ export * from './terrain/heightField';
 export * from './terrain/runway';
 
 export const DEFAULT_PORT = 8093;
+export * from './aircraft/index';
+export * from './flight/tuning';
+export * from './flight/model';
+export * from './flight/assist';
+export * from './sim/sim';
+export * from './sim/bot';

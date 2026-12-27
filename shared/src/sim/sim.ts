@@ -1,0 +1,95 @@
+import type { AircraftSpec } from '../aircraft/spec';
+import { assist, type PlayerInput } from '../flight/assist';
+import { airData, density, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
+import { TUNING as T } from '../flight/tuning';
+import { clamp, copy3, quatFromAttitude, rotate, vec3, type Vec3 } from '../math';
+import type { HeightField } from '../terrain/heightField';
+import type { Runway } from '../terrain/runway';
+
+/** «Einfach» or «Pilot» (concept 3.2) */
+export type FlightMode = 'easy' | 'pilot';
+export type StartPlace = 'air' | 'runway';
+
+/** inside this distance to the edge of the world the game warns, at TURN it turns the aircraft round */
+export const EDGE_WARN = 1100;
+const EDGE_TURN = 120;
+
+export function startState(s: AircraftSpec, place: StartPlace, field: HeightField, runway: Runway): FlightState {
+  const base = { rate: vec3(), flaps: 0, crashed: false, touchdown: -1, airTicks: 0 };
+  if (place === 'air') {
+    // over the northern end of the lake, looking south along it
+    const heading = 2.75, y = 850, v = stallSpeed(s, density(y)) * T.easyCruise;
+    return { ...base, pos: vec3(-4000, y, -19300), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: 0.5, onGround: false };
+  }
+  const p = runway.world(-runway.spec.length / 2 + 25), ahead = runway.world(-runway.spec.length / 2 + 35);
+  const y = field.heightAt(p.x, p.z), slope = Math.atan2(field.heightAt(ahead.x, ahead.z) - y, 10);
+  // all three wheels on the ground
+  const [main, , free] = s.wheels, sit = Math.atan2(free.y - main.y, free.z - main.z);
+  const q = quatFromAttitude(runway.spec.heading, slope + (free.z > main.z ? sit : -Math.atan2(free.y - main.y, main.z - free.z)));
+  const low = Math.min(...s.wheels.map((w) => rotate(q, w).y));
+  return { ...base, pos: vec3(p.x, y - low - T.strutSag, p.z), vel: vec3(), q, power: 0, onGround: true };
+}
+
+/** One aircraft with its player: deterministic, 60 steps per second. */
+export class FlightSim {
+  state: FlightState;
+  prev: FlightState;
+  /** lever position with «Pilot» */
+  throttle = 0;
+  controls: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0, flaps: 0, brake: false };
+  tick = 0;
+  /** ticks since the aircraft was turned round at the edge */
+  turned = 1e9;
+  readonly env: Env;
+
+  constructor(readonly spec: AircraftSpec, readonly mode: FlightMode, readonly place: StartPlace, readonly field: HeightField, readonly runway: Runway, wind: Vec3 = vec3()) {
+    this.env = { field, wind };
+    this.state = this.prev = startState(spec, place, field, runway);
+    this.restart();
+  }
+
+  restart() {
+    this.state = startState(this.spec, this.place, this.field, this.runway);
+    this.prev = this.copy();
+    this.throttle = this.place === 'air' ? 0.6 : 0;
+    this.turned = 1e9;
+  }
+
+  private copy(): FlightState {
+    const s = this.state;
+    return { ...s, pos: copy3(s.pos), vel: copy3(s.vel), q: { ...s.q }, rate: copy3(s.rate) };
+  }
+
+  step(input: PlayerInput) {
+    this.prev = this.copy();
+    this.tick++;
+    this.turned++;
+    const st = this.state;
+    if (this.mode === 'easy') this.controls = assist(st, this.spec, this.env, input);
+    else {
+      this.throttle = input.boost ? 1 : clamp(this.throttle + input.gas * 0.6 / 60, 0, 1);
+      this.controls = { roll: input.roll, pitch: input.pitch, yaw: input.yaw, throttle: this.throttle, flaps: input.flaps / 2, brake: input.brake };
+    }
+    stepFlight(st, this.controls, this.spec, this.env, this.mode === 'easy');
+    this.keepInside();
+  }
+
+  /** At the edge of the world the aircraft turns round on the spot. */
+  private keepInside() {
+    const st = this.state, { pos, vel } = st;
+    const ahead = this.field.edge(pos.x + vel.x, pos.z + vel.z);
+    if (this.field.edge(pos.x, pos.z) > EDGE_TURN || ahead >= this.field.edge(pos.x, pos.z)) return;
+    [vel.x, vel.z] = [-vel.x, -vel.z];
+    // half a turn about the vertical axis
+    const { x, y, z, w } = st.q;
+    st.q = { x: z, y: w, z: -x, w: -y };
+    this.prev = this.copy();
+    this.turned = 0;
+  }
+
+  /** Values for the instruments. */
+  info() {
+    const st = this.state, air = airData(st, this.env.wind), vs = stallSpeed(this.spec, density(st.pos.y), st.flaps);
+    return { ...air, stall: vs, warning: !st.onGround && (air.speed < vs * 1.08 || air.alpha > this.spec.clMax / 6), edge: this.field.edge(st.pos.x, st.pos.z) };
+  }
+}
