@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import type { HeightField } from '@spidi-flight/shared';
+import { HouseGrid, type HeightField, type LanduseIndex } from '@spidi-flight/shared';
 import { lowGraphics } from '../renderer';
 import type { TileJob, TileResult } from './terrain.worker';
 
-/** Places for tiles on the graphics card: 259² × (4 + 4) bytes each, 0.54 MB. */
-export const SLOTS = lowGraphics ? 80 : 120;
+/** points per cell of the road picture */
+const ROADS = lowGraphics ? 1 : 2;
+/** Places for tiles on the graphics card: 259² × (4 + 4 + 4 + 8) bytes each, 1.3 MB («Niedrig»: 0.9 MB). */
+export const SLOTS = lowGraphics ? 64 : 88;
 const UPLOADS = 2;
 const PARALLEL = 6;
 
@@ -23,6 +25,8 @@ export interface Slot {
 export class TileCache {
   readonly heights: THREE.DataArrayTexture;
   readonly surface: THREE.DataArrayTexture;
+  readonly cover: THREE.DataArrayTexture;
+  readonly lines: THREE.DataArrayTexture;
   readonly n: number;
   frame = 0;
   /** counts every new or dropped tile */
@@ -37,14 +41,18 @@ export class TileCache {
   private workers: Worker[];
   private next = 0;
 
-  constructor(private field: HeightField) {
+  constructor(private field: HeightField, private land: LanduseIndex) {
     const n = (this.n = field.index.cells + 3);
     this.heights = new THREE.DataArrayTexture(new Float32Array(n * n * SLOTS), n, n, SLOTS);
     this.heights.format = THREE.RedFormat;
     this.heights.type = THREE.FloatType;
     this.surface = new THREE.DataArrayTexture(new Uint8Array(n * n * 4 * SLOTS), n, n, SLOTS);
-    this.surface.magFilter = this.surface.minFilter = THREE.LinearFilter;
-    for (const t of [this.heights, this.surface]) {
+    this.cover = new THREE.DataArrayTexture(new Uint8Array(n * n * 4 * SLOTS), n, n, SLOTS);
+    const w = n * ROADS;
+    this.lines = new THREE.DataArrayTexture(new Uint8Array(w * w * 2 * SLOTS), w, w, SLOTS);
+    this.lines.format = THREE.RGFormat;
+    for (const t of [this.surface, this.cover, this.lines]) t.magFilter = t.minFilter = THREE.LinearFilter;
+    for (const t of this.textures) {
       t.unpackAlignment = 1;
       t.needsUpdate = true;
     }
@@ -59,6 +67,10 @@ export class TileCache {
       };
       return w;
     });
+  }
+
+  private get textures() {
+    return [this.heights, this.surface, this.cover, this.lines];
   }
 
   private id = (level: number, tile: number) => level * 10000 + tile;
@@ -93,7 +105,7 @@ export class TileCache {
     return this.at.size;
   }
   get bytes() {
-    return this.heights.image.data!.byteLength + this.surface.image.data!.byteLength;
+    return this.textures.reduce((sum, t) => sum + t.image.data!.byteLength, 0);
   }
   get waiting() {
     return this.wanted.size + this.pending.size;
@@ -110,7 +122,8 @@ export class TileCache {
       const level = Math.floor(id / 10000), tile = id % 10000, { index } = this.field, l = index.levels[level], size = l.cell * index.cells;
       this.pending.set(id, true);
       const job: TileJob = {
-        id, url: new URL(`/terrain/${l.files[tile]}`, location.href).href, cells: index.cells, cell: l.cell, runways: index.runways,
+        id, url: new URL(`/terrain/${l.files[tile]}`, location.href).href, cells: index.cells, cell: l.cell, runways: index.runways, roadScale: ROADS,
+        land: this.land.levels[level].files[tile] ? new URL(`/landuse/${this.land.levels[level].files[tile]}`, location.href).href : null,
         x: index.raster.x + (l.x0 + (tile % l.nx)) * size, z: index.raster.z + (l.y0 + Math.floor(tile / l.nx)) * size,
       };
       this.workers[this.next++ % this.workers.length].postMessage(job);
@@ -141,13 +154,19 @@ export class TileCache {
     const { n } = this;
     (this.heights.image.data as Float32Array).set(r.metres, slot * n * n);
     (this.surface.image.data as Uint8Array).set(r.surface, slot * n * n * 4);
-    for (const t of [this.heights, this.surface]) {
+    (this.cover.image.data as Uint8Array).set(r.cover, slot * n * n * 4);
+    (this.lines.image.data as Uint8Array).set(r.lines, slot * r.lines.length);
+    for (const t of this.textures) {
       t.addLayerUpdate(slot);
       t.needsUpdate = true;
     }
     this.slots[slot] = { level, tile, range: r.range, used: this.frame };
     this.at.set(r.id, slot);
-    this.field.setTile(level, tile, { heights: r.heights, water: r.water });
+    const { index } = this.field, l = index.levels[level], size = l.cell * index.cells;
+    this.field.setTile(level, tile, {
+      heights: r.heights, water: r.water,
+      ...(r.land && { cover: r.land.cover, roads: r.land.roads, houses: new HouseGrid(r.land.houses, index.raster.x + (l.x0 + (tile % l.nx)) * size, index.raster.z + (l.y0 + Math.floor(tile / l.nx)) * size) }),
+    });
     this.changes++;
   }
 }

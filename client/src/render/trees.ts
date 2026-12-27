@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HeightField, Runway } from '@spidi-flight/shared';
+import { LAND, type HeightField } from '@spidi-flight/shared';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { graphics, lowGraphics } from '../renderer';
 import { hash } from './noise';
@@ -76,7 +76,7 @@ export class Trees {
   private dir = new THREE.Vector2();
   private missing: [number, number][] = [];
 
-  constructor(private field: HeightField, private runway: Runway) {
+  constructor(private field: HeightField) {
     const g = shapes(), mat = new THREE.MeshLambertMaterial({ vertexColors: true }), mk = (geo: THREE.BufferGeometry, max: number, shadow: boolean) => {
       const m = new THREE.InstancedMesh(geo, mat, max);
       m.count = 0;
@@ -91,16 +91,19 @@ export class Trees {
   }
 
   private build(px: number, pz: number): Patch {
-    const out = { spruce: { m: [] as number[], c: [] as number[] }, beech: { m: [] as number[], c: [] as number[] } }, { field, runway } = this, n = Math.floor(PATCH / STEP), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const out = { spruce: { m: [] as number[], c: [] as number[] }, beech: { m: [] as number[], c: [] as number[] } }, { field } = this, n = Math.floor(PATCH / STEP), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const gx = px * n + i, gz = pz * n + j, x = (px + (i + 0.15 + 0.7 * hash(gx, gz)) / n) * PATCH, z = (pz + (j + 0.15 + 0.7 * hash(gx, gz + 7777)) / n) * PATCH;
         if (field.edge(x, z) < 30) continue;
-        const ny = field.normalAt(x, z, 12).y, slope = Math.sqrt(1 - ny * ny) / ny, wood = isForest(field, runway, x, z, slope), r = hash(gx + 991, gz);
+        const ny = field.normalAt(x, z, 12).y, slope = Math.sqrt(1 - ny * ny) / ny, wood = isForest(field, x, z, slope), r = hash(gx + 991, gz), land = field.landAt(x, z);
         // single trees and small groups on the meadows
-        if (!wood && (r > 0.012 || field.isWater(x, z) || runway.contains(x, z, 90))) continue;
+        if (!wood) {
+          const share = land === LAND.orchard ? 0.55 : land === LAND.built ? 0.07 : land === LAND.paved ? 0.015 : land === LAND.farmland ? 0.006 : 0.013;
+          if (r > share || field.isWater(x, z) || field.houseTop(x, z) > 0 || field.roadAt(x, z) > 0 || field.runways.some((w) => w.contains(x, z, 130))) continue;
+        }
         const spruce = wood ? hash(gx, gz + 31) < 0.35 + 0.5 * hash(Math.floor(gx / 14), Math.floor(gz / 14)) : false;
-        const s = (wood ? 1 : 0.8) * (0.75 + 0.6 * hash(gx + 5, gz));
+        const s = (wood ? 1 : land === LAND.orchard ? 0.5 : land === LAND.built ? 0.6 : 0.8) * (0.75 + 0.6 * hash(gx + 5, gz));
         const m = new THREE.Matrix4().compose(new THREE.Vector3(x, field.heightAt(x, z) - 0.4, z), q.setFromAxisAngle(up, hash(gx, gz + 3) * 6.28), new THREE.Vector3(s, s * (0.9 + 0.35 * hash(gx + 9, gz)), s));
         const c = new THREE.Color().setHSL(spruce ? 0.38 + 0.03 * r : 0.25 + 0.06 * hash(gx + 2, gz), spruce ? 0.38 : 0.45, (spruce ? 0.16 : 0.25) + 0.07 * hash(gx, gz + 4));
         const list = out[spruce ? 'spruce' : 'beech'];

@@ -81,8 +81,8 @@ export class HouseGrid {
 }
 
 /** The disused transmitter Blosenbergturm of the Landessender Beromünster (OpenStreetMap way 1091963753): 217 m high. */
-export const TOWER = { name: 'Landessender Beromünster', x: -6156.5, z: -6276.9, height: 217, /** half width at the foot and at the top */ foot: 10.5, top: 1.4 };
-export const towerHalf = (h: number) => (h < 0 || h > TOWER.height ? 0 : TOWER.top + (TOWER.foot - TOWER.top) * (1 - h / TOWER.height) ** 1.6);
+export const TOWER = { name: 'Landessender Beromünster', x: -6156.5, z: -6276.9, height: 217, /** half width at the foot and at the top */ foot: 10.5, top: 0.8 };
+export const towerHalf = (h: number) => (h < 0 || h > TOWER.height ? 0 : TOWER.top + (TOWER.foot - TOWER.top) * (1 - h / TOWER.height) ** 2.6);
 
 /** Trees of a wood reach about this high (m); lower than this the aircraft touches them. */
 export const CANOPY = 11;

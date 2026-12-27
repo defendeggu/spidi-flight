@@ -116,11 +116,26 @@ export class HeightField {
     return p?.tile.cover?.[p.i] ?? LAND.unknown;
   }
 
-  private inWood(x: number, z: number) {
+  /** Houses of a tile of the finest level, null while it is loading. */
+  housesIn(tile: number) {
+    return this.levels[0].tiles[tile]?.houses?.houses ?? null;
+  }
+
+  /** Share of road at a place (0..1). */
+  roadAt(x: number, z: number) {
+    const i = this.tileAt(0, x, z), t = i < 0 ? null : this.levels[0].tiles[i], l = this.levels[0];
+    if (!t?.roads?.length) return 0;
+    const w = this.n * 2, fx = (x - l.x) / l.size, fz = (z - l.z) / l.size;
+    const c = Math.round(((fx - Math.floor(fx)) * this.index.cells + 1.25) * 2), r = Math.round(((fz - Math.floor(fz)) * this.index.cells + 1.25) * 2), v = t.roads[r * w + c];
+    return Math.max(v >> 4, v & 15) / 15;
+  }
+
+  inWood(x: number, z: number) {
     return this.landAt(x, z) === LAND.forest && !this.isWater(x, z) && !this.runways.some((r) => r.contains(x, z, CLEAR));
   }
 
-  private houseTop(x: number, z: number) {
+  /** Highest roof here above the ground, 0 without a house. */
+  houseTop(x: number, z: number) {
     const i = this.tileAt(0, x, z);
     return (i >= 0 && this.levels[0].tiles[i]?.houses?.top(x, z)) || 0;
   }

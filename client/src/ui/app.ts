@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { AIRCRAFT, startState, type FlightMode, type StartPlace } from '@spidi-flight/shared';
+import { AIRCRAFT, startState, type CrashCause, type FlightMode } from '@spidi-flight/shared';
+import { audio } from '../audio/audio';
 import { FreeCamera } from '../camera/freeCamera';
-import { Flight } from '../game/flight';
+import { Flight, type Crash } from '../game/flight';
 import { Survey } from '../game/survey';
 import { AircraftModel } from '../render/aircraftModel';
 import { RenderScale } from '../render/renderScale';
@@ -10,14 +11,20 @@ import { renderViewports, setRenderScale, targetFps, viewAspect } from '../rende
 import { html, setHtml, type SafeHtml } from './html';
 import { MenuNav } from './menuNav';
 import { MiniMap } from './minimap';
-import { loadPrefs, savePrefs, type GraphicsLevel } from './prefs';
+import { loadPrefs, savePrefs, type DayTime, type GraphicsLevel, type Start } from './prefs';
 
 const GRAPHICS: [GraphicsLevel, string][] = [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']];
 
-type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'none';
+type Screen = 'main' | 'settings' | 'pause' | 'credits' | 'report' | 'over' | 'none';
 
 const MODES: [FlightMode, string, string][] = [['easy', 'Einfach', 'Hält sich selbst in der Luft'], ['pilot', 'Pilot', 'Du steuerst alles selbst']];
-const STARTS: [StartPlace, string][] = [['air', 'In der Luft, über dem Hallwilersee'], ['runway', 'Auf der Piste in Buttwil']];
+const STARTS: [Start, string][] = [['air', 'In der Luft, über dem Hallwilersee'], ['buttwil', 'Piste Buttwil'], ['beromuenster', 'Piste Beromünster']];
+const TIMES: [DayTime, string][] = [['morning', 'Morgen'], ['noon', 'Mittag'], ['evening', 'Abend']];
+const VOLUMES: [number, string][] = [[0, 'Aus'], [0.3, 'Leise'], [0.6, 'Normal'], [1, 'Laut']];
+const CAUSES: Record<CrashCause, string> = {
+  ground: 'Du bist in den Boden geflogen.', water: 'Du bist im Wasser gelandet.', hard: 'Die Landung war zu hart.',
+  trees: 'Die Bäume waren höher als du.', house: 'Da stand ein Haus im Weg.', tower: 'Der Sendeturm stand im Weg.',
+};
 
 /** Menus and the main loop. */
 export class App {
@@ -54,7 +61,9 @@ export class App {
       if (el) el.textContent = `Gelände wird geladen … ${Math.round(s * 100)} %`;
     }).then((w) => {
       this.world = w;
-      this.map = new MiniMap(w.terrain.field, w.terrain.runway);
+      w.setTime(this.prefs.time);
+      audio.setVolume(this.prefs.volume);
+      this.map = new MiniMap(w.terrain.field);
       if (new URLSearchParams(location.search).get('messflug') === '1') this.measure();
       else this.menu();
       let last = performance.now();
@@ -96,6 +105,7 @@ export class App {
       <div class="hint shade">${this.plane().info}</div>
       <div class="toggle"><span>Steuerung</span>${MODES.map(([id, name, info]) => html`<button data-a="mode" data-id="${id}" title="${info}" class="${id === this.prefs.mode ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Start</span>${STARTS.map(([id, name]) => html`<button data-a="start" data-id="${id}" class="${id === this.prefs.start ? 'on' : ''}">${name}</button>`)}</div>
+      <div class="toggle"><span>Tageszeit</span>${TIMES.map(([id, name]) => html`<button data-a="time" data-id="${id}" class="${id === this.prefs.time ? 'on' : ''}">${name}</button>`)}</div>
       <button class="big secondary" data-a="settings">Einstellungen</button>
       <button class="big secondary" data-a="free">Landschaft ansehen</button>
       <button class="big secondary" data-a="credits">Credits</button>
@@ -104,20 +114,26 @@ export class App {
   }
 
   private park() {
-    const w = this.world!, spec = this.plane();
-    if (this.parked?.id === spec.id) return;
+    const w = this.world!, spec = this.plane(), id = `${spec.id} ${this.prefs.start}`;
+    if (this.parked?.id === id) return;
     this.unpark();
-    const model = new AircraftModel(spec), st = startState(spec, 'runway', w.terrain.field, w.terrain.runway);
+    const model = new AircraftModel(spec), st = startState(spec, 'runway', w.terrain.field, this.home());
     model.root.position.set(st.pos.x, st.pos.y, st.pos.z);
     model.root.quaternion.set(st.q.x, st.q.y, st.q.z, st.q.w);
     w.scene.add(model.root);
-    this.parked = { id: spec.id, model };
+    this.parked = { id, model };
   }
 
   private unpark() {
     this.parked?.model.root.removeFromParent();
     this.parked?.model.dispose();
     this.parked = null;
+  }
+
+  /** runway of the chosen start */
+  private home() {
+    const { runways } = this.world!.terrain;
+    return runways.find((r) => r.spec.id === this.prefs.start) ?? runways[0];
   }
 
   private plane() {
@@ -130,6 +146,7 @@ export class App {
       <div class="toggle"><span>Grafik (lädt neu)</span>${GRAPHICS.map(([id, name]) => html`<button data-a="graphics" data-id="${id}" class="${p.graphics === id ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Ruhige Kamera</span>${onOff('calm')}</div>
       <div class="toggle"><span>Pilot: Stick hoch = steigen</span>${onOff('invert')}</div>
+      <div class="toggle"><span>Ton</span>${VOLUMES.map(([v, name]) => html`<button data-a="volume" data-id="${String(v)}" class="${p.volume === v ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Einheiten</span><button data-a="units" data-id="metric" class="${p.units === 'metric' ? 'on' : ''}">km/h, Meter</button><button data-a="units" data-id="aviation" class="${p.units === 'aviation' ? 'on' : ''}">Knoten, Fuss</button></div>
       <div class="row"><button data-a="back">Zurück</button><button data-a="measure">Messflug (rund 4 Minuten)</button></div></div>`);
   }
@@ -139,7 +156,16 @@ export class App {
     this.unpark();
     this.show('none', html``);
     this.ui.classList.remove('dim');
-    this.flight = new Flight(this.world!, this.camera, this.prefs, this.map!, this.hud, () => this.pause());
+    this.flight = new Flight(this.world!, this.camera, this.prefs, this.map!, this.hud, () => this.pause(), (c) => this.over(c));
+  }
+
+  private over(c: Crash) {
+    const km = c.metres / 1000, aviation = this.prefs.units === 'aviation', min = Math.floor(c.seconds / 60), sec = Math.floor(c.seconds % 60);
+    this.ui.classList.add('dim');
+    this.show('over', html`<div class="menu"><div class="panel over"><h2>Game Over</h2>
+      <p>${CAUSES[c.cause]}</p>
+      <p class="hint">Flugzeit <b>${min}:${String(sec).padStart(2, '0')}</b> · Strecke <b>${(aviation ? km / 1.852 : km).toFixed(1)} ${aviation ? 'NM' : 'km'}</b></p>
+      <div class="menu"><button class="big" data-a="fly" autofocus>Nochmals</button><button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
   }
 
   private measure() {
@@ -180,7 +206,15 @@ export class App {
       this.flight!.resume();
     } else if (a === 'aircraft') change({ aircraft: id }, () => this.menu());
     else if (a === 'mode') change({ mode: id as FlightMode }, () => this.menu());
-    else if (a === 'start') change({ start: id as StartPlace }, () => this.menu());
+    else if (a === 'start') change({ start: id as Start }, () => this.menu());
+    else if (a === 'time') change({ time: id as DayTime }, () => {
+      this.world!.setTime(this.prefs.time);
+      this.menu();
+    });
+    else if (a === 'volume') change({ volume: Number(id) }, () => {
+      audio.setVolume(this.prefs.volume);
+      this.settings();
+    });
     else if (a === 'settings') this.settings();
     else if (a === 'measure') this.measure();
     else if (a === 'copy') {
@@ -200,7 +234,7 @@ export class App {
     } else if (a === 'free') {
       this.unpark();
       this.show('none', html``);
-      const { spec } = this.world!.terrain.runway;
+      const { spec } = this.home();
       this.camera.position.set(spec.x + 1200, 1500, spec.z + 1200);
       this.free = new FreeCamera(this.camera, this.world!.terrain.field, this.prefs.deadZone);
       this.free.yaw = 0.9;
@@ -230,7 +264,7 @@ export class App {
     const scale = this.flight && !this.flight.paused ? this.scale.frame(dt) : null;
     if (scale !== null) setRenderScale(scale);
     const p = this.camera.position;
-    renderViewports(w.scene, [{ camera: this.camera, rect: [0, 0, 1, 1], before: () => w.update(this.camera, this.survey?.focus ?? this.flight?.focus ?? this.parked?.model.root.position ?? p) }]);
+    renderViewports(w.scene, [{ camera: this.camera, rect: [0, 0, 1, 1], before: () => w.update(this.camera, this.survey?.focus ?? this.flight?.focus ?? this.parked?.model.root.position ?? p, this.flight?.sim.env.wind) }]);
   }
 }
 
@@ -241,7 +275,7 @@ export function credits() {
     <p class="hint"><b>Höhendaten:</b> swissALTIRegio, ©swisstopo. Quellen: Bundesamt für Landestopografie swisstopo; Tarquini S., I. Isola, M. Favalli,
       A. Battistini, G. Dotta (2023), TINITALY (doi.org/10.13127/tinitaly/1.1); DGM Österreich (geoland.at); DGM1 Bayern (www.geodaten.bayern.de);
       DGM1 Baden-Württemberg (LGL, www.lgl-bw.de, dl-de/by-2-0); RGEAlti (IGN France, geoservices.ign.fr/rgealti)</p>
-    <p class="hint"><b>Pistenlage:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
+    <p class="hint"><b>Pisten, Landnutzung, Strassen, Häuser, Sendeturm:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
     <p class="hint"><b>Technik:</b> Three.js (MIT). Code: MIT, Adrian S.</p>
     <div class="row"><button data-a="back">Zurück</button></div>
   </div>`;

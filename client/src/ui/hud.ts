@@ -1,4 +1,4 @@
-import { attitude, EDGE_WARN, type FlightSim } from '@spidi-flight/shared';
+import { attitude, EDGE_WARN, type FlightSim, type Runway } from '@spidi-flight/shared';
 import type { FlightInput } from '../input/input';
 import { html, setHtml } from './html';
 import type { MiniMap } from './minimap';
@@ -45,7 +45,7 @@ export class Hud {
   }
 
   update(sim: FlightSim, input: FlightInput, seconds: number) {
-    const u = units(this.prefs.units), st = sim.state, info = sim.info(), a = attitude(st.q), { runway } = sim;
+    const u = units(this.prefs.units), st = sim.state, info = sim.info(), a = attitude(st.q);
     const ground = sim.field.heightAt(st.pos.x, st.pos.z), pilot = sim.mode === 'pilot';
     this.set('speed', String(u.speed(info.speed)));
     this.set('height', String(Math.max(0, u.height(st.pos.y + sim.spec.wheels[0].y - ground))));
@@ -57,7 +57,8 @@ export class Hud {
       this.el.gas.style.height = `${sim.throttle * 100}%`;
       this.el.ball.style.transform = `rotate(${-a.bank}rad) translateY(${(a.pitch * 180) / Math.PI * 1.6}px)`;
     }
-    // arrow to the airfield, relative to the view
+    // arrow to the nearest airfield, relative to the view
+    const way = (r: Runway) => Math.hypot(r.spec.x - st.pos.x, r.spec.z - st.pos.z), runway = sim.field.runways.reduce((a, b) => (way(b) < way(a) ? b : a));
     const dx = runway.spec.x - st.pos.x, dz = runway.spec.z - st.pos.z, far = Math.hypot(dx, dz);
     this.el.arrow.style.transform = `rotate(${Math.atan2(dx, -dz) - a.heading - Math.PI / 2}rad)`;
     this.set('target', `${runway.spec.name} · ${this.prefs.units === 'metric' ? `${(far / 1000).toFixed(1)} km` : `${(far / 1852).toFixed(1)} NM`}`);

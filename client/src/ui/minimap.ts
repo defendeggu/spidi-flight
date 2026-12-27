@@ -1,4 +1,4 @@
-import type { HeightField, Runway } from '@spidi-flight/shared';
+import { TOWER, type HeightField } from '@spidi-flight/shared';
 
 const SIZE = 150;
 /** width of the shown part, and size of a point of the relief (m) */
@@ -12,7 +12,7 @@ export class MiniMap {
   private x0: number;
   private z0: number;
 
-  constructor(field: HeightField, private runway: Runway) {
+  constructor(private field: HeightField) {
     this.canvas.className = 'minimap';
     this.canvas.width = this.canvas.height = SIZE * 2;
     const b = field.bounds, w = (this.back.width = Math.ceil((b.x1 - b.x0) / POINT)), h = (this.back.height = Math.ceil((b.z1 - b.z0) / POINT));
@@ -35,13 +35,13 @@ export class MiniMap {
   }
 
   draw(x: number, z: number, heading: number) {
-    const g = this.canvas.getContext('2d')!, S = SIZE * 2, k = S / VIEW, { runway } = this, half = VIEW / 2, at = (px: number, pz: number): [number, number] => [(px - x + half) * k, (pz - z + half) * k];
+    const g = this.canvas.getContext('2d')!, S = SIZE * 2, k = S / VIEW, half = VIEW / 2, at = (px: number, pz: number): [number, number] => [(px - x + half) * k, (pz - z + half) * k];
     g.fillStyle = '#c3d9ea';
     g.fillRect(0, 0, S, S);
     g.drawImage(this.back, (x - half - this.x0) / POINT, (z - half - this.z0) / POINT, VIEW / POINT, VIEW / POINT, 0, 0, S, S);
-    const a = runway.world(-600), b = runway.world(600);
     g.lineCap = 'round';
-    for (const [w, c] of [[9, '#1b3f86'], [5, '#fff']] as const) {
+    for (const runway of this.field.runways) for (const [w, c] of [[9, '#1b3f86'], [5, '#fff']] as const) {
+      const a = runway.world(-600), b = runway.world(600);
       g.strokeStyle = c;
       g.lineWidth = w;
       g.beginPath();
@@ -49,6 +49,17 @@ export class MiniMap {
       g.lineTo(...at(b.x, b.z));
       g.stroke();
     }
+    const [tx, tz] = at(TOWER.x, TOWER.z);
+    g.fillStyle = '#c23127';
+    g.strokeStyle = '#fff';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(tx, tz - 16);
+    g.lineTo(tx + 6, tz + 6);
+    g.lineTo(tx - 6, tz + 6);
+    g.closePath();
+    g.fill();
+    g.stroke();
     g.save();
     g.translate(S / 2, S / 2);
     g.rotate(heading);

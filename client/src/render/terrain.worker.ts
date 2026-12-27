@@ -1,9 +1,13 @@
-import { decodeTile, Runway, type RunwaySpec } from '@spidi-flight/shared';
+import { decodeLanduse, decodeTile, LAND, Runway, type House, type RunwaySpec } from '@spidi-flight/shared';
 
 /** Fetches and unpacks tiles beside the game, and prepares what the graphics card needs. */
 export interface TileJob {
   id: number;
   url: string;
+  /** file with the land use, if there is one */
+  land: string | null;
+  /** points per cell of the road picture */
+  roadScale: 1 | 2;
   cells: number;
   cell: number;
   /** local position of the first point without margin */
@@ -20,18 +24,28 @@ export interface TileResult {
   metres: Float32Array<ArrayBuffer>;
   /** normal x, normal z, water, spare */
   surface: Uint8Array<ArrayBuffer>;
+  /** land use: woods, settlement, fields, known at all */
+  cover: Uint8Array<ArrayBuffer>;
+  /** road and railway */
+  lines: Uint8Array<ArrayBuffer>;
+  /** for the game: class per point, roads as in the file, houses */
+  land: { cover: Uint8Array<ArrayBuffer>; roads: Uint8Array<ArrayBuffer>; houses: House[] } | null;
   /** lowest and highest point of 8 × 8 blocks */
   range: Float32Array<ArrayBuffer>;
 }
 
 export const BLOCKS = 8;
 
+async function unpack(url: string) {
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+  return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
 self.onmessage = async (e: MessageEvent<TileJob>) => {
-  const { id, url, cells, cell, x, z, runways } = e.data;
+  const { id, url, land, roadScale, cells, cell, x, z, runways } = e.data;
   try {
-    const res = await fetch(url);
-    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-    const { heights, water } = decodeTile(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), cells);
+    const [tile, use] = await Promise.all([unpack(url), land ? unpack(land) : null]), { heights, water } = decodeTile(tile, cells), known = use && decodeLanduse(use, cells, x, z);
     const n = cells + 3, metres = new Float32Array(n * n), surface = new Uint8Array(n * n * 4), range = new Float32Array(BLOCKS * BLOCKS * 2), size = cells * cell;
     for (let i = 0; i < metres.length; i++) metres[i] = heights[i] / 10;
     for (const spec of runways) {
@@ -60,8 +74,35 @@ self.onmessage = async (e: MessageEvent<TileJob>) => {
         }
         range.set([lo, hi], (j * BLOCKS + k) * 2);
       }
-    const out = { id, heights: heights as Uint16Array<ArrayBuffer>, water: water as Uint8Array<ArrayBuffer>, metres, surface, range };
-    self.postMessage(out, { transfer: [heights.buffer as ArrayBuffer, water.buffer as ArrayBuffer, metres.buffer, surface.buffer, range.buffer] });
+    const cover = new Uint8Array(n * n * 4), lines = new Uint8Array((n * roadScale) ** 2 * 2);
+    if (known) {
+      const is = (i: number, c: number) => (known.cover[i] === c ? 1 : 0);
+      // softened like the shore: 1 2 1 / 2 4 2 / 1 2 1
+      for (let j = 0, i = 0; j < n; j++)
+        for (let k = 0; k < n; k++, i++) {
+          const l = k ? -1 : 0, r = k < n - 1 ? 1 : 0, u = j ? -n : 0, d = j < n - 1 ? n : 0;
+          const soft = (c: number) => is(i, c) * 4 + (is(i + l, c) + is(i + r, c) + is(i + u, c) + is(i + d, c)) * 2 + is(i + u + l, c) + is(i + u + r, c) + is(i + d + l, c) + is(i + d + r, c);
+          cover[i * 4] = Math.round((soft(LAND.forest) * 255) / 16);
+          cover[i * 4 + 1] = Math.round((soft(LAND.built) * 128 + soft(LAND.paved) * 255) / 16);
+          cover[i * 4 + 2] = Math.round((soft(LAND.farmland) * 255) / 16);
+          cover[i * 4 + 3] = 255;
+        }
+      const w = n * roadScale, step = 2 / roadScale;
+      if (known.roads.length)
+        for (let j = 0; j < w; j++)
+          for (let k = 0; k < w; k++) {
+            let a = 0, b = 0;
+            for (let v = 0; v < step; v++) for (let u = 0; u < step; u++) {
+              const r = known.roads[(j * step + v) * n * 2 + k * step + u];
+              a += r >> 4;
+              b += r & 15;
+            }
+            lines[(j * w + k) * 2] = (a * 17) / (step * step);
+            lines[(j * w + k) * 2 + 1] = (b * 17) / (step * step);
+          }
+    }
+    const out: TileResult = { id, cover, lines, land: known && { cover: known.cover as Uint8Array<ArrayBuffer>, roads: known.roads as Uint8Array<ArrayBuffer>, houses: known.houses }, heights: heights as Uint16Array<ArrayBuffer>, water: water as Uint8Array<ArrayBuffer>, metres, surface, range };
+    self.postMessage(out, { transfer: [heights.buffer as ArrayBuffer, water.buffer as ArrayBuffer, metres.buffer, surface.buffer, range.buffer, cover.buffer, lines.buffer] });
   } catch (err) {
     self.postMessage({ id, error: String(err) });
   }

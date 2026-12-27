@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { aircraftById, FlightSim, TRAINER, type PlayerInput } from '@spidi-flight/shared';
+import { aircraftById, FlightSim, TRAINER, type CrashCause, type PlayerInput } from '@spidi-flight/shared';
+import { audio } from '../audio/audio';
 import { FlightCamera } from '../camera/flightCamera';
 import { FlightInput } from '../input/input';
 import { AircraftModel } from '../render/aircraftModel';
@@ -11,6 +12,14 @@ import { savePrefs, type Prefs } from '../ui/prefs';
 import { Dust } from './dust';
 
 const TICK = 1 / 60;
+/** pause between the dust and «Game Over» (s) */
+const AFTER = 1.8;
+
+export interface Crash {
+  cause: CrashCause;
+  seconds: number;
+  metres: number;
+}
 
 /** One flight: fixed steps, picture in between, camera, instruments. */
 export class Flight {
@@ -26,13 +35,14 @@ export class Flight {
   private time = 0;
   private down = 0;
   private airborne = false;
+  private wasTicks = 0;
   private pos = new THREE.Vector3();
   private quat = new THREE.Quaternion();
   private last: PlayerInput | null = null;
 
-  constructor(private world: World, view: THREE.PerspectiveCamera, private prefs: Prefs, map: MiniMap, private root: HTMLElement, private onPause: () => void) {
-    const spec = aircraftById(prefs.aircraft) ?? TRAINER, { field, runway } = world.terrain;
-    this.sim = new FlightSim(spec, prefs.mode, prefs.start, field, runway);
+  constructor(private world: World, view: THREE.PerspectiveCamera, private prefs: Prefs, map: MiniMap, private root: HTMLElement, private onPause: () => void, private onCrash: (c: Crash) => void) {
+    const spec = aircraftById(prefs.aircraft) ?? TRAINER, { field, runways } = world.terrain;
+    this.sim = new FlightSim(spec, prefs.mode, prefs.start === 'air' ? 'air' : 'runway', field, runways.find((r) => r.spec.id === prefs.start) ?? runways[0]);
     this.input = new FlightInput(prefs);
     this.model = new AircraftModel(spec);
     this.camera = new FlightCamera(view, spec, field);
@@ -107,6 +117,8 @@ export class Flight {
     this.dust.update(this.paused ? 0 : dt);
     this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.prefs.camera, input.look, this.prefs.calm, dt);
     this.hud.update(sim, input, this.time);
+    if (this.paused || !ready) audio.quiet();
+    else audio.flight(sim, this.prefs.camera === 'nose');
     this.debug?.update(sim, dt);
   }
 
@@ -125,21 +137,28 @@ export class Flight {
       if (this.down === 0) {
         this.dust.burst(st.pos);
         this.model.root.visible = false;
-        this.hud.say('Hoppla! Gleich geht es weiter …', 2);
+        audio.crash(st.cause === 'water');
       }
       this.down += TICK;
-      if (this.down > 2.2) this.restart();
+      if (this.down > AFTER) {
+        this.paused = true;
+        this.input.enabled = false;
+        this.onCrash({ cause: st.cause ?? 'ground', seconds: sim.flown.ticks * TICK, metres: sim.flown.metres });
+      }
       return;
     }
+    if (st.onGround && this.wasTicks > 30) audio.touchdown(st.touchdown);
+    this.wasTicks = st.airTicks;
     if (!st.onGround && st.airTicks > 120) this.airborne = true;
     if (this.airborne && st.onGround && Math.hypot(st.vel.x, st.vel.z) < 2) {
       this.airborne = false;
-      const place = sim.runway.contains(st.pos.x, st.pos.z, 5) ? 'auf der Piste' : 'im Gelände', sink = st.touchdown;
+      const place = sim.field.runways.some((r) => r.contains(st.pos.x, st.pos.z, 5)) ? 'auf der Piste' : 'im Gelände', sink = st.touchdown;
       this.hud.say(`${sink < 0.8 ? 'Butterweich gelandet' : sink < 1.8 ? 'Schöne Landung' : 'Gelandet, etwas hart'} ${place} (${sink.toFixed(1)} m/s)`, 6);
     }
   }
 
   dispose() {
+    audio.quiet();
     this.input.dispose();
     this.world.scene.remove(this.model.root);
     this.model.dispose();

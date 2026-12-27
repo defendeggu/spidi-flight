@@ -46,6 +46,7 @@ export interface Tile {
   water: Uint8Array;
   /** land use class per point (LAND), if known */
   cover?: Uint8Array;
+  roads?: Uint8Array;
   houses?: HouseGrid;
 }
 

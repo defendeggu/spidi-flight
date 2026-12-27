@@ -1,10 +1,35 @@
 import * as THREE from 'three';
+import type { DayTime } from '../ui/prefs';
 import { lowGraphics } from '../renderer';
 import { hash, NOISE_GLSL, noiseTexture } from './noise';
 
 export const SUN_DIR = new THREE.Vector3(0.42, 0.72, 0.5).normalize();
 export const HAZE = new THREE.Color(0xc3d9ea);
 const ZENITH = new THREE.Color(0x2f74c4);
+
+interface Light {
+  /** towards the sun: east, up, south */
+  sun: [number, number, number];
+  colour: number;
+  strength: number;
+  haze: number;
+  zenith: number;
+  /** light from the whole sky */
+  sky: number;
+  cloud: number;
+}
+export const DAY_TIMES: Record<DayTime, Light> = {
+  morning: { sun: [0.86, 0.4, 0.18], colour: 0xffd6a4, strength: 3, haze: 0xe6d8cd, zenith: 0x4c86c6, sky: 1.35, cloud: 0xfff0e2 },
+  noon: { sun: [0.42, 0.72, 0.5], colour: 0xffeccb, strength: 3.1, haze: 0xc3d9ea, zenith: 0x2f74c4, sky: 1.7, cloud: 0xffffff },
+  evening: { sun: [-0.88, 0.27, 0.2], colour: 0xffb070, strength: 3.1, haze: 0xeec09a, zenith: 0x4a6eae, sky: 1.15, cloud: 0xffdcc0 },
+};
+
+/** Changes sun, haze and sky for everything that shares these colours. */
+export function setLight(l: Light) {
+  SUN_DIR.set(...l.sun).normalize();
+  HAZE.setHex(l.haze);
+  ZENITH.setHex(l.zenith);
+}
 
 /** Colour of the sky in a direction, shared by dome and water. */
 export const SKY_GLSL = /* glsl */ `
@@ -86,6 +111,10 @@ export class Sky {
     this.puffs.frustumCulled = false;
     this.puffs.renderOrder = 5;
     this.clouds.add(this.puffs);
+  }
+
+  tint(cloud: number) {
+    (this.puffs.material as THREE.MeshBasicMaterial).color.setHex(cloud);
   }
 
   update(camera: THREE.Vector3, time: number) {
