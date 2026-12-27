@@ -31,7 +31,7 @@ export class FreeCamera {
     this.turn((k('ArrowLeft') - k('ArrowRight') - (s?.camX ?? 0)) * dt * 1.4, (k('ArrowUp') - k('ArrowDown') + (s?.camY ?? 0)) * dt);
     const p = this.camera.position, ground = this.field.heightAt(p.x, p.z);
     // faster high above the ground
-    const v = clamp((p.y - ground) * 0.8, 40, 900) * (k('ShiftLeft') ? 3 : 1) * dt;
+    const v = clamp((p.y - ground) * 0.8, 40, 1800) * (k('ShiftLeft') ? 3 : 1) * dt;
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     p.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion), (k('KeyW') - k('KeyS') + (s?.moveY ?? 0)) * v);
     p.addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), (k('KeyD') - k('KeyA') + (s?.moveX ?? 0)) * v);

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { HeightField, Runway } from '@spidi-flight/shared';
 import { noise, NOISE_GLSL } from './noise';
+import { MORPH } from './quadtree';
 import { SKY_GLSL, skyUniforms } from './sky';
+import type { TileCache } from './tileCache';
 
 const CLEAR = 230;
 
@@ -13,63 +15,71 @@ function runwayDistance(r: Runway, x: number, z: number) {
 
 /** Placeholder for the land use of M3; must match `forest` in the shader. */
 export function isForest(field: HeightField, runway: Runway, x: number, z: number, slope: number) {
-  const n = noise(x / 420, z / 420) * 0.62 + noise(x / 130, z / 130) * 0.28 + noise(x / 34, z / 34) * 0.1;
-  return n + Math.min(0.35, slope * 1.1) > 0.7 && runwayDistance(runway, x, z) > CLEAR && !field.isWater(x, z);
-}
-
-/** Share of water per cell, blurred so that the shore becomes a smooth line. */
-export function waterMask(field: HeightField, cell = 20) {
-  const b = field.bounds, w = Math.round((b.x1 - b.x0) / cell), h = Math.round((b.z1 - b.z0) / cell), raw = new Uint8Array(w * h), out = new Uint8Array(w * h);
-  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) raw[r * w + c] = field.isWater(b.x0 + (c + 0.5) * cell, b.z0 + (r + 0.5) * cell) ? 255 : 0;
-  for (let r = 0; r < h; r++)
-    for (let c = 0; c < w; c++) {
-      let s = 0;
-      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += raw[Math.min(h - 1, Math.max(0, r + j)) * w + Math.min(w - 1, Math.max(0, c + i))] * (2 - Math.abs(i)) * (2 - Math.abs(j));
-      out[r * w + c] = s / 16;
-    }
-  const t = new THREE.DataTexture(out, w, h, THREE.RedFormat);
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.unpackAlignment = 1;
-  t.needsUpdate = true;
-  return t;
+  const n = noise(x / 420, z / 420) * 0.62 + noise(x / 130, z / 130) * 0.28 + noise(x / 34, z / 34) * 0.1 - Math.max(0, (field.groundAt(x, z) - 1450) / 900);
+  return slope < 1.1 && n + Math.min(0.35, slope * 1.1) > 0.7 && runwayDistance(runway, x, z) > CLEAR && !field.isWater(x, z);
 }
 
 /**
  * Ground painted per pixel from the position in the world: fields, woods, rock, shore and water. No vertex colours,
- * so the edges stay smooth at every level of detail. M3 swaps the invented fields and woods for real land use.
+ * so the edges stay smooth at every level of detail. The heights come from textures, see quadtree.ts. M3 swaps the invented fields and woods for real land use.
  */
-export function terrainMaterial(field: HeightField, runway: Runway) {
-  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }), b = field.bounds, r = runway.spec;
+export function terrainMaterial(runway: Runway, cache: TileCache, origin: THREE.Vector3) {
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }), r = runway.spec;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, skyUniforms, {
-      uWater: { value: waterMask(field) },
-      uArea: { value: new THREE.Vector4(b.x0, b.z0, 1 / (b.x1 - b.x0), 1 / (b.z1 - b.z0)) },
+      uHeights: { value: cache.heights },
+      uSurface: { value: cache.surface },
+      uOrigin: { value: origin },
+      uPoints: { value: cache.n },
       uRunway: { value: new THREE.Vector4(r.x, r.z, runway.dx, runway.dz) },
       uHalf: { value: r.length / 2 },
       uWide: { value: r.width / 2 },
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vUp;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = (modelMatrix * vec4(position, 1.0)).xyz; vUp = normal;');
+      .replace('#include <common>', /* glsl */ `#include <common>
+        attribute vec4 aNode; attribute vec4 aOwn; attribute vec4 aParent;
+        uniform highp sampler2DArray uHeights; uniform vec3 uOrigin; uniform float uPoints;
+        varying vec3 vWorld; varying vec3 vOwn; varying vec3 vParent; varying float vMorph;
+        float heightAt(vec4 src, vec2 g) {
+          vec2 p = src.yz + g * src.w + 1.0, f = fract(p);
+          ivec3 i = ivec3(floor(p), int(src.x + 0.5));
+          ivec2 lim = ivec2(int(uPoints) - 1);
+          #define H(o) texelFetch(uHeights, ivec3(min(i.xy + o, lim), i.z), 0).r
+          float a = H(ivec2(0)), b = f.x > 0.0 ? H(ivec2(1, 0)) : a;
+          if (f.y <= 0.0) return mix(a, b, f.x);
+          return mix(mix(a, b, f.x), mix(H(ivec2(0, 1)), H(ivec2(1)), f.x), f.y);
+        }`)
+      .replace('#include <begin_vertex>', /* glsl */ `
+        vec2 g = position.xz;
+        vec3 at = vec3(aNode.x + g.x * aNode.z, heightAt(aOwn, g), aNode.y + g.y * aNode.z);
+        float far = distance(at + uOrigin, cameraPosition);
+        vMorph = clamp((far - aNode.w * ${MORPH.toFixed(3)}) / (aNode.w * ${(1 - MORPH).toFixed(3)}), 0.0, 1.0);
+        g -= fract(g * 0.5) * 2.0 * vMorph;
+        vec3 transformed = vec3(aNode.x + g.x * aNode.z, mix(heightAt(aOwn, g), heightAt(aParent, g), vMorph), aNode.y + g.y * aNode.z);
+        vWorld = transformed + uOrigin;
+        transformed.y -= position.y * (12.0 + aNode.z * 1.2);
+        vOwn = vec3((aOwn.yz + g * aOwn.w + 1.5) / uPoints, aOwn.x);
+        vParent = vec3((aParent.yz + g * aParent.w + 1.5) / uPoints, aParent.x);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
-        varying vec3 vWorld; varying vec3 vUp;
-        uniform sampler2D uWater; uniform vec4 uArea; uniform vec4 uRunway; uniform float uHalf; uniform float uWide; uniform float uTime;
+        varying vec3 vWorld; varying vec3 vOwn; varying vec3 vParent; varying float vMorph;
+        uniform mediump sampler2DArray uSurface; uniform vec4 uRunway; uniform float uHalf; uniform float uWide; uniform float uTime;
         ${NOISE_GLSL} ${SKY_GLSL}
-        float gWater;
-        float forest(vec2 p, float slope) {
+        float gWater; vec3 gUp;
+        float forest(vec2 p, float slope, float high, float px) {
           vec2 d = p - uRunway.xy;
           float along = dot(d, uRunway.zw), across = -d.x * uRunway.w + d.y * uRunway.z;
           float clear = length(vec2(max(0.0, abs(along) - uHalf), across));
-          float n = vnoise(p / 420.0) * 0.62 + vnoise(p / 130.0) * 0.28 + vnoise(p / 34.0) * 0.1 + min(0.35, slope * 1.1);
-          return smoothstep(0.69, 0.71, n) * smoothstep(${CLEAR - 15}.0, ${CLEAR + 15}.0, clear);
+          float n = vnoise(p / 420.0) * 0.62 + mix(vnoise(p / 130.0), 0.5, smoothstep(60.0, 170.0, px)) * 0.28 + mix(vnoise(p / 34.0), 0.5, smoothstep(12.0, 34.0, px)) * 0.1 + min(0.35, slope * 1.1) - max(0.0, (high - 1450.0) / 900.0);
+          float soft = 0.01 + 0.13 * smoothstep(40.0, 260.0, px);
+          return smoothstep(0.7 - soft, 0.7 + soft, n) * (1.0 - smoothstep(0.95, 1.3, slope)) * smoothstep(${CLEAR - 15}.0, ${CLEAR + 15}.0, clear);
         }
         vec3 meadow(float k) {
           // linear colours: fresh grass, hay, corn, wheat, rape
           vec3 a = vec3(0.145, 0.300, 0.055), b = vec3(0.225, 0.385, 0.075), c = vec3(0.105, 0.235, 0.050), d = vec3(0.420, 0.400, 0.130), e = vec3(0.560, 0.430, 0.170);
           return k < 0.32 ? a : k < 0.58 ? b : k < 0.76 ? c : k < 0.9 ? d : e;
         }
-        vec3 ground(vec2 p, float slope, float dist) {
+        vec3 ground(vec2 p, float slope, float dist, float high, float px) {
           // fields of unequal size with slightly bent borders
           vec2 q = vec2(p.x * 0.94 + p.y * 0.34, p.y * 0.94 - p.x * 0.34) + (vnoise4(p / 260.0).xy - 0.5) * 90.0;
           vec2 g = q / vec2(190.0, 120.0);
@@ -84,6 +94,8 @@ export function terrainMaterial(field: HeightField, runway: Runway) {
           // paths and hedges between some of the fields
           float line = 1.0 - smoothstep(1.2, 1.2 + soft, border);
           c = mix(c, id.a > 0.55 ? vec3(0.42, 0.37, 0.26) : vec3(0.07, 0.15, 0.035), line * 0.65);
+          // where a pixel covers a whole field only the average is left, otherwise the distance flickers
+          c = mix(c, vec3(0.215, 0.310, 0.082), smoothstep(35.0, 150.0, px));
           c *= 0.86 + 0.28 * vnoise(p / 47.0);
           float near = 1.0 - smoothstep(120.0, 900.0, dist);
           c *= 1.0 + near * (0.34 * (vnoise(p / 2.3) - 0.5) + 0.3 * (vnoise(p / 0.6) - 0.5) * (1.0 - smoothstep(20.0, 160.0, dist)));
@@ -97,23 +109,35 @@ export function terrainMaterial(field: HeightField, runway: Runway) {
           float worn = smoothstep(7.0, 1.0, abs(across)) * (0.25 + 0.6 * smoothstep(0.45, 0.8, abs(along) / uHalf)) * vnoise(vec2(across * 0.7, along * 0.06));
           lawn = mix(lawn, vec3(0.29, 0.235, 0.13), worn * 0.6);
           c = mix(c, lawn, strip);
-          float wood = forest(p, slope);
+          float wood = forest(p, slope, high, px);
           vec3 trees = vec3(0.030, 0.092, 0.030) * (0.55 + 0.6 * vnoise(p / 9.0) + 0.55 * vnoise(p / 75.0));
           c = mix(c, trees, wood);
-          float bare = smoothstep(0.8, 1.05, slope + 0.25 * (vnoise(p / 18.0) - 0.5));
-          return mix(c, vec3(0.27, 0.26, 0.235) * (0.7 + 0.6 * vnoise(p / vec2(6.0, 14.0))), bare);
+          // up in the mountains: pastures without fields, then rock, and snow above 2700 m
+          float alp = smoothstep(1050.0, 1500.0, high + 160.0 * (vnoise(p / 300.0) - 0.5));
+          c = mix(c, vec3(0.150, 0.235, 0.075) * (0.75 + 0.5 * vnoise(p / 38.0)), alp * (1.0 - wood) * (1.0 - strip));
+          float rough = 0.3 * (vnoise(p / 18.0) - 0.5) + 0.25 * (vnoise(p / 90.0) - 0.5), up = clamp((high - 1700.0) / 900.0, 0.0, 1.0);
+          float bare = smoothstep(0.92, 1.2, slope + rough + up * 0.75);
+          c = mix(c, vec3(0.255, 0.250, 0.235) * (0.62 + 0.45 * vnoise(p / vec2(6.0, 14.0)) + 0.35 * vnoise(vec2(high / 22.0, p.x / 260.0))), bare);
+          float snow = smoothstep(2550.0, 2950.0, high + 300.0 * (vnoise(p / 160.0) - 0.5) - slope * 420.0);
+          return mix(c, vec3(0.82, 0.87, 0.93), snow);
         }`)
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', /* glsl */ `vec4 diffuseColor = vec4( diffuse, opacity );
         {
           vec2 p = vWorld.xz;
-          float dist = distance(vWorld, cameraPosition), slope = sqrt(max(0.0, 1.0 - vUp.y * vUp.y)) / max(0.1, vUp.y);
-          float wet = texture2D(uWater, (p - uArea.xy) * uArea.zw).r + (vnoise(p / 11.0) - 0.5) * 0.12;
+          float px = max(length(dFdx(p)), length(dFdy(p)));
+          vec4 s = mix(texture(uSurface, vOwn), texture(uSurface, vParent), vMorph);
+          vec2 tilt = s.xy * 2.0 - 1.0;
+          tilt *= step(0.006, length(tilt));
+          gUp = normalize(vec3(tilt.x, sqrt(max(0.02, 1.0 - dot(tilt, tilt))), tilt.y));
+          float dist = distance(vWorld, cameraPosition), slope = length(gUp.xz) / max(0.1, gUp.y);
+          float wet = s.b + (vnoise(p / 11.0) - 0.5) * 0.12;
           gWater = smoothstep(0.47, 0.53, wet);
-          vec3 c = ground(p, slope, dist);
+          vec3 c = ground(p, slope, dist, vWorld.y, px);
           // reeds and a light strip along the shore
           c = mix(c, vec3(0.33, 0.33, 0.17), smoothstep(0.12, 0.45, wet) * 0.7);
           diffuseColor.rgb = mix(c, mix(vec3(0.10, 0.22, 0.20), vec3(0.012, 0.075, 0.115), smoothstep(0.5, 0.95, wet)), gWater);
         }`)
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(mix(gUp, vec3(0.0, 1.0, 0.0), gWater), 0.0)).xyz); vec3 nonPerturbedNormal = normal;')
       .replace('#include <opaque_fragment>', /* glsl */ `
         if (gWater > 0.0) {
           vec3 toEye = normalize(cameraPosition - vWorld);

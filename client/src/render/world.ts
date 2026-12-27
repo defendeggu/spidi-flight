@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { graphics, lowGraphics, renderer } from '../renderer';
-import { loadTerrain, type Terrain } from './loadTerrain';
+import { startState, TRAINER } from '@spidi-flight/shared';
+import { loadAround, loadTerrain, PHYSICS_REACH, type Terrain } from './loadTerrain';
 import { HAZE, Sky, SUN_DIR } from './sky';
 import { TerrainView } from './terrainView';
 
@@ -10,10 +11,10 @@ export class World {
   private sun = new THREE.DirectionalLight(0xffeccb, 3.1);
   private sky: Sky;
 
-  private constructor(readonly terrain: Terrain, private view: TerrainView) {
-    this.scene.fog = new THREE.Fog(HAZE, 2500, 17000);
+  private constructor(readonly terrain: Terrain, readonly view: TerrainView) {
+    this.scene.fog = new THREE.FogExp2(HAZE, 1 / 46000);
     this.scene.background = HAZE;
-    this.sky = new Sky(terrain.field.bounds);
+    this.sky = new Sky();
     this.scene.environment = this.sky.environment(renderer);
     this.scene.environmentIntensity = 0.55;
     this.scene.add(this.sky.dome, this.sky.clouds, view.group, new THREE.HemisphereLight(0xcfe4ff, 0x66733f, 1.7), this.sun, this.sun.target);
@@ -28,14 +29,23 @@ export class World {
   }
 
   static async load(progress: (share: number) => void) {
-    const terrain = await loadTerrain((s) => progress(s * 0.4));
-    return new World(terrain, await TerrainView.create(terrain.field, terrain.runway, (s) => progress(0.4 + s * 0.6)));
+    const terrain = await loadTerrain(), { field, runway } = terrain, lake = startState(TRAINER, 'air', field, runway).pos;
+    await loadAround(terrain, [runway.spec, lake], progress);
+    return new World(terrain, new TerrainView(terrain));
+  }
+
+  /** Once per picture: loads tiles, ahead of the aircraft too. True when the physics has all it needs. */
+  stream(pos: { x: number; z: number }, vel: { x: number; z: number }) {
+    const { field, cache } = this.terrain;
+    for (const t of [0, 5, 10, 16]) for (const [k, i] of field.finest(pos.x + vel.x * t, pos.z + vel.z * t, PHYSICS_REACH)) cache.want(k, i, t ? 0.3 + t * 0.05 : -1);
+    cache.update();
+    return field.ready(pos.x, pos.z, PHYSICS_REACH);
   }
 
   /** Before each picture: detail for the camera, sky around it, sharp shadow around `focus`. */
   update(view: THREE.Camera, focus: THREE.Vector3) {
     const camera = view.position;
-    this.view.update(camera, view.getWorldDirection(new THREE.Vector3()));
+    this.view.update(view, view.getWorldDirection(new THREE.Vector3()));
     this.sky.update(camera, performance.now() / 1000);
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(SUN_DIR, 350);

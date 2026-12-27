@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUTTWIL, localFromWgs84 } from './runway';
 import { loadTestField } from './testField';
-import { decodeTile } from './tiles';
 
 const { index, field, runway, read } = loadTestField();
 const at = (e: number, n: number) => field.groundAt(e - index.origin.e, index.origin.n - n);
@@ -9,42 +7,69 @@ const at = (e: number, n: number) => field.groundAt(e - index.origin.e, index.or
 describe('terrain', () => {
   // reference: height service of swisstopo (api3.geo.admin.ch/rest/services/height), queried 27.12.2026
   it.each([
-    [2665287, 1235201, 728.1],
-    [2660000, 1230000, 555.4],
-    [2668005, 1238005, 444.4],
-  ])('matches swisstopo at %i / %i', (e, n, h) => expect(Math.abs(at(e, n) - h)).toBeLessThan(1.5));
+    [2665287, 1235201, 728.1, 1.5],
+    [2660000, 1230000, 555.4, 1.5],
+    [2668005, 1238005, 444.4, 1.5],
+    // Pilatus Tomlishorn: 10 m; ring and far zone are coarser, steep places differ more
+    [2661900, 1203400, 2105.4, 12],
+    [2679500, 1212000, 1712.4, 30],
+    [2640000, 1255000, 567.7, 40],
+    [2643700, 1158700, 3778.5, 130],
+  ])('matches swisstopo at %i / %i', (e, n, h, tolerance) => expect(Math.abs(at(e, n) - h)).toBeLessThan(tolerance));
 
-  it('has the same heights on shared tile edges, on every level', () => {
-    for (const { cell } of index.levels) {
-      const tiles = new Map([...read(cell)].map(([k, b]) => [k, decodeTile(b, index.cells)]));
-      const n = index.cells + 1;
-      for (const [key, t] of tiles) {
-        const [x, y] = key.split('_').map(Number), right = tiles.get(`${x + 1}_${y}`), below = tiles.get(`${x}_${y + 1}`);
-        for (let i = 0; i < n; i++) {
-          if (right && t[i * n + n - 1] !== right[i * n]) throw new Error(`${cell} m: ${key} rechts`);
-          if (below && t[(n - 1) * n + i] !== below[i]) throw new Error(`${cell} m: ${key} unten`);
+  it('has the same heights where tiles meet, on every level', () => {
+    const n = index.cells + 3, last = index.cells + 1;
+    index.levels.forEach((l, k) => {
+      const tiles = l.files.map((_, i) => read(k, i).heights);
+      for (let y = 0; y < l.ny; y++)
+        for (let x = 0; x < l.nx; x++) {
+          const t = tiles[y * l.nx + x];
+          for (let i = 0; i < n; i++) {
+            // the shared line, and the margin beyond it
+            for (const d of [0, 1]) {
+              if (x + 1 < l.nx && t[i * n + last + d] !== tiles[y * l.nx + x + 1][i * n + 1 + d]) throw new Error(`${l.cell} m, Kachel ${x}/${y} rechts`);
+              if (y + 1 < l.ny && t[(last + d) * n + i] !== tiles[(y + 1) * l.nx + x][(1 + d) * n + i]) throw new Error(`${l.cell} m, Kachel ${x}/${y} unten`);
+            }
+          }
         }
+    });
+  });
+
+  it('has no step where one zone passes into the next', () => {
+    for (const k of [0, 2]) {
+      const l = index.levels[k], size = l.cell * index.cells, x0 = index.raster.x + l.x0 * size, z0 = index.raster.z + l.y0 * size;
+      for (let t = 0.02; t < 1; t += 0.013) {
+        const z = z0 + t * l.ny * size, x = x0 + t * l.nx * size;
+        for (const [a, b, c, d] of [[x0 - 0.5, z, x0 + 0.5, z], [x, z0 - 0.5, x, z0 + 0.5], [x0 + l.nx * size - 0.5, z, x0 + l.nx * size + 0.5, z], [x, z0 + l.ny * size - 0.5, x, z0 + l.ny * size + 0.5]])
+          expect(Math.abs(field.groundAt(a, b) - field.groundAt(c, d))).toBeLessThan(3);
       }
     }
   });
 
   it('knows the lakes', () => {
-    expect(field.lakes.map((l) => l.level)).toEqual([448.7, 463.2]);
-    for (const l of field.lakes) expect(field.isWater(l.x, l.z)).toBe(true);
-    expect(field.isWater(BUTTWIL.x, BUTTWIL.z)).toBe(false);
+    const level = (name: string) => field.lakes.find((l) => l.name === name)!;
+    expect(level('Hallwilersee').level).toBeCloseTo(448.7, 1);
+    expect(level('Vierwaldstättersee').level).toBeCloseTo(433.6, 1);
+    for (const l of field.lakes) {
+      expect(field.isWater(l.x, l.z), l.name).toBe(true);
+      expect(Math.abs(field.groundAt(l.x, l.z) - l.level)).toBeLessThan(0.2);
+    }
+    expect(field.isWater(runway.spec.x, runway.spec.z)).toBe(false);
+  });
+
+  it('says whether the finest tiles around a place are there', () => {
+    const { field: f } = { field: loadTestField(0).field }, { x, z } = runway.spec, need = f.finest(x, z, 1500);
+    expect(f.ready(x, z, 1500)).toBe(false);
+    expect(need.every(([k]) => k === 0)).toBe(true);
+    for (const [k, i] of need) f.setTile(k, i, read(k, i));
+    expect(f.ready(x, z, 1500)).toBe(true);
+    expect(f.heightAt(x, z)).toBeCloseTo(field.heightAt(x, z), 6);
   });
 });
 
 describe('runway', () => {
-  it('converts WGS84 to the local system', () => {
-    // Bern, zero point of LV95
-    const p = localFromWgs84(46.9510811, 7.4386372, { e: 0, n: 0 });
-    expect(Math.abs(p.x - 2600000)).toBeLessThan(2);
-    expect(Math.abs(p.z + 1200000)).toBeLessThan(2);
-  });
-
   it('lies on the Lindenberg near 723 m, close to the natural ground', () => {
-    expect((BUTTWIL.heading * 180) / Math.PI).toBeCloseTo(160, -1);
+    expect((runway.spec.heading * 180) / Math.PI).toBeCloseTo(160, -1);
     for (let a = -330; a <= 330; a += 30) {
       const p = runway.world(a), h = field.heightAt(p.x, p.z);
       expect(Math.abs(h - 723)).toBeLessThan(15);
@@ -61,4 +86,17 @@ describe('runway', () => {
       expect(Math.abs(field.heightAt(p.x, p.z) - field.heightAt(q.x, q.z))).toBeLessThan(0.7);
     }
   });
+});
+
+it('Pilatus can be seen from above Buttwil', () => {
+  const { field, runway } = loadTestField(), { x, z } = runway.spec, top = { x: -500, y: 0, z: 17000 };
+  // highest point around the mountain
+  for (let dz = -2500; dz <= 2500; dz += 50) for (let dx = -2500; dx <= 2500; dx += 50) {
+    const h = field.heightAt(dx, 17000 + dz);
+    if (h > top.y) Object.assign(top, { x: dx, y: h, z: 17000 + dz });
+  }
+  expect(top.y).toBeGreaterThan(2090);
+  expect(top.y).toBeLessThan(2135);
+  const eye = field.heightAt(x, z) + 150;
+  for (let t = 0.005; t < 0.99; t += 0.002) expect(field.heightAt(x + (top.x - x) * t, z + (top.z - z) * t), `${t}`).toBeLessThan(eye + (top.y - eye) * t);
 });

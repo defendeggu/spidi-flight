@@ -9,7 +9,7 @@ import { isForest } from './terrainMaterial';
 const PATCH = 320;
 const STEP = 15;
 const NEAR = 1;
-const FAR = lowGraphics ? 4 : 7;
+const FAR = graphics === 'high' ? 7 : lowGraphics ? 4 : 6;
 
 /** wide enough for the picture plus the turn until the next choice */
 const VIEW = Math.cos((72 * Math.PI) / 180);
@@ -71,6 +71,8 @@ export class Trees {
   private patches = new Map<string, Patch>();
   private meshes: Record<'spruceNear' | 'spruceFar' | 'beechNear' | 'beechFar', THREE.InstancedMesh>;
   private at = '';
+  /** patches at the last filling */
+  private shown = 0;
   private dir = new THREE.Vector2();
   private missing: [number, number][] = [];
 
@@ -94,7 +96,7 @@ export class Trees {
       for (let i = 0; i < n; i++) {
         const gx = px * n + i, gz = pz * n + j, x = (px + (i + 0.15 + 0.7 * hash(gx, gz)) / n) * PATCH, z = (pz + (j + 0.15 + 0.7 * hash(gx, gz + 7777)) / n) * PATCH;
         if (field.edge(x, z) < 30) continue;
-        const ny = field.normalAt(x, z, 12).y, slope = Math.sqrt(1 - ny * ny) / ny, wood = slope < 1 && isForest(field, runway, x, z, slope), r = hash(gx + 991, gz);
+        const ny = field.normalAt(x, z, 12).y, slope = Math.sqrt(1 - ny * ny) / ny, wood = isForest(field, runway, x, z, slope), r = hash(gx + 991, gz);
         // single trees and small groups on the meadows
         if (!wood && (r > 0.012 || field.isWater(x, z) || runway.contains(x, z, 90))) continue;
         const spruce = wood ? hash(gx, gz + 31) < 0.35 + 0.5 * hash(Math.floor(gx / 14), Math.floor(gz / 14)) : false;
@@ -126,18 +128,24 @@ export class Trees {
       this.fill(cx, cz, f, steep);
     } else if (f.dot(this.dir) < TURN) this.fill(cx, cz, f, steep);
     if (!this.missing.length) return;
-    const end = performance.now() + (this.patches.size < 30 ? 30 : 2.5);
-    while (this.missing.length && performance.now() < end) {
+    const built = this.patches.size, end = performance.now() + (this.patches.size < 30 ? 30 : 2.5);
+    // patches whose heights are still on the way wait at the end of the list
+    for (let tries = this.missing.length; tries > 0 && performance.now() < end; tries--) {
       const [x, z] = this.missing.shift()!;
+      if (!this.field.ready((x + 0.5) * PATCH, (z + 0.5) * PATCH, PATCH / 2 + 15)) {
+        this.missing.push([x, z]);
+        continue;
+      }
       this.patches.set(`${x}_${z}`, this.build(x, z));
     }
     // writing all instances costs time: once at the end, and now and then while a new area is built
-    if (!this.missing.length || this.missing.length % 12 === 0) this.fill(cx, cz, f, steep);
+    if (this.patches.size !== built && (!this.missing.length || this.patches.size - this.shown >= 12)) this.fill(cx, cz, f, steep);
   }
 
   /** Only patches in front of the camera; `steep`: looking straight down, take all. */
   private fill(cx: number, cz: number, f: THREE.Vector2, steep: boolean) {
     this.dir.copy(f);
+    this.shown = this.patches.size;
     const n = { spruceNear: 0, spruceFar: 0, beechNear: 0, beechFar: 0 };
     for (const [k, p] of this.patches) {
       const [x, z] = k.split('_').map(Number), dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);

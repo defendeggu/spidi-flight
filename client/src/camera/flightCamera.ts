@@ -18,6 +18,13 @@ export class FlightCamera {
     this.fresh = true;
   }
 
+  /** the farther the near plane, the finer the depth in the distance */
+  private near(v: number) {
+    if (this.camera.near === v) return;
+    this.camera.near = v;
+    this.camera.updateProjectionMatrix();
+  }
+
   update(pos: THREE.Vector3, q: THREE.Quaternion, vel: THREE.Vector3, mode: CameraMode, look: { x: number; y: number }, calm: boolean, dt: number) {
     const { camera } = this, a = attitude(q), speed = vel.length();
     const fov = 58 + (calm ? 0 : clamp((speed - 30) * 0.18, 0, 12));
@@ -26,11 +33,12 @@ export class FlightCamera {
       camera.updateProjectionMatrix();
     }
     if (mode === 'nose') {
-      camera.near = 0.5;
+      this.near(0.5);
       camera.position.copy(pos).add(new THREE.Vector3(0, 0.35, this.spec.id === 'porter' ? -4.9 : -2.9).applyQuaternion(q));
       camera.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.y * 0.9, -look.x * 1.8, 0, 'YXZ')));
       return;
     }
+    this.near(1.5);
     const wantYaw = speed > 6 ? Math.atan2(vel.x, -vel.z) : a.heading, wantClimb = speed > 6 ? Math.asin(clamp(vel.y / speed, -1, 1)) : 0;
     const k = this.fresh ? 1 : 1 - Math.exp(-dt * 3.2), turn = Math.atan2(Math.sin(wantYaw - this.yaw), Math.cos(wantYaw - this.yaw));
     this.yaw += turn * k;
