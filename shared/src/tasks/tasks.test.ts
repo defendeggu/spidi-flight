@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIRCRAFT, TRAINER } from '../aircraft/index';
+import { PLANES, TRAINER } from '../aircraft/index';
 import { NO_INPUT } from '../flight/assist';
 import { density, G, stallSpeed } from '../flight/model';
 import { TUNING as T } from '../flight/tuning';
@@ -11,7 +11,7 @@ import { ghostAt, GhostRecorder, validGhost } from './ghost';
 import { scoreLanding } from './landing';
 import { passRing, turnNeeded, type Ring } from './rings';
 import { TaskRun } from './run';
-import { createTasks, taskWind, type Task } from './tasks';
+import { createTasks, fits, taskWind, type Task } from './tasks';
 
 const { field } = loadTestField(), tasks = createTasks(field.runways);
 const start = (t: Task, s = TRAINER, mode: FlightMode = 'easy') => {
@@ -33,7 +33,7 @@ describe('rings', () => {
     let from = typeof t.start === 'object' ? t.start : null;
     for (const g of t.rings) {
       expect(g.y - g.r - field.topAt(g.x, g.z), `${g.x}`).toBeGreaterThan(1);
-      if (from) for (const s of AIRCRAFT) {
+      if (from) for (const s of PLANES) {
         const v = stallSpeed(s, density(g.y)) * T.easyCruise;
         expect(turnNeeded(from, g)).toBeGreaterThan((v * v) / (G * Math.tan(T.easyBank)) * 1.5);
       }
@@ -43,8 +43,8 @@ describe('rings', () => {
 });
 
 describe('the bot solves every task', () => {
-  it.each(tasks.flatMap((t) => t.modes.map((m) => [t.id, m, t] as const)))('%s, %s', (_, mode, t) => {
-    for (const s of AIRCRAFT) for (const fast of t.kind === 'rings' ? [false, true] : [false]) {
+  it.each(tasks.filter((t) => fits(t, TRAINER)).flatMap((t) => t.modes.map((m) => [t.id, m, t] as const)))('%s, %s', (_, mode, t) => {
+    for (const s of PLANES) for (const fast of t.kind === 'rings' ? [false, true] : [false]) {
       const run = start(t, s, mode), bot = new TaskBot(run, fast);
       while (!run.over && run.ticks < 400 * 60) bot.step();
       const what = `${s.id} ${fast}`;
@@ -67,7 +67,7 @@ describe('landing', () => {
     expect(scoreLanding(good, false).total).toBeLessThan(40);
   });
 
-  it.each(AIRCRAFT.map((a) => [a.id, a] as const))('%s: the landing aid finds the runway while «slower» is held', (_, s) => {
+  it.each(PLANES.map((a) => [a.id, a] as const))('%s: the landing aid finds the runway while «slower» is held', (_, s) => {
     for (const t of tasks.filter((t) => t.kind === 'landing')) {
       const run = start(t, s);
       while (!run.over && run.ticks < 200 * 60) {

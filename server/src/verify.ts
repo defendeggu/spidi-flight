@@ -1,4 +1,4 @@
-import { flyAgain, POINT_TOLERANCE, TICK_TOLERANCE, type CleanSubmission, type SubmitResult, type TaskRun } from '@spidi-flight/shared';
+import { flyAgain, POINT_TOLERANCE, TICK_TOLERANCE, type CleanSubmission, type SubmitResult, timed, type TaskRun } from '@spidi-flight/shared';
 import type { Board } from './board';
 import type { ServerTerrain } from './terrain';
 
@@ -48,7 +48,7 @@ export class Verifier {
     const points = r.landing?.total ?? 0;
     if (Math.abs(r.ticks - sub.ticks) > TICK_TOLERANCE || Math.abs(points - sub.points) > POINT_TOLERANCE) return none('Das Ergebnis passt nicht zum Flug');
     if (!r.stars) return none('Dafür gibt es noch keinen Stern');
-    const rings = sub.task.kind === 'rings';
-    return this.board.add({ name: sub.name, task: sub.task.id, aircraft: sub.aircraft, mode: sub.mode, ticks: r.ticks, missed: r.missed, points, splits: run.splits, flight: rings ? run.ghost.data : [] });
+    const ghost = timed(sub.task);
+    return this.board.add({ name: sub.name, task: sub.task.id, aircraft: sub.aircraft, mode: sub.mode, ticks: r.ticks, missed: r.missed, points, splits: run.splits, flight: ghost ? run.ghost.data : [] });
   }
 }

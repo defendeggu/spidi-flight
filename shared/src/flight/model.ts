@@ -2,6 +2,7 @@ import { span, type AircraftSpec } from '../aircraft/spec';
 import { clamp, cross, dot, inverse, normalize3, quatIntegrate, quatMul, rotate, vec3, type Quat, type Vec3 } from '../math';
 import type { HeightField, Obstacle } from '../terrain/heightField';
 import { TOWER, towerHalf } from '../terrain/landuse';
+import { isHeli, stepHeli } from './heli';
 import { TUNING as T } from './tuning';
 
 export const G = 9.81;
@@ -99,6 +100,7 @@ export interface Env {
 /** One tick of 1/60 s. `gentle`: no crashes, the ground pushes the aircraft away («Einfach»). */
 export function stepFlight(st: FlightState, c: Controls, s: AircraftSpec, env: Env, gentle: boolean) {
   if (st.crashed) return;
+  if (isHeli(s)) return stepHeli(st, c, s, env, gentle);
   const h = DT / SUB, { field, wind } = env;
   st.power += (clamp(c.throttle, 0, 1) - st.power) * Math.min(1, T.throttleLag * DT);
   st.flaps += clamp(clamp(c.flaps, 0, 1) - st.flaps, -T.flapSpeed * DT, T.flapSpeed * DT);
@@ -128,7 +130,7 @@ export function stepFlight(st: FlightState, c: Controls, s: AircraftSpec, env: E
 }
 
 /** «Einfach»: the aircraft is led around the tower, and pushed away if it still gets too close. */
-function avoidTower(st: FlightState, field: HeightField) {
+export function avoidTower(st: FlightState, field: HeightField) {
   const dx = st.pos.x - TOWER.x, dz = st.pos.z - TOWER.z, d = Math.hypot(dx, dz);
   if (d > 160) return;
   const h = st.pos.y - field.heightAt(TOWER.x, TOWER.z);
@@ -149,7 +151,7 @@ function avoidTower(st: FlightState, field: HeightField) {
   st.vel.z -= nz * into;
 }
 
-function crash(st: FlightState, cause: CrashCause) {
+export function crash(st: FlightState, cause: CrashCause) {
   st.crashed = true;
   st.cause = cause;
   st.vel = vec3();

@@ -43,6 +43,16 @@ export const TUNING = {
   /** easy: cruise and slow flight as multiples of the stall speed */
   easyCruise: 1.75,
   easySlow: 1.3,
+  /** helicopter: rotor and tilt follow the hands (1/s), the nose turns into the airflow */
+  heliLag: 7,
+  heliAgility: 7,
+  heliTilt: 3,
+  heliVane: 1.4,
+  /** «Einfach»: height above trees and roofs in fast flight (m) */
+  heliClearance: 16,
+  /** winch (m/s) */
+  ropeDown: 8,
+  ropeUp: 9,
   /** touchdown harder than this is a crash with «Pilot» (m/s) */
   crashSink: 4,
 };

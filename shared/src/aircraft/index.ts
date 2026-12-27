@@ -43,5 +43,17 @@ export const AEROBAT: AircraftSpec = {
   hull: [{ x: -3.7, y: -0.1, z: 0 }, { x: 3.7, y: -0.1, z: 0 }, { x: 0, y: -0.55, z: -2 }],
 };
 
-export const AIRCRAFT = [TRAINER, PIPER, PORTER, AEROBAT] as const;
+/** Rescue helicopter from Spidi Ski, about the size of an EC 145. Span and area are those of the rotor. */
+export const HELICOPTER: AircraftSpec = {
+  id: 'helicopter', name: 'Rettungshelikopter', info: 'Schwebt, dreht auf der Stelle und hat eine Winde',
+  mass: 3000, wingArea: 11, aspect: 11, oswald: 1, cd0: 0, clMax: 1, clMaxFlaps: 1, cdFlaps: 0, power: 0, eta: 0, thrustMax: 0,
+  rollRate: 60 * DEG, pitchRate: 50 * DEG, yawRate: 65 * DEG,
+  rotor: { radius: 5.5, lift: 2.4, tilt: 35 * DEG, speed: 60, climb: 18, drag: 0.0011, sideDrag: 0.004, climbDrag: 0.6 },
+  wheels: [{ x: -1.1, y: -1.7, z: 1.2 }, { x: 1.1, y: -1.7, z: 1.2 }, { x: 0, y: -1.7, z: -2.4 }],
+  hull: [{ x: 0, y: 0.9, z: 6.5 }],
+};
+
+/** the ones with wings */
+export const PLANES = [TRAINER, PIPER, PORTER, AEROBAT] as const;
+export const AIRCRAFT = [...PLANES, HELICOPTER] as const;
 export const aircraftById = (id: string) => AIRCRAFT.find((a) => a.id === id);

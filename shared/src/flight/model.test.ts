@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIRCRAFT, PIPER, PORTER, TRAINER, type AircraftSpec } from '../aircraft/index';
+import { PLANES, PIPER, PORTER, TRAINER, type AircraftSpec } from '../aircraft/index';
 import { attitude, DEG, quatFromAttitude, vec3 } from '../math';
 import type { HeightField } from '../terrain/heightField';
 import { follow } from './assist';
@@ -45,7 +45,7 @@ describe('trainer (concept 3.3)', () => {
 });
 
 describe('all aircraft', () => {
-  it.each(AIRCRAFT.map((a) => [a.id, a] as const))('%s: top speed is where thrust and drag meet', (_, s) => {
+  it.each(PLANES.map((a) => [a.id, a] as const))('%s: top speed is where thrust and drag meet', (_, s) => {
     const v = airData(settle(s, () => 0, 50, 1), env.wind).speed, q = 0.5 * 1.225 * v * v * s.wingArea;
     within(q * dragCoefficient(s, (s.mass * G) / q, 0, 0) * v, s.power * s.eta);
   });
@@ -56,7 +56,7 @@ describe('all aircraft', () => {
     expect(settle(PORTER, holdSpeed(38), 38, 1).vel.y).toBeGreaterThan(8);
   });
 
-  it.each(AIRCRAFT.map((a) => [a.id, a] as const))('%s: total energy never grows without engine and wind', (_, s) => {
+  it.each(PLANES.map((a) => [a.id, a] as const))('%s: total energy never grows without engine and wind', (_, s) => {
     const st = flying(70, 0.1);
     const energy = () => (st.vel.x ** 2 + st.vel.y ** 2 + st.vel.z ** 2) / 2 + G * st.pos.y;
     let last = energy();

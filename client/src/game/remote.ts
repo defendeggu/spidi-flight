@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { aircraftById, RemoteAircraft, unpackState, type NetSlot } from '@spidi-flight/shared';
-import { AircraftModel } from '../render/aircraftModel';
+import { createModel, type Model } from '../render/model';
 import { dropTag, nameTag } from '../render/nameTag';
 
 /** closer than this to an own aircraft another one is shown half transparent (m): there are no collisions */
@@ -10,11 +10,11 @@ const STILL = { roll: 0, pitch: 0, yaw: 0, throttle: 0, flaps: 0, brake: false }
 /** Aircraft of another device. */
 export class RemoteFlight {
   private states = new RemoteAircraft();
-  private model: AircraftModel;
+  private model: Model;
   private tag: THREE.Sprite;
 
   constructor(readonly slot: NetSlot, readonly colour: string, private scene: THREE.Scene) {
-    this.model = new AircraftModel(aircraftById(slot.aircraft)!, slot.livery);
+    this.model = createModel(aircraftById(slot.aircraft)!, slot.livery);
     this.tag = nameTag(slot.name, colour);
     this.model.root.add(this.tag);
     this.model.root.visible = false;

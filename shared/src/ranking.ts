@@ -4,7 +4,7 @@ import { decodeInputs } from './replay';
 import { FlightSim, type FlightMode } from './sim/sim';
 import { unpackInput } from './sim/input';
 import { TaskRun } from './tasks/run';
-import { taskWind, type Task } from './tasks/tasks';
+import { fits, taskWind, type Task } from './tasks/tasks';
 import type { HeightField } from './terrain/heightField';
 
 /**
@@ -81,7 +81,7 @@ export function parseSubmission(v: unknown, tasks: readonly Task[]): CleanSubmis
   const o = v as Partial<Submission> | null;
   if (!o || typeof o !== 'object' || o.physics !== PHYSICS) return null;
   const task = tasks.find((t) => t.id === o.task && ranked(t)), mode = task?.modes.find((m) => m === o.mode);
-  if (!task || !mode || !AIRCRAFT.some((a) => a.id === o.aircraft)) return null;
+  if (!task || !mode || !AIRCRAFT.some((a) => a.id === o.aircraft && fits(task, a))) return null;
   if (!Number.isInteger(o.nr) || o.nr! < 0 || o.nr! > 7 || !Number.isInteger(o.ticks) || o.ticks! <= 0 || !Number.isInteger(o.points)) return null;
   const log = decodeInputs(o.inputs, MAX_FLIGHT);
   return log?.length ? { physics: PHYSICS, name: publicName(o.name), task, aircraft: o.aircraft!, mode, nr: o.nr!, ticks: o.ticks!, points: o.points!, log } : null;

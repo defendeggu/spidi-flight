@@ -1,6 +1,7 @@
 import type { AircraftSpec } from '../aircraft/spec';
 import { angleDiff, attitude, clamp, DEG } from '../math';
 import type { Runway } from '../terrain/runway';
+import { assistHeli, isHeli } from './heli';
 import { airData, clMaxAt, density, dragCoefficient, G, liftSlope, stallAngle, stallSpeed, thrust, type Controls, type Env, type FlightState } from './model';
 import { TUNING as T } from './tuning';
 
@@ -106,6 +107,7 @@ export const assistLimits = (s: AircraftSpec) => ({ bank: s.easyBank ?? T.easyBa
 
 /** «Einfach»: the sticks set bank and climb, everything else is automatic. */
 export function assist(st: FlightState, s: AircraftSpec, env: Env, input: PlayerInput): Controls {
+  if (isHeli(s)) return assistHeli(st, s, env, input);
   const { speed } = airData(st, env.wind), vs = stallSpeed(s, density(st.pos.y)), { field } = env;
   const byHand = input.manual ? input.flaps / 2 : null;
   const slow = clamp(Math.max(-input.gas, input.brake ? 1 : 0), 0, 1), fast = input.boost || input.gas > 0.1;

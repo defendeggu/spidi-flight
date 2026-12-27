@@ -103,9 +103,15 @@ class Audio {
     const crew = (this.crews[nr] ??= this.crew(nr, count));
     if (st.crashed) return this.hush(crew);
     // the propeller turns faster with power, and a little with the wind of the flight
-    const rpm = 750 + st.power * 1550 + Math.min(speed, 75) * 4, f = (rpm / 60) * 2, turbine = sim.spec.id === 'porter';
-    to(crew.engine.a.frequency, turbine ? f * 1.15 : f);
-    to(crew.engine.b.frequency, turbine ? f * 2.3 : f / 2);
+    const rpm = 750 + st.power * 1550 + Math.min(speed, 75) * 4, f = (rpm / 60) * 2, rotor = sim.spec.rotor !== undefined, turbine = rotor || sim.spec.id === 'porter';
+    // four blades beat the air about 27 times a second
+    if (rotor) {
+      to(crew.engine.a.frequency, 53);
+      to(crew.engine.b.frequency, 26.5);
+    } else {
+      to(crew.engine.a.frequency, turbine ? f * 1.15 : f);
+      to(crew.engine.b.frequency, turbine ? f * 2.3 : f / 2);
+    }
     to(crew.engine.filter.frequency, (inside ? 260 : 380) + st.power * (inside ? 420 : 900));
     to(crew.engine.gain.gain, 0.1 + st.power * 0.2);
     to(crew.engine.whine.frequency, 2300 + st.power * 1100, 0.3);
@@ -114,9 +120,9 @@ class Audio {
     to(crew.wind.gain.gain, Math.min(0.5, (speed / 75) ** 2 * (inside ? 0.45 : 0.32)));
     to(crew.roll.gain.gain, st.onGround ? Math.min(0.7, Math.hypot(st.vel.x, st.vel.z) * 0.03) : 0, 0.04);
     const vs = stallSpeed(sim.spec, density(st.pos.y), st.flaps);
-    to(crew.horn.gain.gain, sim.mode === 'pilot' && !st.onGround && speed < vs * 1.08 ? 0.12 : 0, 0.02);
+    to(crew.horn.gain.gain, !rotor && sim.mode === 'pilot' && !st.onGround && speed < vs * 1.08 ? 0.12 : 0, 0.02);
     // electric motor of the flaps
-    to(crew.motor.gain.gain, Math.abs(st.flaps - crew.flaps) > 1e-4 && sim.spec.cdFlaps ? 0.16 : 0, 0.03);
+    to(crew.motor.gain.gain, Math.abs(st.flaps - crew.flaps) > 1e-4 && (rotor || sim.spec.cdFlaps) ? 0.16 : 0, 0.03);
     crew.flaps = st.flaps;
     // cows on the meadows, only heard low and not too fast
     const height = st.pos.y - sim.field.heightAt(st.pos.x, st.pos.z);

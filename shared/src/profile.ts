@@ -46,6 +46,7 @@ export const emptyLog = (): Logbook => ({ seconds: 0, landings: 0, places: [], s
 
 const starred = (l: Logbook, ids: readonly string[], n: number) => ids.filter((id) => Math.max(l.stars[`${id}:easy`] ?? 0, l.stars[`${id}:pilot`] ?? 0) >= n).length;
 const LESSONS = ['straight', 'turns', 'climb', 'rings', 'takeoff', 'approach', 'landing', 'crosswind'], COURSES = ['lake', 'ridge', 'tower'];
+const RESCUES = ['rescue-hike', 'rescue-wood', 'rescue-esel', 'rescue-ridge', 'rescue-alps'];
 
 export interface Badge {
   id: string;
@@ -64,6 +65,7 @@ export const BADGES: readonly Badge[] = [
   { id: 'fast', name: 'Blitz', info: 'Drei Sterne auf einem Parcours', earned: (l) => starred(l, COURSES, 3) >= 1 },
   { id: 'butter', name: 'Butterlandung', info: '90 Punkte in der Landewertung', earned: (l) => l.points >= 90 },
   { id: 'pilot', name: 'Pilotenschein', info: 'Bei Seitenwind landen (nur mit «Pilot»)', earned: (l) => (l.stars['crosswind:pilot'] ?? 0) >= 1 },
+  { id: 'rescue', name: 'Bergretter', info: 'Alle fünf Rettungen fliegen', earned: (l) => starred(l, RESCUES, 1) === RESCUES.length },
   { id: 'racer', name: 'Wettflieger', info: 'Fünf Rennen beenden', earned: (l) => l.races >= 5 },
 ];
 export const badgesOf = (l: Logbook) => BADGES.filter((b) => b.earned(l));

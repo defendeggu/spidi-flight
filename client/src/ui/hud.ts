@@ -1,4 +1,4 @@
-import { attitude, EDGE_WARN, GLIDE_END, runwayAhead, type FlightSim, type Runway, type TaskRun, type Vec3 } from '@spidi-flight/shared';
+import { attitude, EDGE_WARN, GLIDE_END, ROPE, runwayAhead, timed, type FlightSim, type Runway, type TaskRun, type Vec3 } from '@spidi-flight/shared';
 import type { FlightInput } from '../input/input';
 import { Cockpit } from './cockpit';
 import { html, setHtml } from './html';
@@ -37,6 +37,7 @@ export class Hud {
         <div class="gas"><i data-h="gas"></i><small>Gas</small></div>`}
       ${sim.spec.cdFlaps > 0 && (pilot || prefs.flaps === 'hand') && html`<div class="flaps ${pilot ? 'pilot' : ''}" data-h="flapbox"><i></i><i></i><i></i><small>Klappen <b data-h="flaps"></b></small></div>`}
       ${run && html`<div class="task"><b>${run.task.name}</b><span data-h="rings"></span><span data-h="time"></span><span data-h="place"></span><span data-h="delta"></span></div>`}
+      ${sim.spec.rotor && html`<div class="rope" data-h="rope"></div>`}
       <div class="papi" data-h="papi"><i></i><i></i><i></i><i></i></div>
       <div class="target"><i data-h="arrow">➤</i><span data-h="target"></span></div>
       <div class="warn" data-h="warn"></div>
@@ -87,15 +88,16 @@ export class Hud {
     this.task();
     // arrow to the next ring or the nearest airfield, relative to the view
     const way = (r: Runway) => Math.hypot(r.spec.x - st.pos.x, r.spec.z - st.pos.z), runway = sim.field.runways.reduce((a, b) => (way(b) < way(a) ? b : a));
-    const { run } = this, goal: { x: number; z: number } = run ? run.target() : runway.spec, dx = goal.x - st.pos.x, dz = goal.z - st.pos.z, far = Math.hypot(dx, dz);
+    const { run } = this, people = run?.rescue?.where.includes('waiting'), goal: { x: number; z: number } = run ? run.target() : runway.spec, dx = goal.x - st.pos.x, dz = goal.z - st.pos.z, far = Math.hypot(dx, dz);
     const led = !pilot && this.prefs.guide && !st.onGround && input.slow && runwayAhead(st, sim.field.runways), ring = run?.task.rings[run.next];
-    const name = ring ? `Ring ${run!.next + 1}` : led ? `Landehilfe · ${led.spec.name}` : (run?.runway ?? runway).spec.name;
+    const name = run?.rescue ? (people ? 'Person' : 'Landeplatz') : ring ? `Ring ${run!.next + 1}` : led ? `Landehilfe · ${led.spec.name}` : (run?.runway ?? runway).spec.name;
     this.el.arrow.style.transform = `rotate(${Math.atan2(dx, -dz) - a.heading - Math.PI / 2}rad)`;
-    this.set('target', `${name} · ${ring ? `${Math.round((far * (this.prefs.units === 'metric' ? 1 : 3.28084)) / 10) * 10} ${u.heightUnit}` : this.prefs.units === 'metric' ? `${(far / 1000).toFixed(1)} km` : `${(far / 1852).toFixed(1)} NM`}`);
+    this.set('target', `${name} · ${ring || (run?.rescue && far < 1500) ? `${Math.round((far * (this.prefs.units === 'metric' ? 1 : 3.28084)) / (far < 60 ? 1 : 10)) * (far < 60 ? 1 : 10)} ${u.heightUnit}` : this.prefs.units === 'metric' ? `${(far / 1000).toFixed(1)} km` : `${(far / 1852).toFixed(1)} NM`}`);
     this.set('warn', st.crashed ? '' : info.warning && pilot ? 'ABRISS – Nase runter, Gas geben!' : info.edge < EDGE_WARN && sim.turned > 300 ? 'Rand der Welt – bitte umkehren' : '');
     this.set('msg', performance.now() < this.message.until ? this.message.text : '');
     this.set('help', seconds < 22 || (st.onGround && !pilot) ? help(sim, input, this.prefs) : '');
-    this.papi(sim, run && !run.task.land && run.task.id !== 'approach' ? null : run?.runway ?? (far < 5000 ? runway : null));
+    if (this.el.rope) this.set('rope', st.flaps > 0.01 ? `Seil ${u.height(st.flaps * ROPE)} ${u.heightUnit}` : '');
+    this.papi(sim, sim.spec.rotor ? null : run && !run.task.land && run.task.id !== 'approach' ? null : run?.runway ?? (far < 5000 ? runway : null));
     this.map.draw(st.pos.x, st.pos.z, a.heading, run);
   }
 
@@ -105,8 +107,9 @@ export class Hud {
     if (!run) return;
     const all = run.task.rings.length, n = run.splits.length;
     this.set('rings', all ? `${run.next} von ${all} Ringen${run.missed ? ` · ${run.missed} verfehlt` : ''}` : '');
-    this.set('time', run.task.kind === 'rings' ? clock(run.result?.ticks ?? run.time) : '');
-    const d = best && n && best.splits[n - 1] !== undefined && run.task.kind === 'rings' ? (run.splits[n - 1] - best.splits[n - 1]) / 60 : null;
+    if (run.rescue) this.set('rings', `${run.rescue.aboard} von ${run.rescue.where.length} an Bord`);
+    this.set('time', timed(run.task) ? clock(run.result?.ticks ?? run.time) : '');
+    const d = best && n && best.splits[n - 1] !== undefined && timed(run.task) ? (run.splits[n - 1] - best.splits[n - 1]) / 60 : null;
     this.set('delta', d === null ? '' : `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} s`);
     this.el.delta.className = d !== null && d <= 0 ? 'good' : 'late';
   }
@@ -126,6 +129,7 @@ export class Hud {
 
 function help(sim: FlightSim, { device, slot }: FlightInput, prefs: Prefs) {
   if (device === 'touch') return '';
+  if (sim.spec.rotor) return heliHelp(sim, device === 'pad', slot.keys === 1 && !slot.allKeys);
   // player 2 on the left side of the keyboard
   if (slot.keys === 1 && !slot.allKeys && device === 'keys')
     return sim.mode === 'easy' ? (sim.state.onGround ? 'Tabulator halten: losrollen und abheben' : 'WASD: fliegen · Tabulator schneller · F langsamer und landen') : 'WASD · R/F Gas · Q/E Seitenruder · X/Y Klappen · C Bremse · V Kamera';
@@ -136,4 +140,11 @@ function help(sim: FlightSim, { device, slot }: FlightInput, prefs: Prefs) {
   }
   if (ground) return pad ? 'R2 Vollgas, dann Stick sanft ziehen · L1/R1 lenken' : 'R oder . halten für Gas, dann sanft ziehen (Pfeil ↓) · N/M lenken';
   return pad ? `Stick · R2/L2 Gas · L1/R1 Seitenruder${flaps} · ○ Bremse` : `Pfeile · R/F Gas · N/M Seitenruder${flaps} · Leertaste Bremse · , Kamera`;
+}
+
+function heliHelp(sim: FlightSim, pad: boolean, left: boolean) {
+  const lever = pad ? 'R2/L2' : left ? 'R/F' : 'R/F oder . und -', winch = pad ? '✕' : left ? 'Tabulator' : 'Enter', brake = pad ? '○' : left ? 'C' : 'Leertaste';
+  if (sim.state.onGround) return `${pad ? 'R2' : 'R'} halten: abheben`;
+  return sim.mode === 'easy' ? `${pad ? 'Stick' : left ? 'WASD' : 'Pfeile'}: vorwärts und drehen · ${lever} steigen und sinken · ${brake} anhalten · ${winch} Winde`
+    : `${pad ? 'Stick' : left ? 'WASD' : 'Pfeile'}: neigen · ${lever} Rotor · ${pad ? 'L1/R1' : left ? 'Q/E' : 'N/M'} drehen · ${winch} Winde`;
 }
