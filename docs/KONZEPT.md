@@ -351,6 +351,7 @@ Flugplätze nach OpenStreetMap (Stand 27.12.2026), mit der Pistenlänge im Spiel
 | **Segelflug** | mit Hangaufwind möglichst weit kommen | M8 |
 | **Air Race** | zwölf Tore aus Pylonen in Emmen, 3 Strafsekunden für Berühren, 5 für Verfehlen | M10 |
 | **Fallschirmspringer** | aus PC-6 oder A400M nahe ans Ziel absetzen, Punkte für den Abstand | M10 |
+| **Luftbetankung** | mit F/A-18 oder F-35A am Schlauch der A400M volltanken, Punkte für Zeit und ruhiges Fliegen | 1.6.0 |
 
 **Lektionen der Flugschule**: Geradeaus, Kurven, Steigen und Sinken, Ringe, Start, Anflug, Landung, Landen bei Seitenwind. Die ersten sieben gibt es in beiden Steuerungen, die achte nur für «Pilot».
 
@@ -595,6 +596,20 @@ Baut auf M9 auf, weil Emmen und Buochs dort erst als Flugplätze dazukommen.
 - **Fallschirmspringer**: springen auf Knopfdruck aus PC-6 oder A400M, fallen, öffnen den Schirm und landen. Punkte für die Nähe zum Ziel.
 **Abnahme**: Der Bot startet und landet mit jedem Flugzeug auf den erlaubten Plätzen und fliegt die Air-Race-Strecke fehlerfrei. Bei der Höchstgeschwindigkeit der Jets fehlt nie Gelände: Der Messflug wird dafür auf ihr Tempo erhöht oder das Tempo begrenzt.
 **Ergebnis**: Der Bot startet und landet mit allen fünf auf den erlaubten Plätzen und fliegt das Air Race ohne Fehler. Das Tempo bleibt unter 290 m/s, `?messflug=3` fliegt das Reusstal so schnell. In zwei Abschnitten im Headless-Browser (vom eigenen Rechner geladen, 320 × 180): 0 von 5280 Bildern ohne feinsten Boden. Die Bildrate auf echten Geräten ist noch offen.
+
+### Luftbetankung (1.6.0)
+Eine A400M fliegt auf 2000 m mit 450 km/h ein Oval über dem Seetal (Geraden 14 km, Kurven mit 3,5 km Radius, linksherum). Der Schlauch mit Fangkorb kommt aus dem Behälter am rechten Flügel. F/A-18 und F-35A fliegen von hinten heran.
+- **Bahn**: `shared/src/tasks/refuel.ts` rechnet den Ort des Tankers nur aus der Zahl der Schritte seit dem Start. Der Server fliegt darum jede Betankung genau gleich nach.
+- **Kontakt**: höchstens 7 m/s schneller als der Korb und nahe seiner Mitte. Danach gibt der Schlauch 9 m nach hinten, 12 m nach vorne und 7 m zur Seite nach, sonst reisst die Verbindung ab. Von 20 % bis voll dauert es 35 Sekunden.
+- **«Einfach»**: Der Assistent hält das Tempo des Tankers, nahe dahinter verschiebt der Stick das Flugzeug seitlich und in der Höhe, die letzten Meter zieht es zum Korb. Die Physik bleibt dieselbe.
+- **Punkte**: 100, minus 8 pro Abriss und 1 pro 3 Sekunden über 2:30. Drei Sterne ab 80, zwei ab 50.
+- **Abweichung vom Vorbild**: Die echte F-35A tankt über einen Ausleger auf dem Rücken. Im Spiel hat sie wie die F/A-18 einen Tankstutzen rechts am Bug, damit beide an den Schlauch passen.
+
+### Überschall (1.6.0)
+- **Tempo**: F/A-18 bodennah Mach 1,06, auf 12 000 m Mach 1,8; F-35A Mach 1,06 und 1,6. Die Schallgeschwindigkeit sinkt mit der Temperatur bis 11 000 m. An der Schallmauer steigt der Widerstand, in Bodennähe reicht der Schub nur mit Nachbrenner (`jet.mach` in `shared/src/aircraft/`, `waveDrag` in `flight/model.ts`).
+- **Effekt**: `render/sonicView.ts` zeichnet bei Mach 0,97 bis 1,03 einen Nebelkegel und beim Durchbruch einen Ring, dazu Knall und Ruck.
+- **Gelände**: Der Messflug durchs Reusstal mit 540 m/s im Headless-Browser (vom eigenen Rechner geladen, 320 × 180): 0 Bilder ohne feinsten Boden. `?messflug=3` fliegt jetzt mit 360 m/s, dem Höchsttempo in Bodennähe.
+- `PHYSICS` ist 3, der Referenz-Hash bleibt gleich, weil er nur Propellerflugzeuge fliegt.
 
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Wasserflugzeug auf dem Hallwilersee, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.

@@ -1,4 +1,4 @@
-import { attitude, usable, TUNING, type DropRun, EDGE_WARN, GLIDE_END, ROPE, runwayAhead, timed, type FlightSim, type Runway, type Task, type TaskRun, type Vec3 } from '@spidi-flight/shared';
+import { attitude, usable, TUNING, type DropRun, type RefuelRun, EDGE_WARN, GLIDE_END, ROPE, runwayAhead, timed, type FlightSim, type Runway, type Task, type TaskRun, type Vec3 } from '@spidi-flight/shared';
 import type { FlightInput } from '../input/input';
 import { Cockpit } from './cockpit';
 import { html, setHtml } from './html';
@@ -25,6 +25,12 @@ const PAPI = [3.1, 3.7, 4.3, 5].map((d) => (d * Math.PI) / 180);
 
 const pad3 = (n: number) => String(n).padStart(3, '0');
 
+/** Compass rose: turns under a fixed mark, the course stands in the middle. */
+const ROSE = html`<div class="rose"><svg viewBox="-50 -50 100 100"><g data-h="rose"><circle r="46" />
+  ${Array.from({ length: 24 }, (_, i) => html`<path d="M0 -46V${i % 6 ? (i % 2 ? -42 : -39) : -36}" transform="rotate(${i * 15})" />`)}
+  ${['N', 'O', 'S', 'W'].map((c, i) => html`<text y="-23" class="${i ? '' : 'north'}" transform="rotate(${i * 90})">${c}</text>`)}</g>
+  <path class="mark" d="M0 -38L-5 -49H5Z" /><text class="now" y="5" data-h="heading"></text></svg></div>`;
+
 export class Hud {
   private el: Record<string, HTMLElement> = {};
   private shown = 0;
@@ -37,8 +43,9 @@ export class Hud {
   constructor(root: HTMLElement, private prefs: Prefs, private map: MiniMap, sim: FlightSim, private run: TaskRun | null, private best: Best | null, small = false, public jump: DropRun | null = null) {
     const u = units(prefs.units), pilot = prefs.mode === 'pilot', glider = !!sim.spec.glider;
     setHtml(root, html`<div class="flight ${small ? 'small' : ''}">
-      <div class="gauge speed"><b data-h="speed">0</b><small>${u.speedUnit}</small></div>
-      <div class="gauge height"><b data-h="height">0</b><small>${u.heightUnit} über Boden</small></div>
+      <div class="gauge speed"><b data-h="speed">0</b><small>${u.speedUnit}</small>${sim.spec.jet?.mach && html`<small class="msl">Mach <span data-h="mach"></span></small>`}</div>
+      <div class="gauge height"><b data-h="height">0</b><small>${u.heightUnit} über Boden</small><small class="msl"><span data-h="msl"></span> ${u.heightUnit} ü. M.</small></div>
+      ${ROSE}
       ${pilot && html`<div class="horizon"><div class="ball" data-h="ball"></div><i></i></div>`}
       ${(pilot || glider) && html`<div class="panelbar"><span>Kurs <b data-h="course"></b>°</span><span>Steigen <b data-h="climb"></b> ${u.climbUnit}</span>
           <span>Höhe <b data-h="alt"></b> ${u.heightUnit}</span></div>`}
@@ -89,6 +96,10 @@ export class Hud {
     const ground = sim.field.heightAt(st.pos.x, st.pos.z), pilot = sim.mode === 'pilot';
     this.set('speed', String(u.speed(info.speed)));
     this.set('height', String(Math.max(0, u.height(st.pos.y + sim.spec.wheels[0].y - ground))));
+    this.set('mach', info.mach.toFixed(2).replace('.', ','));
+    this.set('msl', String(u.height(st.pos.y)));
+    this.set('heading', `${pad3(Math.round((a.heading * 180) / Math.PI + 360) % 360)}°`);
+    this.el.rose.setAttribute('transform', `rotate(${((-a.heading * 180) / Math.PI).toFixed(1)})`);
     if (this.shown && performance.now() > this.shown) {
       this.shown = 0;
       this.el.photo.replaceChildren();
@@ -125,23 +136,35 @@ export class Hud {
     const way = (r: Runway) => Math.hypot(r.spec.x - st.pos.x, r.spec.z - st.pos.z), runway = sim.field.runways.filter((r) => usable(r, sim.spec)).reduce((a, b) => (way(b) < way(a) ? b : a));
     const { run } = this, people = run?.rescue?.where.includes('waiting'), goal: { x: number; z: number } = run ? run.target() : runway.spec, dx = goal.x - st.pos.x, dz = goal.z - st.pos.z, far = Math.hypot(dx, dz);
     const led = !pilot && this.prefs.guide && !st.onGround && input.slow && runwayAhead(st, sim.field.runways.filter((r) => usable(r, sim.spec))), ring = run?.task.rings[run.next], tour = run?.tour, sight = tour ? tour.nearest(st.pos, run!.seconds) : -1;
-    const name = tour ? (tour.sights[sight]?.name ?? 'Alle Motive') : run?.rescue ? (people ? 'Person' : 'Landeplatz') : run?.drop ? 'Ziel' : ring ? `${ring.gate ? 'Tor' : 'Ring'} ${run!.next + 1}` : led ? `Landehilfe · ${led.spec.name}` : (run?.runway ?? runway).spec.name;
+    const name = tour ? (tour.sights[sight]?.name ?? 'Alle Motive') : run?.rescue ? (people ? 'Person' : 'Landeplatz') : run?.drop ? 'Ziel' : run?.refuel ? 'Tankkorb' : ring ? `${ring.gate ? 'Tor' : 'Ring'} ${run!.next + 1}` : led ? `Landehilfe · ${led.spec.name}` : (run?.runway ?? runway).spec.name;
     this.el.arrow.style.transform = `rotate(${Math.atan2(dx, -dz) - a.heading - Math.PI / 2}rad)`;
     const framed = !!tour && !run!.over && tour.look(st.pos, st.q, run!.seconds) !== null;
     this.el.target.parentElement!.classList.toggle('framed', framed);
     this.set('target', `${framed ? '📷 ' : ''}${name} · ${ring || ((run?.rescue || run?.drop || tour) && far < 1500) ? `${Math.round((far * (this.prefs.units === 'metric' ? 1 : 3.28084)) / (far < 60 ? 1 : 10)) * (far < 60 ? 1 : 10)} ${u.heightUnit}` : this.prefs.units === 'metric' ? `${(far / 1000).toFixed(1)} km` : `${(far / 1852).toFixed(1)} NM`}`);
+    if (run?.refuel) this.set('target', this.basket(run.refuel, u));
     // on the slope the way home does not matter yet
     this.el.target.parentElement!.classList.toggle('off', !!run?.soar);
     const low = st.gear !== undefined && st.gear < 0.95 && input.gearUp && !st.onGround && st.vel.y < -1 && sim.throttle < 0.6 && st.pos.y - ground < 150;
-    this.set('warn', st.crashed ? '' : this.now ? 'Jetzt springen!' : pilot && low ? 'Fahrwerk ausfahren!' : info.warning && pilot ? 'ABRISS – Nase runter, Gas geben!' : info.edge < EDGE_WARN && sim.turned > 300 ? 'Rand der Welt – bitte umkehren' : '');
+    this.set('warn', st.crashed ? '' : this.now ? 'Jetzt springen!' : pilot && low ? 'Fahrwerk ausfahren!' : info.warning && pilot ? 'ABRISS – Nase runter, Gas geben!' : info.edge < Math.max(EDGE_WARN, info.speed * 4) && sim.turned > 300 ? 'Rand der Welt – bitte umkehren' : '');
     this.set('msg', performance.now() < this.message.until ? this.message.text : '');
-    this.set('help', seconds < 22 || (st.onGround && !pilot) ? help(sim, input, this.prefs) + (input.jumpers && input.device !== 'touch' && !st.onGround ? ` · ${input.device === 'pad' && input.jumpButton ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Absprung` : '') + (tour && input.device !== 'touch' ? ` · ${input.device === 'pad' ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Foto` : '') : '');
+    if (run?.refuel && !pilot && !run.over && input.device !== 'touch') this.set('help', refuelHelp(input));
+    else this.set('help', seconds < 22 || (st.onGround && !pilot) ? help(sim, input, this.prefs) + (input.jumpers && input.device !== 'touch' && !st.onGround ? ` · ${input.device === 'pad' && input.jumpButton ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Absprung` : '') + (tour && input.device !== 'touch' ? ` · ${input.device === 'pad' ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Foto` : '') : '');
     if (this.el.rope) this.set('rope', st.flaps > 0.01 ? `Seil ${u.height(st.flaps * ROPE)} ${u.heightUnit}` : '');
     this.papi(sim, sim.spec.rotor ? null : run && !run.task.land && run.task.id !== 'approach' && !run.drop ? null : run?.runway ?? (far < 5000 ? runway : null));
     this.map.draw(st.pos.x, st.pos.z, a.heading, run);
   }
 
   private jumpers = (j: DropRun) => `${j.jumpers.length} von ${j.seats} gesprungen`;
+
+  /** Where the basket is, seen from the probe, and how fast it comes closer. */
+  private basket(r: RefuelRun, u: ReturnType<typeof units>) {
+    if (r.full) return 'Tank voll';
+    if (r.contact) return 'Verbunden';
+    const g = r.gap(), feet = this.prefs.units === 'metric' ? 1 : 3.28084, len = (m: number) => `${Math.round(Math.abs(m) * feet)} ${u.heightUnit}`;
+    if (g.far > 1000) return `Tankkorb · ${this.prefs.units === 'metric' ? `${(g.far / 1000).toFixed(1)} km` : `${(g.far / 1852).toFixed(1)} NM`}`;
+    const way = [Math.abs(g.up) > 0.8 && `${g.up < 0 ? '↑' : '↓'} ${len(g.up)}`, Math.abs(g.right) > 0.8 && `${g.right < 0 ? '→' : '←'} ${len(g.right)}`].filter(Boolean).join(' '), fast = u.speed(g.closing);
+    return `Tankkorb · ${g.ahead > 0 ? 'hinter dir' : len(g.ahead)}${way && ` · ${way}`} · ${fast > 0 ? '+' : fast < 0 ? '−' : ''}${Math.abs(fast)} ${u.speedUnit}`;
+  }
 
   /** e.g. «300 m» or «980 ft» */
   length(metres: number) {
@@ -156,13 +179,14 @@ export class Hud {
     const all = run.task.rings.length, n = run.splits.length;
     this.set('rings', all ? `${run.next} von ${all} ${run.task.pylons ? 'Toren' : 'Ringen'}${run.missed ? ` · ${run.missed} verfehlt` : ''}` : '');
     if (run.drop) this.set('rings', `${this.jumpers(run.drop)}${run.drop.jumpers.some((j) => j.phase === 'down') ? ` · ${run.drop.points} Punkte` : ''}`);
+    if (run.refuel) this.set('rings', `Tank ${Math.floor(run.refuel.fuel * 100)} %${run.refuel.lost ? ` · ${run.refuel.lost}-mal abgerissen` : ''}`);
     if (run.rescue) this.set('rings', `${run.rescue.aboard} von ${run.rescue.where.length} an Bord`);
     if (run.tour) this.set('rings', `${run.tour.taken.filter((t) => t !== null).length} von ${run.tour.taken.length} Motiven`);
     if (run.soar) {
       const { climb } = run.soar.plan;
       this.set('rings', climb !== undefined ? `noch ${Math.max(0, u.height(climb) - u.height(height))} ${u.heightUnit} bis ${u.height(climb)} ${u.heightUnit}` : `${scoreText(run.task, run.soar.points)} weit`);
     }
-    this.set('time', run.soar && !timed(run.task) ? clock(run.soar.left) : timed(run.task) ? clock(run.result?.ticks ?? run.time) : '');
+    this.set('time', run.soar && !timed(run.task) ? clock(run.soar.left) : timed(run.task) || run.refuel ? clock(run.result?.ticks ?? run.time) : '');
     const d = best && n && best.splits[n - 1] !== undefined && timed(run.task) ? (run.splits[n - 1] - best.splits[n - 1]) / 60 : null;
     this.set('delta', d === null ? '' : `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} s`);
     this.el.delta.className = d !== null && d <= 0 ? 'good' : 'late';
@@ -196,6 +220,12 @@ function help(sim: FlightSim, { device, slot }: FlightInput, prefs: Prefs) {
   }
   if (ground) return pad ? 'R2 Vollgas, dann Stick sanft ziehen · L1/R1 lenken' : 'R oder . halten für Gas, dann sanft ziehen (Pfeil ↓) · N/M lenken';
   return pad ? `Stick · R2/L2 Gas · L1/R1 Seitenruder${flaps}${gear} · ○ Bremse` : `Pfeile · R/F Gas · N/M Seitenruder${flaps}${gear} · Leertaste Bremse · , Kamera`;
+}
+
+/** Behind the tanker the sticks move the aircraft sideways and up and down. */
+function refuelHelp({ device, slot }: FlightInput) {
+  const pad = device === 'pad', left = slot.keys === 1 && !slot.allKeys;
+  return `${pad ? 'Linker Stick' : left ? 'WASD' : 'Pfeiltasten'}: zum Korb rücken · ${pad ? 'R2' : left ? 'Tabulator' : 'Enter'} näher heran · ${pad ? 'L2' : 'F'} zurückfallen`;
 }
 
 function gliderHelp({ state, mode }: FlightSim, pad: boolean, left: boolean) {

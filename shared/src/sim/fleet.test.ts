@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIRLINER, ATLAS, FLEET, HORNET, isBig, LIGHTNING, MRIYA, PC21, TIGER, TRAINER } from '../aircraft/index';
 import { NO_INPUT } from '../flight/assist';
-import { leverFor, thrust } from '../flight/model';
+import { leverFor, soundSpeed, thrust } from '../flight/model';
 import { attitude } from '../math';
 import { TaskBot } from '../tasks/bot';
 import { topSpeed, TaskRun } from '../tasks/run';
@@ -84,7 +84,7 @@ describe('aircraft that need a long runway', () => {
       const k = Math.floor(i / 50);
       sim.step({ ...NO_INPUT, roll: Math.sin(k * 12.9898), pitch: Math.sin(k * 78.233) - 0.2, yaw: Math.sin(k * 37.719), gas: Math.sin(k * 3.7), boost: k % 5 === 0, brake: k % 11 === 0 });
       const { pos, vel, crashed } = sim.state;
-      if (crashed || !Number.isFinite(pos.x + pos.y + vel.x) || pos.y < field.heightAt(pos.x, pos.z) - 1 || Math.hypot(vel.x, vel.y, vel.z) > 340) throw new Error(`${i} ${JSON.stringify(sim.state)}`);
+      if (crashed || !Number.isFinite(pos.x + pos.y + vel.x) || pos.y < field.heightAt(pos.x, pos.z) - 1 || Math.hypot(vel.x, vel.y, vel.z) > (s.jet?.mach ? 560 : 340)) throw new Error(`${i} ${JSON.stringify(sim.state)}`);
     }
   });
 });
@@ -97,8 +97,33 @@ describe('jet engines and wheels', () => {
   });
 
   it('nobody gets faster than the terrain can be loaded', () => {
-    for (const s of FLEET) expect(topSpeed(s)).toBeLessThan(290);
-    expect(topSpeed(HORNET)).toBeGreaterThan(250);
+    for (const s of FLEET) for (const h of [500, 4000, 12000]) expect(topSpeed(s, h)).toBeLessThan(s.jet?.mach ? 540 : 310);
+  });
+
+  it('the F/A-18 and the F-35A reach the speeds of the real ones, but only with the afterburner', () => {
+    const mach = (s: typeof HORNET, h: number) => topSpeed(s, h) / soundSpeed(h);
+    for (const s of [HORNET, LIGHTNING]) {
+      expect(topSpeed(s, 0) * 3.6).toBeGreaterThan(1260);
+      expect(topSpeed(s, 0) * 3.6).toBeLessThan(1330);
+      const dry = { ...s, jet: { ...s.jet!, full: s.jet!.dry } };
+      expect(mach(dry, 1000)).toBeGreaterThan(0.9);
+      expect(mach(dry, 1000)).toBeLessThan(1);
+    }
+    expect(topSpeed(HORNET, 12000) * 3.6).toBeGreaterThan(1870);
+    expect(topSpeed(HORNET, 12000) * 3.6).toBeLessThan(1950);
+    expect(mach(LIGHTNING, 12000)).toBeGreaterThan(1.56);
+    expect(mach(LIGHTNING, 12000)).toBeLessThan(1.64);
+    expect(mach(TIGER, 800)).toBeLessThan(1);
+  });
+
+  it('«Einfach» gets through the sound barrier in level flight, soon enough', () => {
+    for (const s of [HORNET, LIGHTNING]) {
+      const sim = new FlightSim(s, 'easy', { x: 0, y: 2500, z: -40000, heading: Math.PI }, field, on('emmen'));
+      let t = 0;
+      while (sim.info().mach < 1 && t < 120 * 60) (sim.step({ ...NO_INPUT, boost: true }), t++);
+      expect(t / 60, s.id).toBeLessThan(75);
+      expect(sim.state.pos.y).toBeGreaterThan(2300);
+    }
   });
 
   it('«Pilot»: landing with the wheels in ends on the belly', () => {

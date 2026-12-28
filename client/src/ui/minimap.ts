@@ -79,6 +79,24 @@ export class MiniMap {
       g.fill();
       g.stroke();
     });
+    if (run?.refuel) {
+      // the oval of the tanker and where it is now
+      const { oval, now } = run.refuel, { round } = oval, p = oval.pose(now).pos;
+      g.strokeStyle = 'rgba(255,255,255,0.65)';
+      g.lineWidth = 2;
+      g.beginPath();
+      for (let i = 0; i <= 60; i++) {
+        const o = oval.pose((i / 60) * round).pos;
+        g.lineTo(...at(o.x, o.z));
+      }
+      g.stroke();
+      g.fillStyle = '#ffc21a';
+      g.strokeStyle = '#12305f';
+      g.beginPath();
+      g.arc(...at(p.x, p.z), 7, 0, 7);
+      g.fill();
+      g.stroke();
+    }
     if (run?.rescue) {
       const { rescue } = run, { pad, people } = rescue.plan;
       for (const [p, colour] of [[pad, '#fff'], ...people.flatMap((p, i) => (rescue.where[i] === 'waiting' ? [[p, '#ffc21a'] as const] : []))] as const) {

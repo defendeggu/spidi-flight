@@ -72,6 +72,7 @@ export const BADGES: readonly Badge[] = [
   { id: 'photos', name: 'Fotoalbum', info: 'Alle drei Rundflüge fotografieren', earned: (l) => starred(l, TOURS, 1) === TOURS.length },
   { id: 'pylons', name: 'Pylonenjäger', info: 'Das Air Race in Emmen fertig fliegen', earned: (l) => starred(l, ['pylons'], 1) === 1 },
   { id: 'drops', name: 'Absetzer', info: 'Beide Absprünge schaffen', earned: (l) => starred(l, ['drop-buttwil', 'drop-emmen'], 1) === 2 },
+  { id: 'refuel', name: 'Vollgetankt', info: 'In der Luft hinter der A400M tanken', earned: (l) => starred(l, ['refuel'], 1) === 1 },
   { id: 'racer', name: 'Wettflieger', info: 'Fünf Rennen beenden', earned: (l) => l.races >= 5 },
 ];
 export const badgesOf = (l: Logbook) => BADGES.filter((b) => b.earned(l));

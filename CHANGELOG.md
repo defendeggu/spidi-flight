@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0 – 28.12.2026
+
+- Neue Aufgabe «Luftbetankung» für F/A-18 und F-35A: Eine A400M fliegt auf 2000 m ein grosses Oval über dem Seetal und zieht am rechten Flügel einen Schlauch mit Fangkorb nach. Von hinten heranfliegen, den Tankstutzen in den Korb schieben und dahinter bleiben, bis der Tank voll ist, auch durch die Kurve
+- «Einfach» passt das Tempo dem Tanker an und hilft auf den letzten Metern, bei «Pilot» fliegst du alles selbst. Wer dort den Tanker berührt, stürzt ab
+- Anzeige für Tank, Abstand, Höhe, Seite und Annäherung zum Korb, der Tanker mit seinem Oval auf der Karte
+- Bis zu 100 Punkte und drei Sterne, Rangliste und neues Abzeichen «Vollgetankt»
+- F/A-18 und F-35A fliegen so schnell wie die echten: in Bodennähe rund 1300 km/h (Mach 1,06), auf 12 000 m die F/A-18 bis 1900 km/h (Mach 1,8) und die F-35A bis 1700 km/h (Mach 1,6). Für den Überschall braucht es in Bodennähe den Nachbrenner
+- Schallmauer: Nebelkegel um das Flugzeug, ein Ring, der nach hinten läuft, Doppelknall und ein Ruck im Bild (nicht mit «ruhige Kamera»). Unter dem Tempo steht die Mach-Zahl
+- Die Physik hat sich geändert: Geister aus früheren Versionen lassen sich nicht mehr herausfordern, die Einträge der Rangliste bleiben
+- Kompassrose unter der Karte, und unter der Höhe über Boden steht klein die Höhe über Meer
+
 ## 1.5.0 – 28.12.2026
 
 - Drei neue Flugzeuge, nach Risszeichnungen und Fotos gebaut: F-5E Tiger in den Farben der Patrouille Suisse, F-35A mit den Hoheitszeichen der Schweizer Luftwaffe und die An-225, das grösste Flugzeug der Welt

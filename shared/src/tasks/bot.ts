@@ -26,6 +26,7 @@ export class TaskBot {
     const { run } = this, { sim, task } = run, { state: st, spec } = sim, easy = sim.mode === 'easy', ring = task.rings[run.next];
     if (task.tour) this.tour();
     else if (task.drop) this.jump();
+    else if (task.refuel) this.refuel();
     else if (task.soar) this.sail();
     else if (isHeli(spec)) this.hover(spec, ring);
     else if (task.start === 'runway' && this.circuit.phase === 'takeoff') {
@@ -78,6 +79,13 @@ export class TaskBot {
     this.fly(clamp((run.runway.surface(0) + 850 - pos.y) * 0.002, -0.1, 0.1), this.away ? Math.atan2(vel.x, -vel.z) : Math.atan2(dx, -dz), { drop: d < 110 });
   }
   private away = false;
+
+  /** Behind the tanker and into the basket; with «Einfach» by the sticks alone. */
+  private refuel() {
+    const { sim, refuel } = this.run, { state: st, spec } = sim, to = refuel!.lead(null), g = refuel!.gap(), climb = to?.climb ?? 0, bank = to?.bank ?? 0;
+    if (sim.mode === 'pilot') return sim.fly({ ...follow(st, spec, sim.env, { climb, bank, speed: to?.speed ?? 125, flaps: 0 }), brake: !!to && Math.hypot(st.vel.x, st.vel.z) > to.speed + 8 });
+    sim.step({ ...NO_INPUT, ...(g.far > 250 ? stick(spec, climb, bank) : { roll: clamp(-g.right * 0.04, -1, 1), pitch: clamp(-g.up * 0.05, -1, 1) }) });
+  }
 
   /** Glider with «Einfach»: to and fro along the north side of the Pilatus, or straight away over the lowlands. */
   private back = false;

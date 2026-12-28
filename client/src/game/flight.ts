@@ -7,8 +7,10 @@ import type { TouchControls } from '../input/touch';
 import { createModel, type Model } from '../render/model';
 import { dropTag, nameTag } from '../render/nameTag';
 import { DropView } from '../render/dropView';
+import { RefuelView } from '../render/refuelView';
 import { RescueView } from '../render/rescueView';
 import { RingView } from '../render/ringView';
+import { SonicView } from '../render/sonicView';
 import { TowView } from '../render/towView';
 import type { World } from '../render/world';
 import { snapshot } from '../renderer';
@@ -128,6 +130,10 @@ export class Flight {
   private rings: RingView | null = null;
   private rescue: RescueView | null = null;
   private tow: TowView | null = null;
+  private sonic: SonicView | null = null;
+  /** faster than sound */
+  private beyond = false;
+  private tanker: RefuelView | null = null;
   /** parachutists: of the task, or for fun */
   private jump: DropRun | null = null;
   private jumpView: DropView | null = null;
@@ -166,6 +172,7 @@ export class Flight {
     if (this.input.jumpButton) o.touch?.rename('Absprung');
     this.input.gearUp = this.sim.state.gear === 0;
     if (spec.glider) this.tow = new TowView(world.scene, (x, z) => field.heightAt(x, z));
+    if (spec.jet?.mach) this.sonic = new SonicView(world.scene, spec);
     this.model = createModel(spec, player?.livery ?? o.livery);
     this.camera = new FlightCamera(this.view, spec, field);
     this.dust = new Dust(world.scene);
@@ -196,6 +203,8 @@ export class Flight {
     }
     this.rescue?.dispose();
     this.rescue = sim.spec.rotor ? new RescueView(world.scene, sim.field, this.run?.rescue ?? null) : null;
+    const refuel = this.run?.refuel;
+    if (refuel) this.tanker ? this.tanker.renew(refuel) : (this.tanker = new RefuelView(world.scene, refuel, sim.spec));
     this.jumpView?.dispose();
     this.jump = this.run ? this.run.drop : sim.spec.jumpers ? new DropRun(null, sim.spec.jumpers) : null;
     this.jumpView = this.jump && new DropView(world.scene, sim, this.jump);
@@ -242,6 +251,7 @@ export class Flight {
     if (this.rings) this.rings.group.visible = own;
     if (this.jumpView && this.task) this.jumpView.group.visible = own;
     if (this.tag) this.tag.visible = !own;
+    if (this.tanker) this.tanker.halo.visible = own && this.tanker.guide;
   }
 
   restart() {
@@ -252,6 +262,8 @@ export class Flight {
     this.down = 0;
     this.airborne = false;
     this.rescue?.reset();
+    this.sonic?.reset();
+    this.beyond = false;
     if (this.task || this.jump) this.hud = this.begin();
   }
 
@@ -305,13 +317,28 @@ export class Flight {
     if (!this.paused) this.model.animate(state, sim.controls, dt);
     this.rescue?.update(this.pos, this.quat, state.crashed ? 0 : (prev.flaps + (state.flaps - prev.flaps) * t) * ROPE, this.paused ? 0 : dt);
     this.tow?.update(this.pos, this.quat, state, this.paused ? 0 : dt);
+    this.tanker?.update(this.pos, this.quat, state.crashed, t, this.paused ? 0 : dt, this.time);
     this.dust.update(this.paused ? 0 : dt);
     this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.cam, input.look, this.prefs.calm, dt, sim.spec.rotor ? state.flaps * ROPE : this.jumpView?.below ? 3 : 0);
+    this.rattle(dt);
     this.hud.now = (this.jumpView?.off ?? Infinity) < DROP_FULL * 2.5;
     this.hud.update(sim, input, this.time, this.cam === 'cockpit' && !state.crashed);
     if (this.paused || !ready) audio.quiet();
     else audio.flight(sim, this.cam !== 'chase', this.player?.nr, this.player?.count);
     this.debug?.update(sim, dt);
+  }
+
+  /** Mist and jolts near the speed of sound. */
+  private rattle(dt: number) {
+    const { sonic, sim, view, time } = this;
+    if (!sonic) return;
+    if (sim.state.crashed) return sonic.hide();
+    sonic.update(this.pos, this.quat, sim.info().mach, this.paused ? 0 : dt);
+    if (!sonic.shake || this.prefs.calm || this.paused) return;
+    const a = sonic.shake * 0.018;
+    view.rotateX(Math.sin(time * 61) * a);
+    view.rotateY(Math.sin(time * 47 + 1) * a);
+    view.rotateZ(Math.sin(time * 38 + 2) * a);
   }
 
   /** Takes a picture of what lies ahead, if it is one of the sights. */
@@ -370,6 +397,15 @@ export class Flight {
         this.calls.crash({ cause: st.cause ?? 'ground', seconds: sim.flown.ticks * TICK, metres: sim.flown.metres });
       }
       return;
+    }
+    if (this.sonic) {
+      const { mach } = sim.info();
+      if (!this.beyond && mach >= 1) {
+        this.beyond = true;
+        this.sonic.bang();
+        audio.boom();
+        this.hud.say('Schallmauer durchbrochen!', 3);
+      } else if (mach < 0.96) this.beyond = false;
     }
     if (this.wasTow && !st.tow) {
       audio.release();
@@ -457,7 +493,18 @@ export class Flight {
     else if (e === 'miss') {
       audio.miss();
       this.hud.say(run.task.kind === 'rings' ? 'Verfehlt: 5 Sekunden dazu' : 'Verfehlt', 1.5);
-    } else if (e === 'hook') {
+    } else if (e === 'contact') {
+      audio.ring(2);
+      this.hud.say('Kontakt! Ruhig dahinter bleiben, der Tank füllt sich', 4);
+    } else if (e === 'lost') {
+      audio.miss();
+      this.hud.say('Abgerissen! Zurückfallen und nochmals', 3);
+    } else if (e === 'fast') {
+      audio.miss();
+      this.hud.say('Zu schnell für den Korb! Zurückfallen und nochmals', 3);
+    } else if (e === 'past') this.hud.say('Knapp daneben! Hinter den Korb zurückfallen', 3);
+    else if (e === 'near') this.hud.say('Zu nah am Tanker!', 2);
+    else if (e === 'hook') {
       audio.ring(1);
       this.hud.say('Angehängt! Loslassen, die Winde zieht das Seil ein', 3);
     } else if (e === 'aboard') {
@@ -473,7 +520,7 @@ export class Flight {
     const { task, soar } = run, result = run.result!;
     this.solved(task, result);
     audio.done(result.stars);
-    this.hud.say(run.drop ? `Alle gelandet: ${result.points} Punkte` : run.rescue ? 'Alle in Sicherheit!' : run.tour ? 'Alle Motive im Kasten!' : soar?.plan.climb ? 'Höhe erreicht!' : soar ? `${scoreText(task, result.points)} weit gekommen` : task.land ? 'Gelandet' : 'Geschafft!', 3);
+    this.hud.say(run.refuel ? 'Vollgetankt! Gut gemacht' : run.drop ? `Alle gelandet: ${result.points} Punkte` : run.rescue ? 'Alle in Sicherheit!' : run.tour ? 'Alle Motive im Kasten!' : soar?.plan.climb ? 'Höhe erreicht!' : soar ? `${scoreText(task, result.points)} weit gekommen` : task.land ? 'Gelandet' : 'Geschafft!', 3);
     this.outcome = { task, result, before: this.best, record: this.results?.add(run, result) ?? false, shots: this.shots };
   }
 
@@ -482,6 +529,8 @@ export class Flight {
     this.rings?.dispose();
     this.rescue?.dispose();
     this.tow?.dispose();
+    this.tanker?.dispose();
+    this.sonic?.dispose();
     this.jumpView?.dispose();
     this.input.dispose();
     if (this.tag) dropTag(this.tag);

@@ -45,10 +45,10 @@ const VOLUMES: [number, string][] = [[0, 'Aus'], [0.3, 'Leise'], [0.6, 'Normal']
 const CAUSES: Record<CrashCause, string> = {
   ground: 'Du bist in den Boden geflogen.', water: 'Du bist im Wasser gelandet.', hard: 'Die Landung war zu hart.',
   trees: 'Die Bäume waren höher als du.', house: 'Da stand ein Haus im Weg.', tower: 'Der Sendeturm stand im Weg.',
-  gear: 'Das Fahrwerk war noch eingezogen.',
+  gear: 'Das Fahrwerk war noch eingezogen.', tanker: 'Du bist mit dem Tankflugzeug zusammengestossen.',
 };
 
-const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe und Air Race'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter'], ['soar', 'Segelflug'], ['tour', 'Rundflug mit Fotos'], ['drop', 'Fallschirmspringer']];
+const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe und Air Race'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter'], ['soar', 'Segelflug'], ['tour', 'Rundflug mit Fotos'], ['drop', 'Fallschirmspringer'], ['refuel', 'Luftbetankung']];
 const PARTS: [LandingPart, string, number][] = [['sink', 'Sinkrate', 40], ['centre', 'Mittellinie', 20], ['point', 'Aufsetzpunkt', 20], ['straight', 'Schräglage und Schieben', 10], ['bounces', 'Hüpfer', 10]];
 const stars = (n: number) => html`<span class="stars">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
 
@@ -248,7 +248,7 @@ export class App {
     this.ui.classList.add('dim');
     this.show('result', html`<div class="menu"><div class="panel over"><h2>${praise}</h2><div class="result-stars">${stars(r.stars)}</div>
       <p><b>${task.name}</b>${o.record && before ? ' · neue Bestleistung' : ''}</p>
-      ${r.landing ? this.landing(r.landing) : task.drop ? this.jumps(o) : task.rescue ? html`<p class="hint">Alle in Sicherheit · Zeit ${clock(r.ticks)}</p>` : o.shots.length ? html`<div class="album">${o.shots.map(polaroid)}</div>` : task.soar ? html`<p class="hint">${task.soar.climb ? `Höhe erreicht · Zeit ${clock(r.ticks)}` : `${scoreText(task, r.points)} weit gekommen`}</p>`
+      ${r.landing ? this.landing(r.landing) : task.drop ? this.jumps(o) : task.refuel ? this.filled(o) : task.rescue ? html`<p class="hint">Alle in Sicherheit · Zeit ${clock(r.ticks)}</p>` : o.shots.length ? html`<div class="album">${o.shots.map(polaroid)}</div>` : task.soar ? html`<p class="hint">${task.soar.climb ? `Höhe erreicht · Zeit ${clock(r.ticks)}` : `${scoreText(task, r.points)} weit gekommen`}</p>`
         : html`<p class="hint">${r.missed ? `${r.missed} ${task.pylons ? 'Tore' : 'Ringe'} verfehlt` : task.pylons ? 'Alle Tore getroffen' : 'Alle Ringe getroffen'}${r.pylons ? ` · ${r.pylons} Pylonen berührt` : ''}${task.kind === 'rings' ? ` · Zeit ${clock(r.ticks)}` : ''}</p>`}
       ${timed(task) && before && html`<p class="hint">${this.rival ? this.rival.name : 'Bisher'} ${clock(before.ticks)}</p>`}
       ${ranked(task) && html`<p class="hint" id="rank"></p>`}
@@ -269,6 +269,11 @@ export class App {
     const text: Record<LandingPart, string> = { sink: `${u.climb(v.sink)} ${u.climbUnit}`, centre: len(v.centre), point: len(v.point), straight: `${Math.round((v.straight * 180) / Math.PI)}°`, bounces: String(v.bounces) };
     return html`<table class="score">${PARTS.map(([k, name, max]) => html`<tr><td>${name}</td><td>${text[k]}</td><td>${Math.round(l.points[k])} / ${max}</td></tr>`)}
       <tr class="sum"><td>Total</td><td></td><td>${l.total} / 100</td></tr></table>${!l.onRunway && html`<p class="hint">Neben der Piste zählt die Landung nicht.</p>`}`;
+  }
+
+  private filled(o: Outcome) {
+    const lost = this.flights[0]?.run?.refuel?.lost ?? 0;
+    return html`<p class="hint">Vollgetankt in ${clock(o.result.ticks)} · ${lost ? `${lost}-mal abgerissen` : 'nie abgerissen'} · ${o.result.points} Punkte</p>`;
   }
 
   private jumps(o: Outcome) {

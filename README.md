@@ -1,6 +1,6 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-1.5.0-ffcc00)
+![Version](https://img.shields.io/badge/version-1.6.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
@@ -58,10 +58,11 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 - **Rettungseinsätze**: Mit dem Helikopter holst du Wanderer am Lindenberg und am Pilatus ab, mit der Winde oder durch Landen daneben.
 - **Segelflug**: Schleppstart in Buttwil, Steigen im Hangaufwind am Pilatus oder möglichst weit gleiten.
 - **Fallschirmspringer**: aus PC-6 oder A400M abspringen lassen, möglichst nahe beim Ziel. Der Wind trägt sie mit.
+- **Luftbetankung**: Mit F/A-18 oder F-35A hinter die A400M fliegen, den Tankstutzen in den Korb schieben und volltanken.
 - **Rundflug**: Kapellbrücke, Schlösser im Seetal oder die Gipfel am See suchen und fotografieren, ohne Zeitdruck.
 - **Zu zweit**: Rennen oder freier Flug im geteilten Bildschirm, jeder mit eigenem Flugzeug und eigener Steuerung.
 - **Im Netzwerk**: bis zu acht Flugzeuge im Heimnetz, ein oder zwei Spieler pro Gerät, als Rennen oder zum gemeinsamen Fliegen.
-- **Rangliste**: für Parcours, Air Race, Landungen, Rettungen, Absprünge und Segelflug, pro Flugzeug und Steuerung. Der Server fliegt jedes Ergebnis nach, bevor es zählt.
+- **Rangliste**: für Parcours, Air Race, Landungen, Rettungen, Absprünge, Luftbetankung und Segelflug, pro Flugzeug und Steuerung. Der Server fliegt jedes Ergebnis nach, bevor es zählt.
   Die Besten kannst du mit ihrem Geist herausfordern.
 - **Profile**: Lackierungen, Abzeichen und Flugbuch für jeden Spieler.
 - **Freier Flug**: am Morgen, Mittag oder Abend, aus der Luft oder ab Piste, bei schönem Wetter, Nordwestwind, Föhn oder Hochnebel.
@@ -78,8 +79,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | PC-21 | Trainer der Schweizer Luftwaffe, bis 620 km/h, Einziehfahrwerk; ab 850 m Piste |
 | Verkehrsflugzeug | Jet mit 150 Plätzen aus Spidi Race, schwer und träge; ab Emmen und Buochs |
 | F-5E Tiger | Jet der Patrouille Suisse, klein, leicht und wendig, mit Nachbrenner bis 950 km/h; ab Emmen und Buochs |
-| F/A-18 | Jet der Schweizer Luftwaffe ohne Waffen, mit Nachbrenner bis 1000 km/h; ab Emmen und Buochs |
-| F-35A | neuer Jet der Schweizer Luftwaffe ohne Waffen, ein Triebwerk mit gewaltigem Schub; ab Emmen und Buochs |
+| F/A-18 | Jet der Schweizer Luftwaffe ohne Waffen, mit Nachbrenner durch die Schallmauer, auf 12 000 m bis 1900 km/h; ab Emmen und Buochs |
+| F-35A | neuer Jet der Schweizer Luftwaffe ohne Waffen, ein Triebwerk mit gewaltigem Schub, auf 12 000 m bis 1700 km/h; ab Emmen und Buochs |
 | A400M | Transporter der deutschen Luftwaffe mit vier Propellern und Fallschirmspringern; ab Emmen und Buochs |
 | An-225 | das grösste Flugzeug der Welt: sechs Triebwerke, 32 Räder, 88 m Spannweite; nur ab Emmen |
 | Rettungshelikopter | schwebt, dreht auf der Stelle und hat eine Winde |
@@ -88,6 +89,10 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | Kunstflugzeug | Fallschirmspringer |
 | --- | --- |
 | ![Kunstflugzeug](docs/kunstflugzeug.jpg) | ![Absprung über Buttwil](docs/absprung.jpg) |
+
+**Luftbetankung** hinter der A400M über dem Seetal
+
+![F/A-18 am Fangkorb der A400M](docs/luftbetankung.jpg)
 
 ## Steuerung
 

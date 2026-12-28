@@ -47,7 +47,7 @@ describe('replay of a flight', () => {
     for (let i = 0; i < 480; i++) run.sim.step({ ...NO_INPUT, roll: Math.sin(i / 50) * 0.3, pitch: 0.12 + Math.sin(i / 70) * 0.1, yaw: Math.sin(i / 90) * 0.2, gas: i < 60 ? 1 : 0 });
     expect(run.sim.state.crashed).toBe(false);
     h.update(JSON.stringify(place(run)));
-    expect(`${PHYSICS} ${h.digest('hex').slice(0, 16)}`).toBe('2 d11f44c9fca8eb1a');
+    expect(`${PHYSICS} ${h.digest('hex').slice(0, 16)}`).toBe('3 d11f44c9fca8eb1a');
   });
 
   it('a made-up result does not come out of the flight', () => {

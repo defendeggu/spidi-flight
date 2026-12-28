@@ -36,7 +36,7 @@ export function follow(st: FlightState, s: AircraftSpec, env: Env, aim: Aim): Co
   if (isBig(s) && st.pos.y + s.wheels[0].y - env.field.heightAt(st.pos.x, st.pos.z) < 6) pitch = Math.min(pitch, (TAIL - attitude(st.q).pitch) * 1.5);
 
   const cl = clamp((load * s.mass * G) / q, 0, clMaxAt(s, st.flaps));
-  const drag = q * (s.gearDrag === undefined ? dragCoefficient(s, cl, target, st.flaps) : dragCoefficient(s, cl, target, st.flaps) + waveDrag(s, v) + s.gearDrag * (st.gear ?? 0)) + s.mass * G * Math.sin(aim.climb);
+  const drag = q * (s.gearDrag === undefined ? dragCoefficient(s, cl, target, st.flaps) : dragCoefficient(s, cl, target, st.flaps) + waveDrag(s, v, st.pos.y) + s.gearDrag * (st.gear ?? 0)) + s.mass * G * Math.sin(aim.climb);
   return {
     roll: clamp((T.easyBankGain * (aim.bank - bank)) / s.rollRate, -1, 1),
     pitch: clamp(pitch / s.pitchRate, -1, 1),
@@ -123,8 +123,16 @@ export function runwayAhead(st: FlightState, runways: readonly Runway[]) {
 
 export const assistLimits = (s: AircraftSpec) => ({ bank: s.easyBank ?? T.easyBank, climb: T.easyClimb });
 
+/** Help behind another aircraft: its speed, and the closer (`near` 0..1), the more also climb and bank. */
+export interface Lead {
+  near: number;
+  climb: number;
+  bank: number;
+  speed: number;
+}
+
 /** «Einfach»: the sticks set bank and climb, everything else is automatic. */
-export function assist(st: FlightState, s: AircraftSpec, env: Env, input: PlayerInput): Controls {
+export function assist(st: FlightState, s: AircraftSpec, env: Env, input: PlayerInput, lead: Lead | null = null): Controls {
   if (isHeli(s)) return assistHeli(st, s, env, input);
   const { speed } = airData(st, env.wind), vs = stallSpeed(s, density(st.pos.y)), { field } = env;
   const byHand = input.manual ? input.flaps / 2 : null;
@@ -178,6 +186,10 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
   const bank = clamp(stick, -1, 1) * assistLimits(s).bank * clamp(height / 25, 0.12, 1);
   const cruise = vs * (T.easyCruise + (T.easySlow - T.easyCruise) * slow);
   const c = follow(st, s, env, { climb, bank, speed: cruise, flaps: byHand ?? (slow > 0.3 ? (height < 150 ? 1 : 0.5) : speed < vs * 1.35 ? 0.5 : 0), boost: fast });
+  if (lead) {
+    const mix = (own: number, led: number) => own + (led - own) * lead.near;
+    return { ...follow(st, s, env, { climb: mix(climb, lead.climb), bank: mix(bank, lead.bank), speed: lead.speed, flaps: 0 }), brake: speed > lead.speed + 8 };
+  }
   if (landing && height < 4) c.throttle = 0;
   c.brake = slow > 0.3 && speed > vs * (free ? T.easySlow : 1.6);
   if (s.glider) {
