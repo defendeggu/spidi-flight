@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0 – 28.12.2026
+
+- Neues Flugzeug: DHC-2 Beaver, nach Risszeichnung und Fotos gebaut, mit Sternmotor und Schwimmern. Sie startet und landet auf jedem See und dank Rädern in den Schwimmern auch auf Pisten
+- «Einfach» fährt die Räder selbst aus und ein. Bei «Pilot» die Taste `H` (links `T`, am Gamepad L3): auf dem Wasser müssen sie eingezogen sein, sonst endet der Flug, auf der Piste ausgefahren. Vor dem Aufsetzen warnt die Anzeige
+- Neuer Startplatz «Auf dem Hallwilersee» für die Beaver
+- Gischt und Kielwasser hinter den Schwimmern, Platschen beim Aufsetzen
+
 ## 1.6.0 – 28.12.2026
 
 - Neue Aufgabe «Luftbetankung» für F/A-18 und F-35A: Eine A400M fliegt auf 2000 m ein grosses Oval über dem Seetal und zieht am rechten Flügel einen Schlauch mit Fangkorb nach. Von hinten heranfliegen, den Tankstutzen in den Korb schieben und dahinter bleiben, bis der Tank voll ist, auch durch die Kurve

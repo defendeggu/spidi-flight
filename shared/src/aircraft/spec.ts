@@ -71,6 +71,8 @@ export interface AircraftSpec {
   glider?: boolean;
   /** ground contact points of the wheels, the free one (nose or tail) last */
   wheels: [Vec3, Vec3, Vec3];
+  /** a seaplane with wheels in its floats: points under the keels, the ones that carry most first; the wheels stand lower */
+  floats?: Vec3[];
   /** points of the body that must not touch the ground */
   hull: Vec3[];
 }

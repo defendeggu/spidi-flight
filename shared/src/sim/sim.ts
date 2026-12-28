@@ -1,7 +1,7 @@
 import { isBig, span, type AircraftSpec } from '../aircraft/spec';
 import { assist, type Lead, type PlayerInput } from '../flight/assist';
 import { hoverPower, isHeli } from '../flight/heli';
-import { airData, density, soundSpeed, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
+import { airData, density, floatHeight, soundSpeed, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
 import { TUNING as T } from '../flight/tuning';
 import { airAt } from '../flight/weather';
 import { clamp, copy3, quatFromAttitude, rotate, vec3, type Vec3 } from '../math';
@@ -11,8 +11,8 @@ import type { Runway } from '../terrain/runway';
 
 /** «Einfach» or «Pilot» (concept 3.2) */
 export type FlightMode = 'easy' | 'pilot';
-/** over the lake, on the runway, or anywhere in the air */
-export type StartPlace = 'air' | 'runway' | (Vec3 & { heading: number });
+/** over the lake, on the runway, on the lake (seaplanes), or anywhere in the air */
+export type StartPlace = 'air' | 'runway' | 'water' | (Vec3 & { heading: number });
 
 /** inside this distance to the edge of the world the game warns, at TURN it turns the aircraft round */
 export const EDGE_WARN = 700;
@@ -33,8 +33,13 @@ export function startPlace(place: StartPlace, nr = 0) {
 /** `nr`: place of the player in a group, 0 = first */
 export function startState(s: AircraftSpec, place: StartPlace, field: HeightField, runway: Runway, nr = 0): FlightState {
   const base = { rate: vec3(), flaps: 0, crashed: false, touchdown: -1, airTicks: 0, ...(s.gearDrag !== undefined && { gear: place === 'runway' ? 1 : 0 }) };
+  if (place === 'water' && s.floats) {
+    // the northern part of the Hallwilersee, looking along it
+    const heading = 2.918, { x, z } = startPlace({ x: -3670, y: 0, z: -19212, heading }, nr);
+    return { ...base, pos: vec3(x, field.heightAt(x, z) + floatHeight(s), z), vel: vec3(), q: quatFromAttitude(heading), power: 0, onGround: true };
+  }
   if (place !== 'runway') {
-    const { x, y, z, heading } = startPlace(place, nr), v = !isHeli(s) ? stallSpeed(s, density(y)) * T.easyCruise : place === 'air' ? 30 : 0;
+    const { x, y, z, heading } = startPlace(place === 'water' ? 'air' : place, nr), v = !isHeli(s) ? stallSpeed(s, density(y)) * T.easyCruise : place === 'air' ? 30 : 0;
     return { ...base, pos: vec3(x, y, z), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: isHeli(s) ? hoverPower(s, y) : 0.5, onGround: false };
   }
   const from = runway.pad ? 26 * nr : -runway.spec.length / 2 + (isBig(s) ? Math.max(45, span(s) * 0.7) : 25) + (isBig(s) ? Math.max(60, span(s) * 1.1) : 24) * nr, p = runway.world(from), ahead = runway.world(from + 10);
@@ -75,7 +80,7 @@ export class FlightSim {
   restart() {
     this.state = startState(this.spec, this.place, this.field, this.runway, this.nr);
     this.prev = this.copy();
-    this.throttle = this.place === 'runway' ? 0 : isHeli(this.spec) ? hoverPower(this.spec, this.state.pos.y) : 0.6;
+    this.throttle = this.place === 'runway' || (this.place === 'water' && this.spec.floats) ? 0 : isHeli(this.spec) ? hoverPower(this.spec, this.state.pos.y) : 0.6;
     this.turned = 1e9;
     this.log = [];
     this.flown = { ticks: 0, metres: 0 };

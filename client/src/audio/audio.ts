@@ -237,6 +237,12 @@ class Audio {
     this.burst('bandpass', 1400, 700, 0.25, 0.15);
   }
 
+  /** Floats on the water. */
+  splash(sink: number) {
+    this.burst('bandpass', 1500, 380, 0.9, Math.min(1.1, 0.45 + sink * 0.25));
+    this.burst('lowpass', 320, 90, 0.3, Math.min(0.8, 0.2 + sink * 0.2));
+  }
+
   /** Through the sound barrier: two bangs close together and a long rumble. */
   boom() {
     this.burst('lowpass', 500, 45, 0.5, 1.6);

@@ -216,6 +216,113 @@ export const LOOKS: Record<string, Look> = {
     },
   },
 
+  // after the three-view drawing of a DHC-2, floats after photos
+  beaver: {
+    shell: {
+      ends: [0.1, 0.03], frame: '#2c2f34', inside: '#565a60',
+      body: [
+        S(-2.2, 0.47, 0.47, -0.47, { n: 2 }), S(-2.08, 0.57, 0.57, -0.57, { n: 2 }), S(-1.75, 0.615, 0.615, -0.62, { n: 2.05 }), S(-1.3, 0.6, 0.6, -0.64, { n: 2.3 }), S(-1.1, 0.61, 0.64, -0.66, { n: 2.9, nb: 3.2 }), S(-0.84, 0.625, 0.84, -0.67, { n: 3.2, nb: 4, mid: 0.5, roof: 0.82 }), S(-0.55, 0.63, 1.04, -0.67, { n: 4.2, nb: 4.5, mid: 0.5, roof: 0.86 }),
+        S(1.1, 0.63, 1.02, -0.67, { n: 4.6, mid: 0.5, roof: 0.88 }), S(1.7, 0.57, 0.93, -0.6, { n: 4, mid: 0.5, roof: 0.88 }), S(3, 0.42, 0.77, -0.43, { n: 3.4 }), S(4.6, 0.24, 0.58, -0.22, { n: 3 }), S(6.37, 0.07, 0.4, 0, { n: 2.6 }), S(6.55, 0.04, 0.34, 0.08),
+      ],
+      glass: [
+        { pts: [[-1.12, 0.66], [-1.12, 1.2], [-0.6, 1.2], [-0.52, 0.94], [-0.72, 0.62], [-0.9, 0.6]], r: 0.05 },
+        { pts: [[-0.74, 0.3], [-0.5, 0.88], [-0.02, 0.88], [-0.02, 0.3]], r: 0.08 },
+        { pts: [[0.24, 0.42], [0.38, 0.76], [0.98, 0.76], [1.06, 0.6], [1.02, 0.3], [0.24, 0.3]], r: 0.11 },
+        { pts: Array.from({ length: 12 }, (_, i): Pt => [1.42 + 0.13 * Math.cos((i * Math.PI) / 6), 0.62 + 0.14 * Math.sin((i * Math.PI) / 6)]), r: 0.02 },
+      ],
+      paint(b) {
+        b.all('#f4b71c');
+        // white ring around the engine, white line with dark edges along the side
+        b.band('#f6f5f0', [[-2.5, 1], [-1.98, 1]], [[-2.5, -1], [-1.98, -1]]);
+        b.band('#23303f', [[-1.98, 0.19], [0, 0.13], [3, 0.14], [6.7, 0.25]], [[-1.98, -0.09], [0, -0.13], [3, -0.02], [6.7, 0.16]]);
+        b.band('#f6f5f0', [[-1.98, 0.16], [0, 0.1], [3, 0.12], [6.7, 0.235]], [[-1.98, -0.06], [0, -0.1], [3, 0], [6.7, 0.175]]);
+        b.text('SPIDI', 2.35, 0.32, 0.24, '#23303f', 'italic bold');
+        b.joints([-1.28, 1.72, 2.6, 3.5, 4.4, 5.3], [-0.42]);
+        b.lid([[-0.8, 0.24], [-0.52, 0.94], [0.04, 0.94], [0.04, -0.52], [-0.62, -0.52]], 0.08);
+        b.lid([[0.14, 0.84], [1.14, 0.84], [1.14, -0.52], [0.14, -0.52]], 0.09);
+        b.poly('#3a3d42', [[-0.12, 0.2], [0.0, 0.2], [0.0, 0.17], [-0.12, 0.17]]);
+        for (const [z0, z1] of [[-1.27, -1.14]]) b.poly('#1d1f23', [[z0, 0.42], [z1, 0.42], [z1, -0.4], [z0, -0.4]]);
+      },
+    },
+    wing: {
+      rows: [[0, -0.62, 1.05], [6.85, -0.62, 1.05], [7.32, -0.36, 0.9]], y: 1, dihedral: 0.024, thick: 0.13, round: 0.2, cut: 0.76, flap: [0.66, 3.88], aileron: [3.92, 6.85], edge: '#f4b71c',
+      paint(b) {
+        b.all('#f4b71c');
+        for (const s of [-1, 1]) {
+          b.poly('#f6f5f0', [[s * 3.2, -1], [s * 4.3, -1], [s * 4.3, 2], [s * 3.2, 2]]);
+          for (const x of [3.12, 4.32]) b.poly('#23303f', [[s * x, -1], [s * (x + 0.06), -1], [s * (x + 0.06), 2], [s * x, 2]]);
+          b.disc('#c9ccd0', s * 5.4, 0.05, 0.06);
+          for (const x of [1.6, 2.6, 5]) b.lid([[s * x - 0.16, 0.1], [s * x + 0.16, 0.1], [s * x + 0.16, 0.32], [s * x - 0.16, 0.32]], 0.05);
+        }
+        b.joints([], [-0.3]);
+      },
+    },
+    stab: { rows: [[0, 5.5, 6.58], [2.1, 5.65, 6.4], [2.36, 5.84, 6.3]], y: 0.19, hinge: 6.04, color: '#f4b71c', round: 0.08 },
+    fin: {
+      rows: [[0.34, 5.1, 6.37, 0.07], [0.77, 3.03, 6.3, 0.08], [0.92, 4.46, 6.24, 0.1], [1.3, 4.98, 6.16, 0.12], [1.72, 5.28, 6.12, 0.11], [1.93, 5.42, 6.08, 0.1], [2.03, 5.6, 5.98, 0.08]], hinge: () => 5.74,
+      paint(b) {
+        b.all('#f4b71c');
+        b.band('#23303f', [[4, 1.56], [7, 1.56]], [[4, 1.18], [7, 1.18]]);
+        b.band('#f6f5f0', [[4, 1.53], [7, 1.53]], [[4, 1.21], [7, 1.21]]);
+        b.cross(5.5, 1.37, 0.24);
+      },
+    },
+    prop: { z: -2.52, y: 0, r: 1.3, blades: 3, spinner: [0.13, 0.24], color: '#26282c', chord: 0.19 },
+    lamp: [7.32, 1.18, 0.2], beacon: [0, 2.03, 5.78],
+    parts({ k, leg }) {
+      const yellow = '#f4b71c', alu = '#c3c8cd', red = '#c8202c';
+      // nine cylinders in the dark opening of the cowling
+      k.put(new THREE.CircleGeometry(0.46, 28).rotateY(Math.PI).translate(0, 0, -2.305), '#141518', 'matt');
+      for (let i = 0; i < 9; i++) {
+        const a = (i * Math.PI * 2) / 9, at = (r: number, z: number): [number, number, number] => [Math.sin(a) * r, Math.cos(a) * r, z];
+        k.put(rod(at(0.14, -2.33), at(0.42, -2.33), 0.066), '#4a4d52', 'metal');
+        for (const r of [0.2, 0.25, 0.3, 0.35]) k.put(rod(at(r, -2.33), at(r + 0.014, -2.33), 0.082), '#74787e', 'metal');
+        k.put(rod(at(0.16, -2.4), at(0.4, -2.38), 0.012), STEEL, 'metal');
+      }
+      k.put(new THREE.SphereGeometry(0.17, 18, 10).scale(1, 1, 0.75).translate(0, 0, -2.36), '#5f646b', 'metal');
+      k.put(new THREE.TorusGeometry(0.475, 0.035, 10, 36).translate(0, 0, -2.29), '#f6f5f0');
+      k.put(rod([0.34, -0.6, -1.3], [0.42, -0.78, -0.98], 0.07), '#51473f', 'metal');
+      for (const s of [-1, 1]) {
+        k.put(rod([s * 0.6, -0.43, 0.05], [s * 3, 0.97, 0.05], 0.045, 2.3), yellow);
+        for (const x of [1.2, 2.4, 3.7, 5, 6.4]) k.put(pod([S(0.35, 0.014, 0.96, 0.84), S(0.7, 0.024, 0.98, 0.83), S(0.95, 0.012, 0.98, 0.9)]).translate(s * x, x * 0.024, 0), yellow);
+        // float: flat deck, keel in a V, step behind the centre of mass
+        const x = s * 1.45, f = (z: number, w: number, top: number, low: number, nb = 1.35) => S(z, w, top, low, { n: 5, nb });
+        k.put(fuselage(smoothStations([f(-3.12, 0.12, -1.62, -1.84, 2), f(-2.95, 0.24, -1.55, -1.98, 1.7), f(-2.4, 0.37, -1.5, -2.17), f(-1.4, 0.43, -1.48, -2.29), f(-0.2, 0.44, -1.48, -2.32), f(0.62, 0.44, -1.48, -2.32)], 4), [0.1, 0.01], 28).translate(x, 0, 0), alu, 'metal');
+        k.put(fuselage(smoothStations([f(0.6, 0.43, -1.49, -2.17), f(1.6, 0.4, -1.49, -2.12), f(2.9, 0.29, -1.5, -1.98), f(4.1, 0.11, -1.52, -1.74, 2)], 4), [0.01, 0.05], 28).translate(x, 0, 0), alu, 'metal');
+        k.put(new THREE.SphereGeometry(1, 14, 10).scale(0.13, 0.12, 0.12).translate(x, -1.73, -3.16), BLACK, 'matt');
+        // walkway, red stripes across the deck, hatches, cleats
+        k.put(new THREE.BoxGeometry(0.34, 0.012, 3.1).translate(x, -1.478, 0.1), '#4b4f55', 'matt');
+        for (const z of [-2.1, -1.85]) k.put(new THREE.BoxGeometry(0.6, 0.014, 0.12).translate(x, -1.481, z), red);
+        for (const z of [-1.2, 1.9, 2.7]) k.put(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 14).translate(x, -1.47, z), '#8d939a', 'metal');
+        for (const z of [-2.55, 3.2]) k.put(rod([x, -1.45, z - 0.09], [x, -1.45, z + 0.09], 0.016), STEEL, 'metal');
+        // water rudder
+        k.put(new THREE.BoxGeometry(0.025, 0.42, 0.26).translate(x, -1.82, 4.28), '#8d939a', 'metal');
+        k.put(rod([x, -1.58, 4.05], [x, -1.6, 4.32], 0.025), STEEL, 'metal');
+        // struts to the fuselage, ladder at the door
+        for (const [z, to] of [[-1.55, -1.05], [0.95, 0.95]]) k.put(rod([x * 0.94, -1.48, z], [s * 0.5, -0.6, to], 0.042, 2), alu, 'metal');
+        k.put(rod([x * 0.94, -1.48, 0.75], [s * 0.5, -0.6, -0.85], 0.032, 2), alu, 'metal');
+        for (const z of [-0.42, -0.12]) k.put(rod([s * 1.2, -1.48, z], [s * 0.66, -0.55, z], 0.014), STEEL, 'metal');
+        for (const t of [0.22, 0.48, 0.74]) k.put(rod([s * (1.2 - 0.54 * t), -1.48 + 0.93 * t, -0.42], [s * (1.2 - 0.54 * t), -1.48 + 0.93 * t, -0.12], 0.02), STEEL, 'metal');
+        // wheels: they fold backwards into the float
+        const main = leg([x, -1.86, 0.78], 'x', -1.6);
+        for (const e of [-1, 1]) {
+          k.put(rod([e * 0.07, 0, 0], [e * 0.07, -0.5, 0], 0.024), STEEL, 'metal', main);
+          wheel(k, main, e * 0.15, -0.79, 0, 0.27, 0.13);
+        }
+        const bow = leg([x, -1.75, -2.62], 'x', -1.6);
+        k.put(rod([0, 0, 0], [0, -0.7, 0], 0.028), STEEL, 'metal', bow);
+        wheel(k, bow, 0, -0.9, 0, 0.18, 0.13);
+      }
+      for (const z of [-1.55, 0.95]) k.put(rod([-1.2, -1.56, z], [1.2, -1.56, z], 0.045, 1.8), alu, 'metal');
+      for (const s of [-1, 1]) k.put(rod([s * 1.15, -1.5, -1.5], [-s * 1.15, -1.5, 0.9], 0.008), STEEL, 'metal');
+      aerial(k, 0.3, 1.04, 0.36);
+      aerial(k, 1.75, 0.92, 0.24);
+      k.put(rod([-5.8, 1.08, -0.5], [-5.8, 1.02, -0.9], 0.013), STEEL, 'metal');
+      panel(k, -0.82, 0.5, 0.52);
+      person(k, [-0.3, 0.56, -0.22], 'cap');
+      k.put([new THREE.BoxGeometry(0.42, 0.62, 0.08).translate(0.3, 0.14, 0), new THREE.BoxGeometry(1.1, 0.42, 0.42).translate(0, -0.32, 0.75)], '#3a3d42', 'matt');
+    },
+  },
   // after the three-view drawing of the PC-6
   porter: {
     shell: {

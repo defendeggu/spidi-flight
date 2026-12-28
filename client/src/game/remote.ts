@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aircraftById, RemoteAircraft, unpackState, type NetSlot } from '@spidi-flight/shared';
+import { aircraftById, RemoteAircraft, unpackState, type HeightField, type NetSlot } from '@spidi-flight/shared';
 import { createModel, type Model } from '../render/model';
 import { dropTag, nameTag } from '../render/nameTag';
 
@@ -15,7 +15,7 @@ export class RemoteFlight {
   /** wheels: 1 out, 0 in; not sent, but slow ones have them out */
   private gear = 1;
 
-  constructor(readonly slot: NetSlot, readonly colour: string, private scene: THREE.Scene) {
+  constructor(readonly slot: NetSlot, readonly colour: string, private scene: THREE.Scene, private field: HeightField) {
     this.model = createModel(aircraftById(slot.aircraft)!, slot.livery);
     this.tag = nameTag(slot.name, colour);
     this.model.root.add(this.tag);
@@ -38,9 +38,10 @@ export class RemoteFlight {
     if (!s) return;
     root.position.set(s.pos.x, s.pos.y, s.pos.z);
     root.quaternion.set(s.q.x, s.q.y, s.q.z, s.q.w);
-    const out = s.onGround || s.flaps > 0.3 || Math.hypot(s.vel.x, s.vel.y, s.vel.z) < 55;
+    const spec = aircraftById(this.slot.aircraft)!, wet = !!spec.floats && this.field.isWater(s.pos.x, s.pos.z);
+    const out = !wet && (s.onGround || s.flaps > 0.3 || Math.hypot(s.vel.x, s.vel.y, s.vel.z) < 55);
     this.gear = Math.min(1, Math.max(0, this.gear + (out ? 1 : -1) * 0.35 * dt));
-    this.model.animate({ flaps: s.flaps, crashed: s.crashed, power: s.throttle, gear: aircraftById(this.slot.aircraft)!.gearDrag === undefined ? undefined : this.gear }, STILL, dt);
+    this.model.animate({ flaps: s.flaps, crashed: s.crashed, power: s.throttle, gear: spec.gearDrag === undefined ? undefined : this.gear }, STILL, dt);
     this.model.fade(own.some((p) => p.distanceTo(root.position) < CLOSE));
   }
 

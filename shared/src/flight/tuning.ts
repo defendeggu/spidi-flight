@@ -37,6 +37,14 @@ export const TUNING = {
   braking: 0.42,
   sideGrip: 4,
   groundTurn: 0.75,
+  /** floats: how deep the keels lie at rest (m), damping, drag at walking pace, at the hump before they plane, of the water brake */
+  floatSag: 0.3,
+  floatDamping: 0.6,
+  floatDrag: 0.035,
+  floatHump: 0.15,
+  /** … the speed of the hump (m/s) */
+  floatHumpSpeed: 9,
+  floatBrake: 0.1,
   /** easy: limits and gains */
   easyBank: 45 * DEG,
   easyClimb: 14 * DEG,

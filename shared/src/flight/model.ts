@@ -28,7 +28,7 @@ export interface Controls {
 
 /** ground: flown into it, hard: came down too fast on the wheels */
 /** … gear: on the belly along a runway */
-export type CrashCause = 'ground' | 'water' | 'hard' | 'gear' | 'tanker' | Obstacle;
+export type CrashCause = 'ground' | 'water' | 'hard' | 'gear' | 'wheels' | 'tanker' | Obstacle;
 
 export interface FlightState {
   pos: Vec3;
@@ -126,6 +126,11 @@ export interface Env {
   wind: Vec3;
 }
 
+/** A seaplane over water: floats carry it there. */
+export const afloat = (st: FlightState, s: AircraftSpec, field: HeightField) => s.floats !== undefined && field.isWater(st.pos.x, st.pos.z);
+/** Height of the centre of mass at rest on the water. */
+export const floatHeight = (s: AircraftSpec) => -s.floats![0].y - T.floatSag * 0.87;
+
 /** One tick of 1/60 s. `gentle`: no crashes, the ground pushes the aircraft away («Einfach»). */
 export function stepFlight(st: FlightState, c: Controls, s: AircraftSpec, env: Env, gentle: boolean) {
   if (st.crashed) return;
@@ -135,8 +140,8 @@ export function stepFlight(st: FlightState, c: Controls, s: AircraftSpec, env: E
   st.power += (clamp(c.throttle, 0, 1) - st.power) * Math.min(1, T.throttleLag * DT);
   st.flaps += clamp(clamp(c.flaps, 0, 1) - st.flaps, -T.flapSpeed * DT, T.flapSpeed * DT);
   if (s.gearDrag !== undefined) {
-    // on the ground the lever is locked
-    const out = c.gear !== false || st.onGround;
+    // on the ground the lever is locked, floating it is free
+    const out = c.gear !== false || (st.onGround && !afloat(st, s, field));
     st.gear = clamp((st.gear ?? 1) + (out ? 1 : -1) * T.gearSpeed * DT, 0, 1);
   }
   const wasAir = st.airTicks, sinkBefore = -st.vel.y;
@@ -148,7 +153,8 @@ export function stepFlight(st: FlightState, c: Controls, s: AircraftSpec, env: E
     if (wasAir > 30) {
       // sink rate towards the ground, also on a slope
       st.touchdown = Math.max(0, sinkBefore * n.y - st.vel.x * n.x - st.vel.z * n.z);
-      if (!gentle && field.isWater(st.pos.x, st.pos.z)) crash(st, 'water');
+      // wheels that are out turn a seaplane over
+      if (!gentle && field.isWater(st.pos.x, st.pos.z) && (!s.floats || st.gear! > 0.05)) crash(st, s.floats ? 'wheels' : 'water');
       else if (!gentle && st.touchdown > T.crashSink) crash(st, 'hard');
     }
     st.airTicks = 0;
@@ -239,25 +245,32 @@ function substep(st: FlightState, c: Controls, s: AircraftSpec, field: HeightFie
   const n = field.normalAt(st.pos.x, st.pos.z, 2), k = (s.mass * G) / 3 / T.strutSag, damp = 2 * T.strutDamping * Math.sqrt((k * s.mass) / 3);
   // radii of gyration grow with the span
   const r = span(s) / 11, inertia = vec3(s.mass * (1.6 * r) ** 2, s.mass * (2 * r) ** 2, s.mass * (1.5 * r) ** 2);
-  let load = 0;
-  if (st.pos.y - ground < 12 && (st.gear ?? 1) > 0.95)
-    for (const w of s.wheels) {
-      const p = rotate(st.q, w), gap = (st.pos.y + p.y - field.heightAt(st.pos.x + p.x, st.pos.z + p.z)) * n.y;
-      if (gap >= 0) continue;
-      touched = true;
-      const turn = cross(rotate(st.q, st.rate), p), into = -dot(n, vec3(st.vel.x + turn.x, st.vel.y + turn.y, st.vel.z + turn.z));
-      const push = clamp(k * -gap + damp * into, 0, s.mass * G * 5);
-      load += push;
-      add(n, push);
-      const torque = cross(w, rotate(inverse(st.q), vec3(n.x * push, n.y * push, n.z * push)));
-      st.rate.x += (torque.x / inertia.x) * h;
-      st.rate.y += (torque.y / inertia.y) * h;
-      st.rate.z += (torque.z / inertia.z) * h;
-    }
+  let load = 0, wet = false;
+  const press = (w: Vec3, k: number, damp: number, float: boolean) => {
+    const p = rotate(st.q, w), gap = (st.pos.y + p.y - field.heightAt(st.pos.x + p.x, st.pos.z + p.z)) * n.y;
+    if (gap >= 0 || (s.floats && field.isWater(st.pos.x + p.x, st.pos.z + p.z) !== float)) return;
+    touched = true;
+    wet ||= float;
+    const turn = cross(rotate(st.q, st.rate), p), into = -dot(n, vec3(st.vel.x + turn.x, st.vel.y + turn.y, st.vel.z + turn.z));
+    const push = clamp(k * -gap + damp * into, 0, s.mass * G * 5);
+    load += push;
+    add(n, push);
+    const torque = cross(w, rotate(inverse(st.q), vec3(n.x * push, n.y * push, n.z * push)));
+    st.rate.x += (torque.x / inertia.x) * h;
+    st.rate.y += (torque.y / inertia.y) * h;
+    st.rate.z += (torque.z / inertia.z) * h;
+  };
+  if (st.pos.y - ground < 12) {
+    if ((st.gear ?? 1) > 0.95) for (const w of s.wheels) press(w, k, damp, false);
+    // the two keels at the step carry nearly all of it
+    const kf = (s.mass * G) / 2 / T.floatSag;
+    for (const w of s.floats ?? []) press(w, kf, 2 * T.floatDamping * Math.sqrt((kf * s.mass) / 4), true);
+  }
   if (touched) {
     // friction acts on the centre of mass: no ground loops, no nose-overs
     const fwd = normalize3(cross(n, right)), side = normalize3(cross(fwd, n));
-    const vf = dot(st.vel, fwd), vs2 = dot(st.vel, side), mu = T.rolling + (c.brake ? T.braking : 0);
+    const vf = dot(st.vel, fwd), vs2 = dot(st.vel, side), fast = Math.abs(vf), hump = fast / T.floatHumpSpeed;
+    const mu = wet ? T.floatDrag * Math.min(1, fast / 3) + T.floatHump * hump * Math.exp(1 - hump) + (c.brake ? T.floatBrake * Math.min(1, fast / 3) : 0) : T.rolling + (c.brake ? T.braking : 0);
     const stop = (Math.abs(vf) * s.mass) / h;
     add(fwd, -Math.sign(vf) * Math.min(stop, mu * load));
     add(side, clamp(-vs2 * s.mass * T.sideGrip, -load * 0.9, load * 0.9));
@@ -282,6 +295,11 @@ function substep(st: FlightState, c: Controls, s: AircraftSpec, field: HeightFie
     for (const p0 of s.hull) {
       const p = rotate(st.q, p0);
       deep = Math.max(deep, field.heightAt(st.pos.x + p.x, st.pos.z + p.z) - st.pos.y - p.y);
+    }
+    // the keels only float on water
+    for (const p0 of s.floats ?? []) {
+      const p = rotate(st.q, p0), x = st.pos.x + p.x, z = st.pos.z + p.z;
+      if (!field.isWater(x, z)) deep = Math.max(deep, field.heightAt(x, z) - st.pos.y - p.y);
     }
     if (deep > 0.05) {
       if (!gentle) crash(st, field.isWater(st.pos.x, st.pos.z) ? 'water' : st.gear !== undefined && st.gear < 0.95 && right.y ** 2 < 0.05 && field.runways.some((r) => r.contains(st.pos.x, st.pos.z, 20)) ? 'gear' : 'ground');

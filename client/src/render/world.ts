@@ -70,7 +70,7 @@ export class World {
   /** `home`: runway of the first flight */
   static async load(progress: (share: number) => void, home: string) {
     const terrain = await loadTerrain(), { field, runways } = terrain, lake = startState(TRAINER, 'air', field, runways[0]).pos;
-    await loadAround(terrain, [(runways.find((r) => r.spec.id === home) ?? runways[0]).spec, ...(home === 'air' ? [lake] : [])], progress);
+    await loadAround(terrain, [(runways.find((r) => r.spec.id === home) ?? runways[0]).spec, ...(home === 'air' || home === 'water' ? [lake] : [])], progress);
     return new World(terrain, new TerrainView(terrain));
   }
 

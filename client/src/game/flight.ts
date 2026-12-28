@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aircraftById, aircraftFor, DROP_FULL, DropRun, FlightSim, ownAircraft, ROPE, runwayFor, TaskRun, taskWind, weatherById, type CrashCause, type FlightMode, type Logbook, type PlayerInput, JUMP_MIN, NO_INPUT, PENALTIES, type Task, type TaskEvent, type TaskResult, type Vec3, type Weather } from '@spidi-flight/shared';
+import { afloat, aircraftById, aircraftFor, type CrashCause, DROP_FULL, DropRun, type FlightMode, FlightSim, gearOut, JUMP_MIN, type Logbook, NO_INPUT, ownAircraft, PENALTIES, type PlayerInput, ROPE, runwayFor, stallSpeed, type Task, type TaskEvent, type TaskResult, TaskRun, taskWind, type Vec3, type Weather, weatherById } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FlightCamera } from '../camera/flightCamera';
 import { ALL_DEVICES, FlightInput, type DeviceSlot } from '../input/input';
@@ -11,6 +11,7 @@ import { RefuelView } from '../render/refuelView';
 import { RescueView } from '../render/rescueView';
 import { RingView } from '../render/ringView';
 import { SonicView } from '../render/sonicView';
+import { WakeView } from '../render/wakeView';
 import { TowView } from '../render/towView';
 import type { World } from '../render/world';
 import { snapshot } from '../renderer';
@@ -131,6 +132,9 @@ export class Flight {
   private rescue: RescueView | null = null;
   private tow: TowView | null = null;
   private sonic: SonicView | null = null;
+  private wake: WakeView | null = null;
+  /** sink rate of a touchdown on water that was not shown yet */
+  private splash = 0;
   /** faster than sound */
   private beyond = false;
   private tanker: RefuelView | null = null;
@@ -160,7 +164,8 @@ export class Flight {
     this.cam = prefs.camera;
     const spec = aircraftFor(task, prefs.aircraft), air = weatherById(o.weather ?? 'fair'), { field, runways } = world.terrain;
     const home = task?.runway ?? prefs.start, runway = runwayFor(runways, home, spec);
-    this.sim = new FlightSim(spec, prefs.mode, task?.start ?? (prefs.start === 'air' ? 'air' : 'runway'), field, runway, task ? taskWind(task, runway) : air.wind, player?.place ?? player?.nr, task ? !!task.weather : air.id !== 'fair');
+    const onLake = prefs.start === 'water' && !!spec.floats, inAir = prefs.start === 'air' || (prefs.start === 'water' && !onLake);
+    this.sim = new FlightSim(spec, prefs.mode, task?.start ?? (inAir ? 'air' : onLake ? 'water' : 'runway'), field, runway, task ? taskWind(task, runway) : air.wind, player?.place ?? player?.nr, task ? !!task.weather : air.id !== 'fair');
     this.input = new FlightInput(prefs, player?.slot ?? ALL_DEVICES, o.touch);
     this.input.winch = spec.rotor !== undefined;
     if (spec.rotor) o.touch?.helicopter();
@@ -173,6 +178,7 @@ export class Flight {
     this.input.gearUp = this.sim.state.gear === 0;
     if (spec.glider) this.tow = new TowView(world.scene, (x, z) => field.heightAt(x, z));
     if (spec.jet?.mach) this.sonic = new SonicView(world.scene, spec);
+    if (spec.floats) this.wake = new WakeView(world.scene, spec, field);
     this.model = createModel(spec, player?.livery ?? o.livery);
     this.camera = new FlightCamera(this.view, spec, field);
     this.dust = new Dust(world.scene);
@@ -183,7 +189,7 @@ export class Flight {
     }
     this.hud = this.begin();
     if (new URLSearchParams(location.search).get('debug') === '1') this.toggleDebug();
-    if (!task && prefs.start === 'air') this.hud.say(prefs.mode === 'easy' ? 'Guten Flug!' : 'Du hast das Steuer', 3);
+    if (!task && inAir) this.hud.say(prefs.mode === 'easy' ? 'Guten Flug!' : 'Du hast das Steuer', 3);
   }
 
   /** A new attempt: rings, clock and instruments from the beginning. */
@@ -263,6 +269,7 @@ export class Flight {
     this.airborne = false;
     this.rescue?.reset();
     this.sonic?.reset();
+    this.wake?.reset();
     this.beyond = false;
     if (this.task || this.jump) this.hud = this.begin();
   }
@@ -270,7 +277,7 @@ export class Flight {
   /** `ready`: the terrain around the aircraft is loaded */
   frame(dt: number, ready: boolean) {
     const { sim, input } = this;
-    input.gearAuto = !sim.state.onGround && input.flaps === 0 && sim.state.pos.y - sim.field.heightAt(sim.state.pos.x, sim.state.pos.z) > 40;
+    input.gearAuto = sim.spec.floats ? !gearOut(sim.state, sim.spec, sim.env, sim.info().speed / stallSpeed(sim.spec)) : !sim.state.onGround && input.flaps === 0 && sim.state.pos.y - sim.field.heightAt(sim.state.pos.x, sim.state.pos.z) > 40;
     const wanted = input.read(dt, sim.mode === 'pilot');
     // an open menu during a network race
     this.last = input.enabled ? wanted : NO_INPUT;
@@ -321,6 +328,8 @@ export class Flight {
     this.dust.update(this.paused ? 0 : dt);
     this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.cam, input.look, this.prefs.calm, dt, sim.spec.rotor ? state.flaps * ROPE : this.jumpView?.below ? 3 : 0);
     this.rattle(dt);
+    this.wake?.update(this.pos, this.quat, state.vel, !state.crashed && state.onGround && afloat(state, sim.spec, sim.field), this.splash, this.paused ? 0 : dt);
+    if (!this.paused) this.splash = 0;
     this.hud.now = (this.jumpView?.off ?? Infinity) < DROP_FULL * 2.5;
     this.hud.update(sim, input, this.time, this.cam === 'cockpit' && !state.crashed);
     if (this.paused || !ready) audio.quiet();
@@ -412,7 +421,10 @@ export class Flight {
       this.hud.say('Ausgeklinkt! Jetzt trägt dich nur noch die Luft', 4);
     }
     this.wasTow = !!st.tow;
-    if (st.onGround && this.wasTicks > 30) audio.touchdown(st.touchdown);
+    if (st.onGround && this.wasTicks > 30) {
+      if (afloat(st, sim.spec, sim.field)) audio.splash((this.splash = Math.max(0.3, st.touchdown)));
+      else audio.touchdown(st.touchdown);
+    }
     this.wasTicks = st.airTicks;
     if (this.setup.log && !st.onGround) this.setup.log.seconds += TICK;
     if (!st.onGround && st.airTicks > 120) this.airborne = true;
@@ -420,7 +432,7 @@ export class Flight {
     if (!this.run && this.jump) this.freeJump(this.jump);
     if (!this.run && this.airborne && st.onGround && Math.hypot(st.vel.x, st.vel.z) < 2) {
       this.airborne = false;
-      const at = sim.field.runways.find((r) => r.contains(st.pos.x, st.pos.z, 5)), place = at ? 'auf der Piste' : 'im Gelände', sink = st.touchdown;
+      const at = sim.field.runways.find((r) => r.contains(st.pos.x, st.pos.z, 5)), place = at ? 'auf der Piste' : afloat(st, sim.spec, sim.field) ? 'auf dem Wasser' : 'im Gelände', sink = st.touchdown;
       if (at) this.landed(at.spec.id);
       this.hud.say(`${sink < 0.8 ? 'Butterweich gelandet' : sink < 1.8 ? 'Schöne Landung' : 'Gelandet, etwas hart'} ${place} (${sink.toFixed(1)} m/s)`, 6);
     }
@@ -531,6 +543,7 @@ export class Flight {
     this.tow?.dispose();
     this.tanker?.dispose();
     this.sonic?.dispose();
+    this.wake?.dispose();
     this.jumpView?.dispose();
     this.input.dispose();
     if (this.tag) dropTag(this.tag);

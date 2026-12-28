@@ -45,7 +45,7 @@ const VOLUMES: [number, string][] = [[0, 'Aus'], [0.3, 'Leise'], [0.6, 'Normal']
 const CAUSES: Record<CrashCause, string> = {
   ground: 'Du bist in den Boden geflogen.', water: 'Du bist im Wasser gelandet.', hard: 'Die Landung war zu hart.',
   trees: 'Die Bäume waren höher als du.', house: 'Da stand ein Haus im Weg.', tower: 'Der Sendeturm stand im Weg.',
-  gear: 'Das Fahrwerk war noch eingezogen.', tanker: 'Du bist mit dem Tankflugzeug zusammengestossen.',
+  gear: 'Das Fahrwerk war noch eingezogen.', wheels: 'Auf dem Wasser müssen die Räder eingezogen sein.', tanker: 'Du bist mit dem Tankflugzeug zusammengestossen.',
 };
 
 const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe und Air Race'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter'], ['soar', 'Segelflug'], ['tour', 'Rundflug mit Fotos'], ['drop', 'Fallschirmspringer'], ['refuel', 'Luftbetankung']];
@@ -183,8 +183,9 @@ export class App {
       ${this.planes()}
       <div class="hint shade">${this.plane().info}</div>
       ${this.modes()}
-      <div class="toggle"><span>Start</span><button data-a="start" data-id="air" class="${this.prefs.start === 'air' ? 'on' : ''}">In der Luft, über dem Hallwilersee</button>
-        <button data-a="start" data-id="${this.home().spec.id}" class="${this.prefs.start === 'air' ? '' : 'on'}">${this.home().spec.name}</button><button data-a="places">Karte …</button></div>
+      <div class="toggle"><span>Start</span><button data-a="start" data-id="air" class="${this.prefs.start === 'air' || (this.prefs.start === 'water' && !this.plane().floats) ? 'on' : ''}">In der Luft, über dem Hallwilersee</button>
+        ${this.plane().floats && html`<button data-a="start" data-id="water" class="${this.prefs.start === 'water' ? 'on' : ''}">Auf dem Hallwilersee</button>`}
+        <button data-a="start" data-id="${this.home().spec.id}" class="${this.prefs.start === 'air' || this.prefs.start === 'water' ? '' : 'on'}">${this.home().spec.name}</button><button data-a="places">Karte …</button></div>
       <div class="toggle"><span>Tageszeit</span>${TIMES.map(([id, name]) => html`<button data-a="time" data-id="${id}" class="${id === this.prefs.time ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Wetter</span>${WEATHERS.map((w) => html`<button data-a="weather" data-id="${w.id}" class="${w.id === this.prefs.weather ? 'on' : ''}">${w.name}</button>`)}</div>
       <div class="hint shade">${weatherById(this.prefs.weather).info}</div>
@@ -400,7 +401,7 @@ export class App {
     });
     this.countdown = task && !net ? new Countdown() : null;
     if (!net) return;
-    for (const s of net.others) this.remotes.set(s.idx, new RemoteFlight({ ...s, aircraft: aircraftFor(task, s.aircraft).id }, pilotColour(s.idx), this.world!.scene));
+    for (const s of net.others) this.remotes.set(s.idx, new RemoteFlight({ ...s, aircraft: aircraftFor(task, s.aircraft).id }, pilotColour(s.idx), this.world!.scene, this.world!.terrain.field));
     net.onRow = (idx, row) => this.remotes.get(idx)?.push(row);
     net.onFinish = (f) => {
       const own = net.own.findIndex((s) => s.idx === f.idx);
