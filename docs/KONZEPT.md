@@ -4,7 +4,7 @@ Arcade-Flugspiel im Browser. Viertes Spiel nach Spidi Race, Spidi Run und Spidi 
 
 | | |
 | --- | --- |
-| Repo | `defendeggu/spidi-flight` (vorerst privat, MIT) |
+| Repo | `defendeggu/spidi-flight` (öffentlich, MIT) |
 | Ablage dieser Datei | `docs/KONZEPT.md` |
 | Port | 8093 (Race 8090, Run 8091, Ski 8092) |
 | Technik | TypeScript, Three.js, Vite, Node/ws, Docker |
@@ -672,7 +672,7 @@ Ohne andere Ansage gilt die Annahme.
 | Vier Spieler im Splitscreen? | Nein, zwei pro Gerät (Messung in Abschnitt 9) |
 | Absturz auch bei «Einfach»? | Nein, «Einfach» fängt sich weiterhin selbst ab. «Game Over» gilt bei «Pilot» |
 | Jahreszeit | Sommer, Winter später |
-| Repo öffentlich? | Vorerst privat, später wie die Schwesterspiele |
+| Repo öffentlich? | Ja, wie die Schwesterspiele (seit Dezember 2026) |
 | Zuerst Helikopter oder Netzwerk? | Netzwerk (M6), dann Helikopter (M7) |
 
 ---
