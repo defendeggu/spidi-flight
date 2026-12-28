@@ -9,6 +9,7 @@ import { LandingJudge, starsFor, touchPoint, type LandingScore } from './landing
 import { parTime, RescueRun } from './rescue';
 import { passRing, PENALTIES, type Pass } from './rings';
 import { DropRun, type DropEvent } from './drop';
+import { RefuelRun, type RefuelEvent } from './refuel';
 import { SoarRun } from './soar';
 import { TourRun, type Photo } from './sights';
 import type { Task } from './tasks';
@@ -22,7 +23,7 @@ export interface TaskResult {
   pylons?: number;
   stars: number;
   landing: LandingScore | null;
-  /** points of a landing or of parachutists, hundreds of metres of a glider, otherwise 0 */
+  /** points of a landing, of parachutists or of refuelling, hundreds of metres of a glider, otherwise 0 */
   points: number;
 }
 
@@ -59,7 +60,7 @@ export function starTimes(t: Task, s: AircraftSpec): [number, number] {
   return [best * 1.25, best * 1.5];
 }
 
-export type TaskEvent = 'hit' | 'miss' | 'pylon' | DropEvent | 'hook' | 'aboard' | 'done' | 'failed';
+export type TaskEvent = 'hit' | 'miss' | 'pylon' | DropEvent | RefuelEvent | 'hook' | 'aboard' | 'done' | 'failed';
 
 /** Watches one attempt: call `step` after each tick of the simulation. */
 export class TaskRun {
@@ -78,6 +79,7 @@ export class TaskRun {
   readonly soar: SoarRun | null;
   readonly tour: TourRun | null;
   readonly drop: DropRun | null;
+  readonly refuel: RefuelRun | null;
   private judge: LandingJudge;
 
   constructor(readonly task: Task, readonly sim: FlightSim) {
@@ -85,6 +87,8 @@ export class TaskRun {
     this.rescue = task.rescue ? new RescueRun(task.rescue) : null;
     this.soar = task.soar ? new SoarRun(task.soar, { ...sim.state.pos }) : null;
     this.drop = task.drop ? new DropRun(task.drop, task.drop.jumpers) : null;
+    sim.lead = null;
+    this.refuel = task.refuel ? new RefuelRun(task.refuel, sim) : null;
     this.tour = task.tour ? new TourRun(task.tour) : null;
     this.judge = new LandingJudge(sim.runway, touchPoint(sim.spec));
   }
@@ -119,6 +123,7 @@ export class TaskRun {
   target(): Vec3 {
     const next = this.tour?.nearest(this.sim.state.pos, this.seconds) ?? -1;
     if (next >= 0) return this.tour!.place(next, this.seconds);
+    if (this.refuel) return this.refuel.basket();
     const g = this.drop?.plan!.target ?? this.rescue?.target(this.sim.state.pos) ?? this.task.rings[this.next];
     if (g) return g;
     const { runway } = this, along = -runway.spec.length / 2 + touchPoint(this.sim.spec), p = runway.world(along);
@@ -143,6 +148,11 @@ export class TaskRun {
       const e = this.drop.step(st, sim.drop, sim.field, sim.env.wind);
       return this.drop.done ? this.finish(null) : e;
     }
+    if (this.refuel) {
+      const e = this.refuel.step();
+      if (st.crashed) this.failed = true;
+      return st.crashed ? 'failed' : this.refuel.full ? this.finish(null) : e;
+    }
     if (this.tour) return null;
     if (this.soar) return this.soar.step(st) ? this.finish(null) : null;
     const ring = task.rings[this.next], pass = ring && passRing(ring, prev.pos, st.pos);
@@ -165,9 +175,9 @@ export class TaskRun {
   private finish(landing: LandingScore | null): TaskEvent {
     const { task, missed, time: ticks } = this, [three, two] = starTimes(task, this.sim.spec);
     // on a course the time counts, in the lessons the rings; three missed ones are too many
-    const stars = this.drop ? this.drop.stars : this.soar ? this.soar.stars(ticks) : this.tour ? this.tour.stars : landing ? starsFor(landing.total) : task.kind === 'rings' || task.rescue ? (missed > task.rings.length / 2 ? 0 : ticks <= three * 60 ? 3 : ticks <= two * 60 ? 2 : 1) : Math.max(0, 3 - missed);
+    const stars = this.refuel ? this.refuel.stars(ticks) : this.drop ? this.drop.stars : this.soar ? this.soar.stars(ticks) : this.tour ? this.tour.stars : landing ? starsFor(landing.total) : task.kind === 'rings' || task.rescue ? (missed > task.rings.length / 2 ? 0 : ticks <= three * 60 ? 3 : ticks <= two * 60 ? 2 : 1) : Math.max(0, 3 - missed);
     const pylons = this.passed.filter((p) => p === 'pylon').length;
-    this.result = { ticks, missed, ...(pylons && { pylons }), stars, landing, points: this.drop?.points ?? this.soar?.points ?? landing?.total ?? 0 };
+    this.result = { ticks, missed, ...(pylons && { pylons }), stars, landing, points: this.refuel?.points(ticks) ?? this.drop?.points ?? this.soar?.points ?? landing?.total ?? 0 };
     return 'done';
   }
 }

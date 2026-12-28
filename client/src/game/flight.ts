@@ -7,6 +7,7 @@ import type { TouchControls } from '../input/touch';
 import { createModel, type Model } from '../render/model';
 import { dropTag, nameTag } from '../render/nameTag';
 import { DropView } from '../render/dropView';
+import { RefuelView } from '../render/refuelView';
 import { RescueView } from '../render/rescueView';
 import { RingView } from '../render/ringView';
 import { TowView } from '../render/towView';
@@ -128,6 +129,7 @@ export class Flight {
   private rings: RingView | null = null;
   private rescue: RescueView | null = null;
   private tow: TowView | null = null;
+  private tanker: RefuelView | null = null;
   /** parachutists: of the task, or for fun */
   private jump: DropRun | null = null;
   private jumpView: DropView | null = null;
@@ -196,6 +198,8 @@ export class Flight {
     }
     this.rescue?.dispose();
     this.rescue = sim.spec.rotor ? new RescueView(world.scene, sim.field, this.run?.rescue ?? null) : null;
+    const refuel = this.run?.refuel;
+    if (refuel) this.tanker ? this.tanker.renew(refuel) : (this.tanker = new RefuelView(world.scene, refuel, sim.spec));
     this.jumpView?.dispose();
     this.jump = this.run ? this.run.drop : sim.spec.jumpers ? new DropRun(null, sim.spec.jumpers) : null;
     this.jumpView = this.jump && new DropView(world.scene, sim, this.jump);
@@ -242,6 +246,7 @@ export class Flight {
     if (this.rings) this.rings.group.visible = own;
     if (this.jumpView && this.task) this.jumpView.group.visible = own;
     if (this.tag) this.tag.visible = !own;
+    if (this.tanker) this.tanker.halo.visible = own && this.tanker.guide;
   }
 
   restart() {
@@ -305,6 +310,7 @@ export class Flight {
     if (!this.paused) this.model.animate(state, sim.controls, dt);
     this.rescue?.update(this.pos, this.quat, state.crashed ? 0 : (prev.flaps + (state.flaps - prev.flaps) * t) * ROPE, this.paused ? 0 : dt);
     this.tow?.update(this.pos, this.quat, state, this.paused ? 0 : dt);
+    this.tanker?.update(this.pos, this.quat, state.crashed, t, this.paused ? 0 : dt, this.time);
     this.dust.update(this.paused ? 0 : dt);
     this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.cam, input.look, this.prefs.calm, dt, sim.spec.rotor ? state.flaps * ROPE : this.jumpView?.below ? 3 : 0);
     this.hud.now = (this.jumpView?.off ?? Infinity) < DROP_FULL * 2.5;
@@ -457,7 +463,18 @@ export class Flight {
     else if (e === 'miss') {
       audio.miss();
       this.hud.say(run.task.kind === 'rings' ? 'Verfehlt: 5 Sekunden dazu' : 'Verfehlt', 1.5);
-    } else if (e === 'hook') {
+    } else if (e === 'contact') {
+      audio.ring(2);
+      this.hud.say('Kontakt! Ruhig dahinter bleiben, der Tank füllt sich', 4);
+    } else if (e === 'lost') {
+      audio.miss();
+      this.hud.say('Abgerissen! Zurückfallen und nochmals', 3);
+    } else if (e === 'fast') {
+      audio.miss();
+      this.hud.say('Zu schnell für den Korb! Zurückfallen und nochmals', 3);
+    } else if (e === 'past') this.hud.say('Knapp daneben! Hinter den Korb zurückfallen', 3);
+    else if (e === 'near') this.hud.say('Zu nah am Tanker!', 2);
+    else if (e === 'hook') {
       audio.ring(1);
       this.hud.say('Angehängt! Loslassen, die Winde zieht das Seil ein', 3);
     } else if (e === 'aboard') {
@@ -473,7 +490,7 @@ export class Flight {
     const { task, soar } = run, result = run.result!;
     this.solved(task, result);
     audio.done(result.stars);
-    this.hud.say(run.drop ? `Alle gelandet: ${result.points} Punkte` : run.rescue ? 'Alle in Sicherheit!' : run.tour ? 'Alle Motive im Kasten!' : soar?.plan.climb ? 'Höhe erreicht!' : soar ? `${scoreText(task, result.points)} weit gekommen` : task.land ? 'Gelandet' : 'Geschafft!', 3);
+    this.hud.say(run.refuel ? 'Vollgetankt! Gut gemacht' : run.drop ? `Alle gelandet: ${result.points} Punkte` : run.rescue ? 'Alle in Sicherheit!' : run.tour ? 'Alle Motive im Kasten!' : soar?.plan.climb ? 'Höhe erreicht!' : soar ? `${scoreText(task, result.points)} weit gekommen` : task.land ? 'Gelandet' : 'Geschafft!', 3);
     this.outcome = { task, result, before: this.best, record: this.results?.add(run, result) ?? false, shots: this.shots };
   }
 
@@ -482,6 +499,7 @@ export class Flight {
     this.rings?.dispose();
     this.rescue?.dispose();
     this.tow?.dispose();
+    this.tanker?.dispose();
     this.jumpView?.dispose();
     this.input.dispose();
     if (this.tag) dropTag(this.tag);

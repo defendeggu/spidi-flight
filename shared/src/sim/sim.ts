@@ -1,5 +1,5 @@
 import { isBig, span, type AircraftSpec } from '../aircraft/spec';
-import { assist, type PlayerInput } from '../flight/assist';
+import { assist, type Lead, type PlayerInput } from '../flight/assist';
 import { hoverPower, isHeli } from '../flight/heli';
 import { airData, density, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
 import { TUNING as T } from '../flight/tuning';
@@ -62,6 +62,8 @@ export class FlightSim {
   flown = { ticks: 0, metres: 0 };
   /** ticks since the aircraft was turned round at the edge */
   turned = 1e9;
+  /** «Einfach»: help behind a tanker, set by its task */
+  lead: ((input: PlayerInput) => Lead | null) | null = null;
   readonly env: Env;
 
   constructor(readonly spec: AircraftSpec, readonly mode: FlightMode, readonly place: StartPlace, readonly field: HeightField, readonly runway: Runway, private wind: Vec3 = vec3(), readonly nr = 0, private flow = false) {
@@ -96,7 +98,7 @@ export class FlightSim {
     this.drop = !!input.drop;
     // the assistant feels the air of this tick
     this.blow();
-    if (this.mode === 'easy') this.fly(assist(this.state, this.spec, this.env, input));
+    if (this.mode === 'easy') this.fly(assist(this.state, this.spec, this.env, input, this.lead?.(input)));
     else {
       const heli = isHeli(this.spec);
       // the tow plane has no lever: it pulls as soon as the glider is ready

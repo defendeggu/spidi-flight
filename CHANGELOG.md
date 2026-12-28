@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 – 28.12.2026
+
+- Neue Aufgabe «Luftbetankung» für F/A-18 und F-35A: Eine A400M fliegt auf 2000 m ein grosses Oval über dem Seetal und zieht am rechten Flügel einen Schlauch mit Fangkorb nach. Von hinten heranfliegen, den Tankstutzen in den Korb schieben und dahinter bleiben, bis der Tank voll ist, auch durch die Kurve
+- «Einfach» passt das Tempo dem Tanker an und hilft auf den letzten Metern, bei «Pilot» fliegst du alles selbst. Wer dort den Tanker berührt, stürzt ab
+- Anzeige für Tank, Abstand, Höhe, Seite und Annäherung zum Korb, der Tanker mit seinem Oval auf der Karte
+- Bis zu 100 Punkte und drei Sterne, Rangliste und neues Abzeichen «Vollgetankt»
+
 ## 1.5.0 – 28.12.2026
 
 - Drei neue Flugzeuge, nach Risszeichnungen und Fotos gebaut: F-5E Tiger in den Farben der Patrouille Suisse, F-35A mit den Hoheitszeichen der Schweizer Luftwaffe und die An-225, das grösste Flugzeug der Welt

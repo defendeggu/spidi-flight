@@ -61,6 +61,8 @@ export interface AircraftSpec {
   pull?: number;
   /** parachutists on board */
   jumpers?: number;
+  /** tip of the probe for refuelling in the air, seen from the centre of mass; it is always on the right */
+  probe?: Vec3;
   /** eye of the pilot seen from the centre of mass, for the view from inside */
   eye?: Vec3;
   /** a glider: power and thrust are those of the tow, and only as long as the rope holds */

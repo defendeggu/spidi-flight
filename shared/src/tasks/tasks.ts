@@ -8,11 +8,12 @@ import type { RescuePlan } from './rescue';
 import { ringsAlong, type Ring } from './rings';
 import type { Sight } from './sights';
 import type { DropPlan } from './drop';
+import type { RefuelPlan } from './refuel';
 import type { SoarPlan } from './soar';
 import { weatherById, type Weather } from '../flight/weather';
-import { aircraftById, GLIDER, HELICOPTER, PORTER, RACER, TRAINER } from '../aircraft/index';
+import { aircraftById, GLIDER, HELICOPTER, HORNET, PORTER, RACER, TRAINER } from '../aircraft/index';
 
-export type TaskKind = 'lesson' | 'rings' | 'landing' | 'rescue' | 'soar' | 'tour' | 'drop';
+export type TaskKind = 'lesson' | 'rings' | 'landing' | 'rescue' | 'soar' | 'tour' | 'drop' | 'refuel';
 
 export interface Task {
   id: string;
@@ -32,6 +33,8 @@ export interface Task {
   soar?: SoarPlan;
   /** only for aircraft with parachutists on board */
   drop?: DropPlan;
+  /** only for aircraft with a probe */
+  refuel?: RefuelPlan;
   /** a course between pylons, only for the most agile ones */
   pylons?: boolean;
   /** length of the runway if the task needs it (m) */
@@ -52,6 +55,7 @@ const BOTH: readonly FlightMode[] = ['easy', 'pilot'];
 export function fits(t: Task, s: AircraftSpec) {
   if (t.pylons) return !s.rotor && s.rollRate > 3.5;
   if (t.drop) return s.jumpers !== undefined;
+  if (t.refuel) return s.probe !== undefined;
   if (s.glider) return t.kind === 'soar';
   if (s.rotor) return ['rescue', 'rings', 'tour'].includes(t.kind);
   return !['rescue', 'soar', ...(isBig(s) ? ['lesson', 'rings'] : [])].includes(t.kind) && (t.length ?? Infinity) >= (s.needs ?? 0);
@@ -61,7 +65,7 @@ export const ownAircraft = (t: Task): AircraftSpec | null => (t.kind === 'rescue
 /** What is really flown: the aircraft of the task, the chosen one, or one that is made for it. */
 export function aircraftFor(t: Task | null, chosen: string): AircraftSpec {
   const s = aircraftById(chosen) ?? TRAINER;
-  return t ? ownAircraft(t) ?? (fits(t, s) ? s : t.pylons ? RACER : t.drop ? PORTER : TRAINER) : s;
+  return t ? ownAircraft(t) ?? (fits(t, s) ? s : t.pylons ? RACER : t.drop ? PORTER : t.refuel ? HORNET : TRAINER) : s;
 }
 /** The time counts, and the ghost of the best flight comes along. */
 export const timed = (t: Task) => t.kind === 'rings' || t.kind === 'rescue' || t.soar?.climb !== undefined;
@@ -169,6 +173,7 @@ export function createTasks(runways: readonly Runway[]): Task[] {
     ...soaring(out),
     ...tours(),
     ...drops(field),
+    refuelling(),
   ];
 }
 
@@ -226,6 +231,18 @@ function drops(field: (id: string) => Runway): Task[] {
     one('drop-buttwil', 'Absprung Buttwil', 'Fünf Springer auf das Ziel neben der Piste', field('buttwil'), -50, 850, 1.5),
     one('drop-emmen', 'Absprung im Wind', 'Emmen: höher hinauf, und der Wind schiebt mit', field('emmen'), -110, 1150, 5),
   ];
+}
+
+/** Behind the tanker over the Seetal: straight on to the south, back in the north, 2000 m high. */
+function refuelling(): Task {
+  const refuel: RefuelPlan = { from: vec3(-3500, 2000, -23500), heading: 176 * DEG, speed: 125, straight: 14000, radius: 3500 }, { from, heading } = refuel;
+  // behind it, a little lower and to the side
+  const back = 1500, side = 120;
+  return {
+    id: 'refuel', kind: 'refuel', name: 'Luftbetankung', info: 'Hinter der A400M auf 2000 m: mit dem Tankstutzen in den Korb am rechten Flügel', modes: BOTH, runway: 'emmen', rings: [], land: false, crosswind: 0, refuel,
+    start: { x: from.x - Math.sin(heading) * back + Math.cos(heading) * side, y: from.y - 70, z: from.z + Math.cos(heading) * back + Math.sin(heading) * side, heading },
+    hint: { easy: 'Folge dem Pfeil zur A400M, das Tempo passt sich an. Dahinter mit dem Stick sanft zum Korb rücken.', pilot: 'Von hinten langsam an den Korb: höchstens 25 km/h schneller als der Tanker.' },
+  };
 }
 
 /** Sights to find and photograph, as long as it takes. */

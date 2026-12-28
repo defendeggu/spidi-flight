@@ -28,7 +28,7 @@ export interface Controls {
 
 /** ground: flown into it, hard: came down too fast on the wheels */
 /** … gear: on the belly along a runway */
-export type CrashCause = 'ground' | 'water' | 'hard' | 'gear' | Obstacle;
+export type CrashCause = 'ground' | 'water' | 'hard' | 'gear' | 'tanker' | Obstacle;
 
 export interface FlightState {
   pos: Vec3;

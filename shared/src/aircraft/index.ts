@@ -106,7 +106,7 @@ export const HORNET: AircraftSpec = {
   rollRate: 180 * DEG, pitchRate: 45 * DEG, yawRate: 18 * DEG, easyBank: 70 * DEG, pull: 5, gearDrag: 0.03, needs: 1800, touch: 520,
   wheels: [{ x: -1.55, y: -2.1, z: 1.2 }, { x: 1.55, y: -2.1, z: 1.2 }, { x: 0, y: -2.1, z: -4.2 }],
   hull: [{ x: -6, y: 0.1, z: 2 }, { x: 6, y: 0.1, z: 2 }, { x: 0, y: -0.7, z: -7 }, { x: 0, y: -1, z: 1 }, { x: 0, y: -0.4, z: 7.3 }],
-  eye: { x: 0, y: 1.05, z: -5.2 },
+  eye: { x: 0, y: 1.05, z: -5.2 }, probe: { x: 1.05, y: 1.15, z: -7.6 },
 };
 
 /** Four-engined transport of the German Air Force. */
@@ -139,7 +139,7 @@ export const LIGHTNING: AircraftSpec = {
   rollRate: 170 * DEG, pitchRate: 46 * DEG, yawRate: 18 * DEG, easyBank: 70 * DEG, pull: 5, gearDrag: 0.03, needs: 1800, touch: 520,
   wheels: [{ x: -1.95, y: -2.15, z: 1.2 }, { x: 1.95, y: -2.15, z: 1.2 }, { x: 0, y: -2.15, z: -4.6 }],
   hull: [{ x: -5.3, y: 0, z: 1.6 }, { x: 5.3, y: 0, z: 1.6 }, { x: 0, y: -0.7, z: -7.5 }, { x: 0, y: -1.2, z: 1.5 }, { x: 0, y: -0.7, z: 4.9 }],
-  eye: { x: 0, y: 0.86, z: -6.55 },
+  eye: { x: 0, y: 0.86, z: -6.55 }, probe: { x: 1.15, y: 0.95, z: -8.3 },
 };
 
 /** The largest aircraft ever built, 84 m long, flying almost empty. Only Emmen has a runway for it. */
