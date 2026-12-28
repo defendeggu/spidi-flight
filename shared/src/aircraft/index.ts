@@ -100,9 +100,9 @@ export const AIRLINER: AircraftSpec = {
 
 /** Fighter of the Swiss Air Force, without weapons. */
 export const HORNET: AircraftSpec = {
-  id: 'hornet', name: 'F/A-18', info: 'Jet der Schweizer Luftwaffe: mit Nachbrenner bis 1000 km/h',
+  id: 'hornet', name: 'F/A-18', info: 'Jet der Schweizer Luftwaffe: mit Nachbrenner doppelt so schnell wie ein Verkehrsflugzeug, weit oben bis 1900 km/h',
   mass: 16500, wingArea: 38, aspect: 3.5, oswald: 0.75, cd0: 0.024, clMax: 1.9, clMaxFlaps: 2.4, cdFlaps: 0.07,
-  power: 0, eta: 0, thrustMax: 0, jet: { dry: 98000, full: 158000, limit: 285 },
+  power: 0, eta: 0, thrustMax: 0, jet: { dry: 98000, full: 158000, limit: 285, mach: { low: 1.175, high: 1.83, barrier: 0.02 } },
   rollRate: 180 * DEG, pitchRate: 45 * DEG, yawRate: 18 * DEG, easyBank: 70 * DEG, pull: 5, gearDrag: 0.03, needs: 1800, touch: 520,
   wheels: [{ x: -1.55, y: -2.1, z: 1.2 }, { x: 1.55, y: -2.1, z: 1.2 }, { x: 0, y: -2.1, z: -4.2 }],
   hull: [{ x: -6, y: 0.1, z: 2 }, { x: 6, y: 0.1, z: 2 }, { x: 0, y: -0.7, z: -7 }, { x: 0, y: -1, z: 1 }, { x: 0, y: -0.4, z: 7.3 }],
@@ -133,9 +133,9 @@ export const TIGER: AircraftSpec = {
 
 /** The next fighter of the Swiss Air Force: one engine, no weapons. */
 export const LIGHTNING: AircraftSpec = {
-  id: 'f35', name: 'F-35A', info: 'Neuer Jet der Schweizer Luftwaffe: ein Triebwerk mit gewaltigem Schub',
+  id: 'f35', name: 'F-35A', info: 'Neuer Jet der Schweizer Luftwaffe: ein Triebwerk mit gewaltigem Schub, weit oben bis 1700 km/h',
   mass: 18500, wingArea: 42.7, aspect: 2.68, oswald: 0.78, cd0: 0.022, clMax: 1.9, clMaxFlaps: 2.4, cdFlaps: 0.07,
-  power: 0, eta: 0, thrustMax: 0, jet: { dry: 125000, full: 191000, limit: 285 },
+  power: 0, eta: 0, thrustMax: 0, jet: { dry: 125000, full: 191000, limit: 285, mach: { low: 1.183, high: 1.57, barrier: 0.028 } },
   rollRate: 170 * DEG, pitchRate: 46 * DEG, yawRate: 18 * DEG, easyBank: 70 * DEG, pull: 5, gearDrag: 0.03, needs: 1800, touch: 520,
   wheels: [{ x: -1.95, y: -2.15, z: 1.2 }, { x: 1.95, y: -2.15, z: 1.2 }, { x: 0, y: -2.15, z: -4.6 }],
   hull: [{ x: -5.3, y: 0, z: 1.6 }, { x: 5.3, y: 0, z: 1.6 }, { x: 0, y: -0.7, z: -7.5 }, { x: 0, y: -1.2, z: 1.5 }, { x: 0, y: -0.7, z: 4.9 }],

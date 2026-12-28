@@ -10,6 +10,7 @@ import { DropView } from '../render/dropView';
 import { RefuelView } from '../render/refuelView';
 import { RescueView } from '../render/rescueView';
 import { RingView } from '../render/ringView';
+import { SonicView } from '../render/sonicView';
 import { TowView } from '../render/towView';
 import type { World } from '../render/world';
 import { snapshot } from '../renderer';
@@ -129,6 +130,9 @@ export class Flight {
   private rings: RingView | null = null;
   private rescue: RescueView | null = null;
   private tow: TowView | null = null;
+  private sonic: SonicView | null = null;
+  /** faster than sound */
+  private beyond = false;
   private tanker: RefuelView | null = null;
   /** parachutists: of the task, or for fun */
   private jump: DropRun | null = null;
@@ -168,6 +172,7 @@ export class Flight {
     if (this.input.jumpButton) o.touch?.rename('Absprung');
     this.input.gearUp = this.sim.state.gear === 0;
     if (spec.glider) this.tow = new TowView(world.scene, (x, z) => field.heightAt(x, z));
+    if (spec.jet?.mach) this.sonic = new SonicView(world.scene, spec);
     this.model = createModel(spec, player?.livery ?? o.livery);
     this.camera = new FlightCamera(this.view, spec, field);
     this.dust = new Dust(world.scene);
@@ -257,6 +262,8 @@ export class Flight {
     this.down = 0;
     this.airborne = false;
     this.rescue?.reset();
+    this.sonic?.reset();
+    this.beyond = false;
     if (this.task || this.jump) this.hud = this.begin();
   }
 
@@ -313,11 +320,25 @@ export class Flight {
     this.tanker?.update(this.pos, this.quat, state.crashed, t, this.paused ? 0 : dt, this.time);
     this.dust.update(this.paused ? 0 : dt);
     this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.cam, input.look, this.prefs.calm, dt, sim.spec.rotor ? state.flaps * ROPE : this.jumpView?.below ? 3 : 0);
+    this.rattle(dt);
     this.hud.now = (this.jumpView?.off ?? Infinity) < DROP_FULL * 2.5;
     this.hud.update(sim, input, this.time, this.cam === 'cockpit' && !state.crashed);
     if (this.paused || !ready) audio.quiet();
     else audio.flight(sim, this.cam !== 'chase', this.player?.nr, this.player?.count);
     this.debug?.update(sim, dt);
+  }
+
+  /** Mist and jolts near the speed of sound. */
+  private rattle(dt: number) {
+    const { sonic, sim, view, time } = this;
+    if (!sonic) return;
+    if (sim.state.crashed) return sonic.hide();
+    sonic.update(this.pos, this.quat, sim.info().mach, this.paused ? 0 : dt);
+    if (!sonic.shake || this.prefs.calm || this.paused) return;
+    const a = sonic.shake * 0.018;
+    view.rotateX(Math.sin(time * 61) * a);
+    view.rotateY(Math.sin(time * 47 + 1) * a);
+    view.rotateZ(Math.sin(time * 38 + 2) * a);
   }
 
   /** Takes a picture of what lies ahead, if it is one of the sights. */
@@ -376,6 +397,15 @@ export class Flight {
         this.calls.crash({ cause: st.cause ?? 'ground', seconds: sim.flown.ticks * TICK, metres: sim.flown.metres });
       }
       return;
+    }
+    if (this.sonic) {
+      const { mach } = sim.info();
+      if (!this.beyond && mach >= 1) {
+        this.beyond = true;
+        this.sonic.bang();
+        audio.boom();
+        this.hud.say('Schallmauer durchbrochen!', 3);
+      } else if (mach < 0.96) this.beyond = false;
     }
     if (this.wasTow && !st.tow) {
       audio.release();
@@ -500,6 +530,7 @@ export class Flight {
     this.rescue?.dispose();
     this.tow?.dispose();
     this.tanker?.dispose();
+    this.sonic?.dispose();
     this.jumpView?.dispose();
     this.input.dispose();
     if (this.tag) dropTag(this.tag);

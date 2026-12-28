@@ -605,6 +605,12 @@ Eine A400M fliegt auf 2000 m mit 450 km/h ein Oval über dem Seetal (Geraden 14 
 - **Punkte**: 100, minus 8 pro Abriss und 1 pro 3 Sekunden über 2:30. Drei Sterne ab 80, zwei ab 50.
 - **Abweichung vom Vorbild**: Die echte F-35A tankt über einen Ausleger auf dem Rücken. Im Spiel hat sie wie die F/A-18 einen Tankstutzen rechts am Bug, damit beide an den Schlauch passen.
 
+### Überschall (1.6.0)
+- **Tempo**: F/A-18 bodennah Mach 1,06, auf 12 000 m Mach 1,8; F-35A Mach 1,06 und 1,6. Die Schallgeschwindigkeit sinkt mit der Temperatur bis 11 000 m. An der Schallmauer steigt der Widerstand, in Bodennähe reicht der Schub nur mit Nachbrenner (`jet.mach` in `shared/src/aircraft/`, `waveDrag` in `flight/model.ts`).
+- **Effekt**: `render/sonicView.ts` zeichnet bei Mach 0,97 bis 1,03 einen Nebelkegel und beim Durchbruch einen Ring, dazu Knall und Ruck.
+- **Gelände**: Der Messflug durchs Reusstal mit 540 m/s im Headless-Browser (vom eigenen Rechner geladen, 320 × 180): 0 Bilder ohne feinsten Boden. `?messflug=3` fliegt jetzt mit 360 m/s, dem Höchsttempo in Bodennähe.
+- `PHYSICS` ist 3, der Referenz-Hash bleibt gleich, weil er nur Propellerflugzeuge fliegt.
+
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Wasserflugzeug auf dem Hallwilersee, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
 

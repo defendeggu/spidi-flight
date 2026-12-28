@@ -1,7 +1,7 @@
 import { isBig, span, type AircraftSpec } from '../aircraft/spec';
 import { assist, type Lead, type PlayerInput } from '../flight/assist';
 import { hoverPower, isHeli } from '../flight/heli';
-import { airData, density, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
+import { airData, density, soundSpeed, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
 import { TUNING as T } from '../flight/tuning';
 import { airAt } from '../flight/weather';
 import { clamp, copy3, quatFromAttitude, rotate, vec3, type Vec3 } from '../math';
@@ -140,6 +140,6 @@ export class FlightSim {
   /** Values for the instruments. */
   info() {
     const st = this.state, air = airData(st, this.env.wind), vs = stallSpeed(this.spec, density(st.pos.y), st.flaps);
-    return { ...air, stall: vs, warning: !isHeli(this.spec) && !st.onGround && (air.speed < vs * 1.08 || air.alpha > this.spec.clMax / 6), edge: this.field.edge(st.pos.x, st.pos.z) };
+    return { ...air, mach: air.speed / soundSpeed(st.pos.y), stall: vs, warning: !isHeli(this.spec) && !st.onGround && (air.speed < vs * 1.08 || air.alpha > this.spec.clMax / 6), edge: this.field.edge(st.pos.x, st.pos.z) };
   }
 }

@@ -237,6 +237,12 @@ class Audio {
     this.burst('bandpass', 1400, 700, 0.25, 0.15);
   }
 
+  /** Through the sound barrier: two bangs close together and a long rumble. */
+  boom() {
+    this.burst('lowpass', 500, 45, 0.5, 1.6);
+    setTimeout(() => this.burst('lowpass', 420, 35, 2.2, 1.5), 110);
+  }
+
   crash(water: boolean) {
     if (water) this.burst('bandpass', 900, 200, 1.4, 1.2);
     this.burst('lowpass', 900, 50, 1.3, 1.4);

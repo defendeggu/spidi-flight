@@ -48,7 +48,7 @@ export class Cockpit {
     g.fill();
 
     const x = (i: number) => w / 2 + (i - 2.5) * r * 2.35, y = top + h * 0.06 + r;
-    const fast = sim.spec.needs !== undefined, speeds = u.speed(100) > 250 ? (fast ? 1200 : 420) : fast ? 650 : 230, heights = u.height(1) > 1 ? 1000 : 100;
+    const fast = sim.spec.needs !== undefined, sonic = !!sim.spec.jet?.mach, speeds = u.speed(100) > 250 ? (sonic ? 2000 : fast ? 1200 : 420) : sonic ? 1100 : fast ? 650 : 230, heights = u.height(1) > 1 ? 1000 : 100;
     const shown = u.speed(speed), high = u.height(st.pos.y);
     this.dial(g, x(0), y, r, u.speedUnit, String(shown), (shown / speeds) * 300 - 150, 9);
     this.horizon(g, x(1), y, r, a.bank, a.pitch);

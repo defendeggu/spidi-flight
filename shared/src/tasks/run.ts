@@ -31,10 +31,10 @@ export interface TaskResult {
 export function topSpeed(s: AircraftSpec, height = 800) {
   if (isHeli(s)) return s.rotor.speed;
   const rho = density(height);
-  let lo = 20, hi = s.needs ? 400 : 150;
+  let lo = 20, hi = s.needs ? 700 : 150;
   for (let i = 0; i < 40; i++) {
     const v = (lo + hi) / 2, q = 0.5 * rho * v * v * s.wingArea, cl = (s.mass * G) / q;
-    if (thrust(s, v, 1) > q * (dragCoefficient(s, cl, cl / liftSlope(s) - T.alpha0, 0) + waveDrag(s, v))) lo = v;
+    if (thrust(s, v, 1) > q * (dragCoefficient(s, cl, cl / liftSlope(s) - T.alpha0, 0) + waveDrag(s, v, height))) lo = v;
     else hi = v;
   }
   return lo;

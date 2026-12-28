@@ -11,7 +11,7 @@ const URI: [number, number, number][] = [
   [29900, 800, 32500], [31300, 950, 37500], [31000, 1150, 40700], [28800, 1300, 44200], [26900, 1450, 47300], [26000, 1650, 51200], [26400, 1800, 54800],
 ];
 /** Faster than the propeller aircraft, so that loading is tested harder than in play; the last route has the speed of the F/A-18 with afterburner. */
-const SPEED = 180, JET = 290;
+const SPEED = 180, JET = 360;
 
 const curve = (points: [number, number, number][]) => {
   const c = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');

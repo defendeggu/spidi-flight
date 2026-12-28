@@ -79,8 +79,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | PC-21 | Trainer der Schweizer Luftwaffe, bis 620 km/h, Einziehfahrwerk; ab 850 m Piste |
 | Verkehrsflugzeug | Jet mit 150 Plätzen aus Spidi Race, schwer und träge; ab Emmen und Buochs |
 | F-5E Tiger | Jet der Patrouille Suisse, klein, leicht und wendig, mit Nachbrenner bis 950 km/h; ab Emmen und Buochs |
-| F/A-18 | Jet der Schweizer Luftwaffe ohne Waffen, mit Nachbrenner bis 1000 km/h; ab Emmen und Buochs |
-| F-35A | neuer Jet der Schweizer Luftwaffe ohne Waffen, ein Triebwerk mit gewaltigem Schub; ab Emmen und Buochs |
+| F/A-18 | Jet der Schweizer Luftwaffe ohne Waffen, mit Nachbrenner durch die Schallmauer, auf 12 000 m bis 1900 km/h; ab Emmen und Buochs |
+| F-35A | neuer Jet der Schweizer Luftwaffe ohne Waffen, ein Triebwerk mit gewaltigem Schub, auf 12 000 m bis 1700 km/h; ab Emmen und Buochs |
 | A400M | Transporter der deutschen Luftwaffe mit vier Propellern und Fallschirmspringern; ab Emmen und Buochs |
 | An-225 | das grösste Flugzeug der Welt: sechs Triebwerke, 32 Räder, 88 m Spannweite; nur ab Emmen |
 | Rettungshelikopter | schwebt, dreht auf der Stelle und hat eine Winde |

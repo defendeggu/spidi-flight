@@ -21,6 +21,8 @@ export interface JetSpec {
   full: number;
   /** the drag rises so steeply towards this speed that nothing gets past it in level flight (m/s) */
   limit: number;
+  /** gets through the sound barrier: `limit` counts below it, these Mach numbers near the ground and high up take its place */
+  mach?: { low: number; high: number; /** drag coefficient of the barrier */ barrier: number };
 }
 
 /** One aircraft: SI units, angles in rad (concept 3.3). Body axes: x right, y up, z back (nose at −z). */

@@ -36,7 +36,7 @@ export function follow(st: FlightState, s: AircraftSpec, env: Env, aim: Aim): Co
   if (isBig(s) && st.pos.y + s.wheels[0].y - env.field.heightAt(st.pos.x, st.pos.z) < 6) pitch = Math.min(pitch, (TAIL - attitude(st.q).pitch) * 1.5);
 
   const cl = clamp((load * s.mass * G) / q, 0, clMaxAt(s, st.flaps));
-  const drag = q * (s.gearDrag === undefined ? dragCoefficient(s, cl, target, st.flaps) : dragCoefficient(s, cl, target, st.flaps) + waveDrag(s, v) + s.gearDrag * (st.gear ?? 0)) + s.mass * G * Math.sin(aim.climb);
+  const drag = q * (s.gearDrag === undefined ? dragCoefficient(s, cl, target, st.flaps) : dragCoefficient(s, cl, target, st.flaps) + waveDrag(s, v, st.pos.y) + s.gearDrag * (st.gear ?? 0)) + s.mass * G * Math.sin(aim.climb);
   return {
     roll: clamp((T.easyBankGain * (aim.bank - bank)) / s.rollRate, -1, 1),
     pitch: clamp(pitch / s.pitchRate, -1, 1),

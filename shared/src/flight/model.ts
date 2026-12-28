@@ -92,8 +92,19 @@ export function leverFor(s: AircraftSpec, speed: number, force: number) {
   const more = force - s.jet.dry;
   return more <= 0 ? (force / s.jet.dry) * T.burner : s.jet.full > s.jet.dry ? T.burner + (more / (s.jet.full - s.jet.dry)) * (1 - T.burner) : 1;
 }
-/** Drag coefficient of a jet near its greatest speed. */
-export const waveDrag = (s: AircraftSpec, speed: number) => (s.jet ? T.waveDrag * Math.max(0, speed / s.jet.limit - 0.85) ** 2 : 0);
+/** Speed of sound (m/s): falls with the temperature up to 11 km. */
+export const soundSpeed = (h: number) => 340.3 * Math.sqrt(Math.max(216.65, 288.15 - 0.0065 * h) / 288.15);
+/** height from which the greatest Mach number is reached (m) */
+const THIN = 12000;
+
+/** Drag coefficient of a jet near its greatest speed, and of the sound barrier for those that get through. */
+export function waveDrag(s: AircraftSpec, speed: number, h: number) {
+  if (!s.jet) return 0;
+  const { mach, limit } = s.jet, over = (top: number) => T.waveDrag * Math.max(0, speed / top - 0.85) ** 2;
+  if (!mach) return over(limit);
+  const sound = soundSpeed(h), t = clamp((speed / sound - 0.88) / 0.12, 0, 1);
+  return mach.barrier * t * t * (3 - 2 * t) + over(sound * (mach.low + (mach.high - mach.low) * clamp(h / THIN, 0, 1)));
+}
 
 /** Induced drag shrinks close to the ground (h: height of the wing). */
 export function groundEffect(h: number, b: number) {
@@ -205,7 +216,7 @@ function substep(st: FlightState, c: Controls, s: AircraftSpec, field: HeightFie
   if (speed > 0.5) {
     const v = vec3((st.vel.x - wind.x) / speed, (st.vel.y - wind.y) / speed, (st.vel.z - wind.z) / speed);
     const cl = liftCoefficient(s, alpha, st.flaps), brake = c.brake ? T.airbrakeDrag : 0;
-    const cd = dragCoefficient(s, cl, alpha, st.flaps, groundEffect(st.pos.y + 0.8 - ground, span(s))) + T.sideDrag * beta * beta + brake + waveDrag(s, speed) + (s.gearDrag ?? 0) * (st.gear ?? 0);
+    const cd = dragCoefficient(s, cl, alpha, st.flaps, groundEffect(st.pos.y + 0.8 - ground, span(s))) + T.sideDrag * beta * beta + brake + waveDrag(s, speed, st.pos.y) + (s.gearDrag ?? 0) * (st.gear ?? 0);
     add(normalize3(cross(right, v)), q * cl);
     add(v, -q * cd);
     add(normalize3(cross(v, up)), -q * T.sideForce * beta);
