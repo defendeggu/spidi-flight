@@ -124,9 +124,12 @@ Beide nutzen **dieselbe Physik**. «Einfach» ist ein Regler davor, kein zweites
 | **Verkehrsflugzeug** | Jet aus Spidi Race, schwer und träge; Start nur in Emmen und Buochs | M10 |
 | **F/A-18** | Jet der Schweizer Luftwaffe, ohne Waffen; Start nur in Emmen und Buochs | M10 |
 | **A400M** | Transporter der deutschen Luftwaffe, vier Propeller; Start nur in Emmen und Buochs | M10 |
+| **F-5E Tiger** | Jet der Patrouille Suisse, leicht und wendig; Start nur in Emmen und Buochs | 1.5.0 |
+| **F-35A** | neuer Jet der Schweizer Luftwaffe, ohne Waffen; Start nur in Emmen und Buochs | 1.5.0 |
+| **An-225** | grösstes Flugzeug der Welt, sechs Triebwerke; Start nur in Emmen | 1.5.0 |
 | **FPV-Drohne** | klein, direkt, Bodennähe | Ausbau |
 
-Eigene Fantasienamen, keine Hersteller und keine echten Kennzeichen. **Ausnahmen auf Wunsch**: Piper L-4 HB-ODH, PC-6 «Felix», ab M10 auch PC-21, F/A-18 und A400M mit den Farben ihrer Luftwaffen. Das Air-Race-Flugzeug bekommt eine eigene Lackierung im Stil dieser Rennen, ohne Logo und Namen des Sponsors. Alle Modelle sind selbst gebaut, Fotos dienen nur als Vorlage. Bevor das Repo öffentlich wird, Namen und Kennzeichen nochmals prüfen.
+Eigene Fantasienamen, keine Hersteller und keine echten Kennzeichen. **Ausnahmen auf Wunsch**: Piper L-4 HB-ODH, PC-6 «Felix», ab M10 auch PC-21, F/A-18 und A400M mit den Farben ihrer Luftwaffen, ab 1.5.0 F-5E Tiger (Patrouille Suisse), F-35A (Schweizer Luftwaffe) und An-225, alle ohne Kennzeichen. Das Air-Race-Flugzeug bekommt eine eigene Lackierung im Stil dieser Rennen, ohne Logo und Namen des Sponsors. Alle Modelle sind selbst gebaut, Fotos dienen nur als Vorlage. Bevor das Repo öffentlich wird, Namen und Kennzeichen nochmals prüfen.
 
 **Startwerte**, vorab mit den Formeln aus 3.1 auf Meereshöhe nachgerechnet:
 
@@ -155,7 +158,14 @@ Die Rollstrecken sind einfach gerechnet: Hartbelag, kein Wind, Abheben bei 1,15 
 | Höchstgeschwindigkeit im Spiel | 407 km/h | 621 km/h | 808 km/h | 1025 km/h | 687 km/h |
 | Kürzeste Piste | – | 850 m | 1800 m | 1800 m | 1800 m |
 
-Die Flügel der drei grossen tragen mehr als in Wirklichkeit, damit der Anflug von Hand gelingt und auf 1880 m in Buochs endet. Der Widerstand steigt nahe der Höchstgeschwindigkeit steil an.
+| Wert | F-5E Tiger | F-35A | An-225 |
+| --- | --- | --- | --- |
+| Masse | 6500 kg | 18 500 kg | 350 000 kg (fast leer) |
+| Antrieb | 36 kN, mit Nachbrenner 52 kN | 125 kN, mit Nachbrenner 191 kN | 1377 kN |
+| Höchstgeschwindigkeit im Spiel | 955 km/h | 1033 km/h | 762 km/h |
+| Kürzeste Piste | 1800 m | 1800 m | 2200 m |
+
+Die Flügel der grossen Flugzeuge tragen mehr als in Wirklichkeit, damit der Anflug von Hand gelingt und auf 1880 m in Buochs endet. Der Widerstand steigt nahe der Höchstgeschwindigkeit steil an.
 
 Kurvenradien zur Planung der Ringe: bei 110 km/h und 30° Schräglage 165 m, bei 200 km/h und 60° Schräglage 182 m.
 

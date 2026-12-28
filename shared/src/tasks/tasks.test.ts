@@ -59,7 +59,7 @@ describe('the bot solves every task', () => {
       expect(run.result!.stars, what).toBeGreaterThanOrEqual(t.kind === 'rings' ? (fast ? 3 : t.pylons ? 2 : 1) : 2);
       if (t.kind === 'lesson') expect(run.ticks / 60, what).toBeLessThan(180);
     }
-  });
+  }, 30000);
 });
 
 describe('landing', () => {

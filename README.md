@@ -1,6 +1,6 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-1.4.1-ffcc00)
+![Version](https://img.shields.io/badge/version-1.5.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
@@ -22,6 +22,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | ![Rettung mit der Winde](docs/rettung.jpg) | ![Rennen im Netzwerk](docs/netzwerk.jpg) |
 | **Air Race in Emmen** | **F/A-18 mit Nachbrenner** |
 | ![Air Race in Emmen](docs/airrace.jpg) | ![F/A-18 mit Nachbrenner](docs/fa18.jpg) |
+| **F-5E Tiger der Patrouille Suisse** | **An-225 in Emmen** |
+| ![F-5E Tiger der Patrouille Suisse](docs/tiger.jpg) | ![An-225 in Emmen](docs/an225.jpg) |
 | **Vierwaldstättersee und Pilatus** | **Dörfer am echten Ort** |
 | ![Vierwaldstättersee und Pilatus](docs/pilatus.jpg) | ![Dorf mit Kirche](docs/dorf.jpg) |
 | **Altdorf am Urnersee** | **Andermatt und die Reuss** |
@@ -75,8 +77,11 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | Air-Race-Flugzeug | klein und extrem wendig, gebaut für die Pylonen |
 | PC-21 | Trainer der Schweizer Luftwaffe, bis 620 km/h, Einziehfahrwerk; ab 850 m Piste |
 | Verkehrsflugzeug | Jet mit 150 Plätzen aus Spidi Race, schwer und träge; ab Emmen und Buochs |
+| F-5E Tiger | Jet der Patrouille Suisse, klein, leicht und wendig, mit Nachbrenner bis 950 km/h; ab Emmen und Buochs |
 | F/A-18 | Jet der Schweizer Luftwaffe ohne Waffen, mit Nachbrenner bis 1000 km/h; ab Emmen und Buochs |
+| F-35A | neuer Jet der Schweizer Luftwaffe ohne Waffen, ein Triebwerk mit gewaltigem Schub; ab Emmen und Buochs |
 | A400M | Transporter der deutschen Luftwaffe mit vier Propellern und Fallschirmspringern; ab Emmen und Buochs |
+| An-225 | das grösste Flugzeug der Welt: sechs Triebwerke, 32 Räder, 88 m Spannweite; nur ab Emmen |
 | Rettungshelikopter | schwebt, dreht auf der Stelle und hat eine Winde |
 | Segelflugzeug | ohne Motor: hinauf am Schleppseil, oben trägt der Wind am Hang |
 

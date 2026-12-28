@@ -84,7 +84,7 @@ export const PC21: AircraftSpec = {
 };
 
 /*
- * The three big ones. Their wings carry more than the real ones (slats and flaps count half already in cruise), so that
+ * The big ones. Their wings carry more than the real ones (slats and flaps count half already in cruise), so that
  * approaches are slow enough to be flown by hand and end on the 1880 m of Buochs.
  */
 /** The jet of the airport of Spidi Race, 37 m long. */
@@ -120,9 +120,42 @@ export const ATLAS: AircraftSpec = {
   eye: { x: 0, y: 1.3, z: -17.3 },
 };
 
+/** Light fighter of the Swiss display team, without weapons. */
+export const TIGER: AircraftSpec = {
+  id: 'tiger', name: 'F-5E Tiger', info: 'Jet der Patrouille Suisse: klein, leicht und sehr wendig',
+  mass: 6500, wingArea: 17.3, aspect: 3.82, oswald: 0.75, cd0: 0.023, clMax: 2, clMaxFlaps: 2.6, cdFlaps: 0.07,
+  power: 0, eta: 0, thrustMax: 0, jet: { dry: 36000, full: 52000, limit: 270 },
+  rollRate: 200 * DEG, pitchRate: 48 * DEG, yawRate: 18 * DEG, easyBank: 70 * DEG, pull: 5, gearDrag: 0.03, needs: 1800, touch: 520,
+  wheels: [{ x: -1.85, y: -1.7, z: 0.65 }, { x: 1.85, y: -1.7, z: 0.65 }, { x: 0, y: -1.7, z: -4.5 }],
+  hull: [{ x: -4.1, y: -0.35, z: 0.8 }, { x: 4.1, y: -0.35, z: 0.8 }, { x: 0, y: -0.65, z: -6 }, { x: 0, y: -0.7, z: 1 }, { x: 0, y: -0.25, z: 5.8 }],
+  eye: { x: 0, y: 0.66, z: -3.95 },
+};
+
+/** The next fighter of the Swiss Air Force: one engine, no weapons. */
+export const LIGHTNING: AircraftSpec = {
+  id: 'f35', name: 'F-35A', info: 'Neuer Jet der Schweizer Luftwaffe: ein Triebwerk mit gewaltigem Schub',
+  mass: 18500, wingArea: 42.7, aspect: 2.68, oswald: 0.78, cd0: 0.022, clMax: 1.9, clMaxFlaps: 2.4, cdFlaps: 0.07,
+  power: 0, eta: 0, thrustMax: 0, jet: { dry: 125000, full: 191000, limit: 285 },
+  rollRate: 170 * DEG, pitchRate: 46 * DEG, yawRate: 18 * DEG, easyBank: 70 * DEG, pull: 5, gearDrag: 0.03, needs: 1800, touch: 520,
+  wheels: [{ x: -1.95, y: -2.15, z: 1.2 }, { x: 1.95, y: -2.15, z: 1.2 }, { x: 0, y: -2.15, z: -4.6 }],
+  hull: [{ x: -5.3, y: 0, z: 1.6 }, { x: 5.3, y: 0, z: 1.6 }, { x: 0, y: -0.7, z: -7.5 }, { x: 0, y: -1.2, z: 1.5 }, { x: 0, y: -0.7, z: 4.9 }],
+  eye: { x: 0, y: 0.86, z: -6.55 },
+};
+
+/** The largest aircraft ever built, 84 m long, flying almost empty. Only Emmen has a runway for it. */
+export const MRIYA: AircraftSpec = {
+  id: 'an225', name: 'An-225', info: 'Das grösste Flugzeug der Welt: sechs Triebwerke, 32 Räder, 88 m Spannweite',
+  mass: 350000, wingArea: 905, aspect: 8.63, oswald: 0.8, cd0: 0.022, clMax: 2.2, clMaxFlaps: 2.8, cdFlaps: 0.06,
+  power: 0, eta: 0, thrustMax: 0, jet: { dry: 1377000, full: 1377000, limit: 220 },
+  rollRate: 20 * DEG, pitchRate: 12 * DEG, yawRate: 7 * DEG, easyBank: 32 * DEG, gearDrag: 0.014, needs: 2200, touch: 560,
+  wheels: [{ x: -4.45, y: -5.7, z: 1.4 }, { x: 4.45, y: -5.7, z: 1.4 }, { x: 0, y: -5.7, z: -27.4 }],
+  hull: [{ x: -44, y: 1.4, z: 16 }, { x: 44, y: 1.4, z: 16 }, { x: 0, y: -3.8, z: -32 }, { x: 0, y: -4.9, z: 3 }, { x: 0, y: 1.6, z: 38 }, { x: -26.6, y: -2.4, z: -2 }, { x: 26.6, y: -2.4, z: -2 }],
+  eye: { x: 0, y: 2.6, z: -31.6 },
+};
+
 /** the ones with wings and an engine that start everywhere … */
 export const PLANES = [TRAINER, PIPER, PORTER, AEROBAT, RACER] as const;
 /** … and those that need a long runway */
-export const FLEET = [PC21, AIRLINER, HORNET, ATLAS] as const;
+export const FLEET = [PC21, TIGER, HORNET, LIGHTNING, AIRLINER, ATLAS, MRIYA] as const;
 export const AIRCRAFT = [...PLANES, ...FLEET, HELICOPTER, GLIDER] as const;
 export const aircraftById = (id: string) => AIRCRAFT.find((a) => a.id === id);
