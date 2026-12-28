@@ -33,6 +33,17 @@ export const PORTER: AircraftSpec = {
   hull: [{ x: -7.8, y: 0.95, z: 0 }, { x: 7.8, y: 0.95, z: 0 }, { x: 0, y: -0.7, z: -4.6 }],
 };
 
+/** Bush plane with a radial engine on floats that hold retractable wheels: lands on lakes and on runways. */
+export const BEAVER: AircraftSpec = {
+  id: 'beaver', name: 'DHC-2 Beaver', info: 'Buschflugzeug mit Sternmotor, landet auf Seen und auf Pisten',
+  mass: 2300, wingArea: 23.2, aspect: 9.2, oswald: 0.75, cd0: 0.056, clMax: 1.75, clMaxFlaps: 2.5, cdFlaps: 0.07,
+  power: 336000, eta: 0.76, thrustMax: 8200,
+  rollRate: 58 * DEG, pitchRate: 36 * DEG, yawRate: 22 * DEG, gearDrag: 0.004,
+  wheels: [{ x: -1.45, y: -2.65, z: 0.75 }, { x: 1.45, y: -2.65, z: 0.75 }, { x: 0, y: -2.65, z: -2.75 }],
+  floats: [{ x: -1.45, y: -2.32, z: 0.5 }, { x: 1.45, y: -2.32, z: 0.5 }, { x: -1.45, y: -2.1, z: -2.4 }, { x: 1.45, y: -2.1, z: -2.4 }, { x: -1.45, y: -2.05, z: 3 }, { x: 1.45, y: -2.05, z: 3 }],
+  hull: [{ x: -7.2, y: 1.15, z: 0 }, { x: 7.2, y: 1.15, z: 0 }, { x: 0, y: -0.7, z: -2.1 }, { x: 0, y: 0, z: 6.4 }],
+};
+
 /** Small low-wing aerobatic aircraft, for rings and races. */
 export const AEROBAT: AircraftSpec = {
   id: 'aerobat', name: 'Kunstflugzeug', info: 'Wendig und stark, für Ringe und Rennen',
@@ -154,7 +165,7 @@ export const MRIYA: AircraftSpec = {
 };
 
 /** the ones with wings and an engine that start everywhere … */
-export const PLANES = [TRAINER, PIPER, PORTER, AEROBAT, RACER] as const;
+export const PLANES = [TRAINER, PIPER, PORTER, BEAVER, AEROBAT, RACER] as const;
 /** … and those that need a long runway */
 export const FLEET = [PC21, TIGER, HORNET, LIGHTNING, AIRLINER, ATLAS, MRIYA] as const;
 export const AIRCRAFT = [...PLANES, ...FLEET, HELICOPTER, GLIDER] as const;

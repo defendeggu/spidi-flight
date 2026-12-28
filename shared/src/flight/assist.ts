@@ -2,7 +2,7 @@ import { isBig, type AircraftSpec } from '../aircraft/spec';
 import { angleDiff, attitude, clamp, DEG } from '../math';
 import type { Runway } from '../terrain/runway';
 import { assistHeli, isHeli } from './heli';
-import { airData, clMaxAt, density, dragCoefficient, G, leverFor, liftSlope, stallAngle, stallSpeed, waveDrag, type Controls, type Env, type FlightState } from './model';
+import { afloat, airData, clMaxAt, density, dragCoefficient, G, leverFor, liftSlope, stallAngle, stallSpeed, waveDrag, type Controls, type Env, type FlightState } from './model';
 import { TUNING as T } from './tuning';
 
 /** Where the aircraft should go; `follow` turns it into stick movements. */
@@ -50,6 +50,13 @@ export function follow(st: FlightState, s: AircraftSpec, env: Env, aim: Aim): Co
 
 /** Wheels for those who do not think of them: in once it is fast and off the ground, out for the approach. `fast`: multiple of the stall speed */
 function gearOut(st: FlightState, s: AircraftSpec, env: Env, fast: number) {
+  const { x, z } = st.pos;
+  if (s.floats) {
+    // out only for land: low over a meadow, or lined up with a runway
+    if (st.onGround) return !afloat(st, s, env.field);
+    const up = st.pos.y + s.wheels[0].y - env.field.heightAt(x, z);
+    return (up < 60 && !env.field.isWater(x, z) && !env.field.isWater(x + st.vel.x * 3, z + st.vel.z * 3)) || (up < 250 && fast < 1.7 && !!runwayAhead(st, env.field.runways));
+  }
   const out = (st.gear ?? 1) > 0.5, h = st.pos.y + s.wheels[0].y - env.field.heightAt(st.pos.x, st.pos.z);
   return out ? h < 20 || fast < 1.55 : fast < 1.48 && h < 500;
 }
@@ -150,7 +157,7 @@ export function assist(st: FlightState, s: AircraftSpec, env: Env, input: Player
   const { height, rise } = groundBelow(st, s, env), overWater = field.isWater(st.pos.x, st.pos.z);
   // over water only towards a runway behind the shore
   const ahead = slow > 0.3 && input.guide ? runwayAhead(st, field.runways) : undefined;
-  const landing = slow > 0.3 && (!overWater || !!ahead);
+  const landing = slow > 0.3 && (!overWater || !!ahead || !!s.floats);
   let climb = input.pitch * T.easyClimb, stick = input.roll;
   const free = s.glider && !st.tow, sail = vs * (slow > 0.3 ? T.easySlow : T.soarCruise + (input.pitch > 0 ? T.soarSlow - T.soarCruise : T.soarCruise - T.soarFast) * input.pitch);
   // without an engine the sticks set the speed; rising air carries the glider up on top

@@ -45,7 +45,7 @@ const VOLUMES: [number, string][] = [[0, 'Aus'], [0.3, 'Leise'], [0.6, 'Normal']
 const CAUSES: Record<CrashCause, string> = {
   ground: 'Du bist in den Boden geflogen.', water: 'Du bist im Wasser gelandet.', hard: 'Die Landung war zu hart.',
   trees: 'Die Bäume waren höher als du.', house: 'Da stand ein Haus im Weg.', tower: 'Der Sendeturm stand im Weg.',
-  gear: 'Das Fahrwerk war noch eingezogen.', tanker: 'Du bist mit dem Tankflugzeug zusammengestossen.',
+  gear: 'Das Fahrwerk war noch eingezogen.', wheels: 'Auf dem Wasser müssen die Räder eingezogen sein.', tanker: 'Du bist mit dem Tankflugzeug zusammengestossen.',
 };
 
 const KINDS: [TaskKind, string][] = [['lesson', 'Flugschule'], ['rings', 'Ringe und Air Race'], ['landing', 'Landewertung'], ['rescue', 'Rettungseinsätze mit dem Helikopter'], ['soar', 'Segelflug'], ['tour', 'Rundflug mit Fotos'], ['drop', 'Fallschirmspringer'], ['refuel', 'Luftbetankung']];
