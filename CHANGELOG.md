@@ -6,6 +6,7 @@
 - «Einfach» passt das Tempo dem Tanker an und hilft auf den letzten Metern, bei «Pilot» fliegst du alles selbst. Wer dort den Tanker berührt, stürzt ab
 - Anzeige für Tank, Abstand, Höhe, Seite und Annäherung zum Korb, der Tanker mit seinem Oval auf der Karte
 - Bis zu 100 Punkte und drei Sterne, Rangliste und neues Abzeichen «Vollgetankt»
+- Kompassrose unter der Karte, und unter der Höhe über Boden steht klein die Höhe über Meer
 
 ## 1.5.0 – 28.12.2026
 

@@ -25,6 +25,12 @@ const PAPI = [3.1, 3.7, 4.3, 5].map((d) => (d * Math.PI) / 180);
 
 const pad3 = (n: number) => String(n).padStart(3, '0');
 
+/** Compass rose: turns under a fixed mark, the course stands in the middle. */
+const ROSE = html`<div class="rose"><svg viewBox="-50 -50 100 100"><g data-h="rose"><circle r="46" />
+  ${Array.from({ length: 24 }, (_, i) => html`<path d="M0 -46V${i % 6 ? (i % 2 ? -42 : -39) : -36}" transform="rotate(${i * 15})" />`)}
+  ${['N', 'O', 'S', 'W'].map((c, i) => html`<text y="-23" class="${i ? '' : 'north'}" transform="rotate(${i * 90})">${c}</text>`)}</g>
+  <path class="mark" d="M0 -38L-5 -49H5Z" /><text class="now" y="5" data-h="heading"></text></svg></div>`;
+
 export class Hud {
   private el: Record<string, HTMLElement> = {};
   private shown = 0;
@@ -38,7 +44,8 @@ export class Hud {
     const u = units(prefs.units), pilot = prefs.mode === 'pilot', glider = !!sim.spec.glider;
     setHtml(root, html`<div class="flight ${small ? 'small' : ''}">
       <div class="gauge speed"><b data-h="speed">0</b><small>${u.speedUnit}</small></div>
-      <div class="gauge height"><b data-h="height">0</b><small>${u.heightUnit} über Boden</small></div>
+      <div class="gauge height"><b data-h="height">0</b><small>${u.heightUnit} über Boden</small><small class="msl"><span data-h="msl"></span> ${u.heightUnit} ü. M.</small></div>
+      ${ROSE}
       ${pilot && html`<div class="horizon"><div class="ball" data-h="ball"></div><i></i></div>`}
       ${(pilot || glider) && html`<div class="panelbar"><span>Kurs <b data-h="course"></b>°</span><span>Steigen <b data-h="climb"></b> ${u.climbUnit}</span>
           <span>Höhe <b data-h="alt"></b> ${u.heightUnit}</span></div>`}
@@ -89,6 +96,9 @@ export class Hud {
     const ground = sim.field.heightAt(st.pos.x, st.pos.z), pilot = sim.mode === 'pilot';
     this.set('speed', String(u.speed(info.speed)));
     this.set('height', String(Math.max(0, u.height(st.pos.y + sim.spec.wheels[0].y - ground))));
+    this.set('msl', String(u.height(st.pos.y)));
+    this.set('heading', `${pad3(Math.round((a.heading * 180) / Math.PI + 360) % 360)}°`);
+    this.el.rose.setAttribute('transform', `rotate(${((-a.heading * 180) / Math.PI).toFixed(1)})`);
     if (this.shown && performance.now() > this.shown) {
       this.shown = 0;
       this.el.photo.replaceChildren();
