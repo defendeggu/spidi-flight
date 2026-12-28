@@ -15,6 +15,8 @@ export interface WingShape {
   /** share of the chord in front of flaps and ailerons */
   cut: number;
   flap?: Pt;
+  /** a second flap farther out, for a trailing edge with a kink */
+  flapOut?: Pt;
   aileron?: Pt;
   camber?: number;
   /** colour of cut ends */
@@ -65,7 +67,7 @@ export function buildWing(kit: Kit, root: THREE.Object3D, w: WingShape, swap: Sw
     paint(q);
     // the edges of flaps and ailerons
     const half = planform(w.rows, { thick: w.thick, round: w.round }), back = (x: number, c: number): Pt => { const r = ribAt(half, Math.abs(x)); return [x, r.le + c * r.chord]; };
-    for (const m of [w.flap, w.aileron]) if (m) for (const s of [-1, 1]) q.line('rgba(12,18,30,0.4)', 0.006, [back(s * m[0], 1.02), back(s * m[0], w.cut), back(s * m[1], w.cut), back(s * m[1], 1.02)]);
+    for (const m of [w.flap, w.flapOut, w.aileron]) if (m) for (const s of [-1, 1]) q.line('rgba(12,18,30,0.4)', 0.006, [back(s * m[0], 1.02), back(s * m[0], w.cut), back(s * m[1], w.cut), back(s * m[1], 1.02)]);
     // rows of rivets, or ribs under the fabric
     const step = w.ribs ?? 0.6;
     if (step) q.joints(Array.from({ length: Math.floor((2 * b) / step) }, (_, i) => -b + (i + 0.5) * step), [], w.ribs ? 0.75 : 0.45);
@@ -79,7 +81,7 @@ export function buildWing(kit: Kit, root: THREE.Object3D, w: WingShape, swap: Sw
     for (const r of [part[0], part[part.length - 1]]) kit.put(endCap(r, c0, c1, camber), swap(w.edge), 'gloss', parent);
   };
   // moving parts from the inside out, the rest of the trailing edge is fixed
-  const moving = [w.flap && { at: w.flap, list: flaps }, w.aileron && { at: w.aileron, list: ailerons }].filter((m) => !!m);
+  const moving = [w.flap && { at: w.flap, list: flaps }, w.flapOut && { at: w.flapOut, list: flaps }, w.aileron && { at: w.aileron, list: ailerons }].filter((m) => !!m);
   if (!from) piece(-b, b, 0, w.cut, root);
   for (const s of [-1, 1]) {
     const span = (p: number, q: number): Pt => (s < 0 ? [-q, -p] : [p, q]);

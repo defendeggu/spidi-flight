@@ -25,7 +25,7 @@ Spidi Race, Spidi Run und Spidi Ski (github.com/defendeggu/). Konzept: docs/KONZ
 - Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
 - Zur Laufzeit nichts aus dem Internet laden. Rohdaten (data-src/) nicht committen.
 - Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage.
-- Nur eigene oder CC0-Assets. Keine Marken, Kennzeichen oder echten Personen (Ausnahmen: Piper L-4 HB-ODH, PC-6 «Felix»).
+- Nur eigene oder CC0-Assets. Keine Marken, Kennzeichen oder echten Personen (Ausnahmen: Piper L-4 HB-ODH, PC-6 «Felix», PC-21, F/A-18, A400M, F-5E Tiger der Patrouille Suisse, F-35A, An-225).
 - Quellen in CREDITS.md und im Spiel: swisstopo und OpenStreetMap.
 - UI-Texte auf Deutsch, Schweizer Schreibweise («ss»). HTML nur über html.ts (Escaping).
 - Netzwerknachrichten immer validieren. Der Server entscheidet über Ringe und Zeiten.

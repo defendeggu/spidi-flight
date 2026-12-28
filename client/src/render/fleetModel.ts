@@ -9,42 +9,47 @@ import { buildFin, buildStab, buildWing } from './wings';
 /**
  * The big ones: airliner, F/A-18 and A400M, after three-view drawings and photos. Body axes as in the physics: x right, y up, nose at −z.
  */
-const BLACK = '#121417', STEEL = '#b9bfc6';
+export const BLACK = '#121417', STEEL = '#b9bfc6';
 
 export class FleetModel extends BuiltModel {
-  private legs: Leg[] = [];
+  protected legs: (Leg & { lift?: number })[] = [];
   private props: { blades: THREE.Group; disc: THREE.Mesh; way: number }[] = [];
-  private flames: THREE.Mesh[] = [];
-  private flaps: THREE.Object3D[] = [];
-  private ailerons: THREE.Object3D[] = [];
-  private stabs: THREE.Object3D[] = [];
-  private elevators: THREE.Object3D[] = [];
-  private rudders: THREE.Object3D[] = [];
+  protected flames: THREE.Mesh[] = [];
+  protected flaps: THREE.Object3D[] = [];
+  protected ailerons: THREE.Object3D[] = [];
+  protected stabs: THREE.Object3D[] = [];
+  protected elevators: THREE.Object3D[] = [];
+  protected rudders: THREE.Object3D[] = [];
   private spin = 0;
 
   constructor(readonly spec: AircraftSpec) {
-    super(spec.id === 'airliner' ? 0.5 : 0);
-    if (spec.id === 'hornet') this.hornet();
-    else if (spec.id === 'a400m') this.atlas();
-    else this.airliner();
+    super(['airliner', 'tiger', 'an225'].includes(spec.id) ? 0.5 : 0);
+    this.build();
     this.finish();
   }
+  protected build() {
+    if (this.spec.id === 'hornet') this.hornet();
+    else if (this.spec.id === 'a400m') this.atlas();
+    else this.airliner();
+  }
 
-  private put(g: THREE.BufferGeometry | THREE.BufferGeometry[], color: string, finish: Finish = 'gloss', to?: THREE.Object3D) {
+  protected put(g: THREE.BufferGeometry | THREE.BufferGeometry[], color: string, finish: Finish = 'gloss', to?: THREE.Object3D) {
     this.kit.put(g, color, finish, to);
   }
-  private hull(st: Station[], color: string, x = 0, round: Pt = [0.12, 0.04], n = 24) {
+  protected hull(st: Station[], color: string, x = 0, round: Pt = [0.12, 0.04], n = 24) {
     this.put(fuselage(smoothStations(st, 4), round, n).translate(x, 0, 0), color);
   }
-  private leg(at: [number, number, number], axis: 'x' | 'z', to: number) {
+  /** `lift`: rises by so much instead of swinging in */
+  protected leg(at: [number, number, number], axis: 'x' | 'z', to: number, lift?: number) {
     const pivot = new THREE.Group();
     pivot.position.set(...at);
     this.root.add(pivot);
-    this.legs.push({ pivot, axis, to });
+    this.legs.push({ pivot, axis, to, lift });
+    pivot.userData.y = at[1];
     return pivot;
   }
   /** Leg with twin wheels: `n` pairs one behind the other, `r` radius, `gap` half distance of a pair (0 = one wheel). */
-  private strut(i: number, top: number, r: number, gap: number, n: number, axis: 'x' | 'z', to: number, thick: number) {
+  protected strut(i: number, top: number, r: number, gap: number, n: number, axis: 'x' | 'z', to: number, thick: number) {
     const p = this.spec.wheels[i], g = this.leg([p.x, top, p.z], axis, to), ground = p.y - top, axle = ground + r, way = i === 2 ? 1 : -1;
     this.put(rod([0, 0, 0], [0, axle * 0.55, 0], thick), '#e4e6e8', 'gloss', g);
     this.put(rod([0, axle * 0.5, 0], [0, axle, 0], thick * 0.66), STEEL, 'metal', g);
@@ -147,6 +152,19 @@ export class FleetModel extends BuiltModel {
     blade(this.kit, planform([[0, z + 0.7, z + 5.4, 0.06], [0.7, z + 2.4, z + 6.4, 0.07]], { round: 0.02 }), '#e6e9ec', M(x, y + 1.05, 0, Math.PI / 2 + side * 0.02));
   }
 
+  /** Flame of the afterburner behind a nozzle of the radius r. */
+  protected flame(x: number, y: number, z: number, r: number) {
+    const glow = (q: number, l: number, color: number, opacity: number) => new THREE.Mesh(new THREE.ConeGeometry(q, l, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, l / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const flame = glow(r, r * 10.3, 0xff7a22, 0.4), core = glow(r * 0.58, r * 7.3, 0x9fc4ff, 0.45);
+    flame.userData.light = core.userData.light = true;
+    core.renderOrder = 3;
+    flame.add(core);
+    flame.position.set(x, y, z);
+    flame.visible = false;
+    this.root.add(flame);
+    this.flames.push(flame);
+  }
+
   // ---------- F/A-18, after its three-view drawing
   private hornet() {
     const top = '#8b959d', low = '#a5aeb5', dark = '#6f7981', { kit, root } = this;
@@ -216,16 +234,7 @@ export class FleetModel extends BuiltModel {
       stab.position.set(0, -0.1, 6.45);
       root.add(stab);
       this.stabs.push(stab);
-      // flame of the afterburner
-      const glow = (r: number, l: number, color: number, opacity: number) => new THREE.Mesh(new THREE.ConeGeometry(r, l, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, l / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      const flame = glow(0.33, 3.4, 0xff7a22, 0.4), core = glow(0.19, 2.4, 0x9fc4ff, 0.45);
-      flame.userData.light = core.userData.light = true;
-      core.renderOrder = 3;
-      flame.add(core);
-      flame.position.set(s * 0.47, -0.08, 8.1);
-      flame.visible = false;
-      root.add(flame);
-      this.flames.push(flame);
+      this.flame(s * 0.47, -0.08, 8.1, 0.33);
       // legs with their doors
       const g = this.strut(s < 0 ? 0 : 1, -0.6, 0.36, 0, 1, 'x', 1.5, 0.075);
       this.put(new THREE.BoxGeometry(0.025, 0.5, 0.9).rotateZ(s * 0.25).translate(-s * 0.32, -0.2, 0.1), low, 'gloss', g);
@@ -343,11 +352,11 @@ export class FleetModel extends BuiltModel {
   animate(st: Shown, c: Controls, dt: number) {
     const k = Math.min(1, dt * 12), out = st.gear ?? 1, ease = (o: THREE.Object3D, axis: 'x' | 'y', to: number) => (o.rotation[axis] += (to - o.rotation[axis]) * k);
     this.blink(dt);
-    for (const { pivot, axis, to } of this.legs) {
+    for (const { pivot, axis, to, lift } of this.legs) {
       pivot.visible = out > 0.03;
-      if (to) pivot.rotation[axis] = (1 - out) * to;
+      pivot.rotation[axis] = (1 - out) * to;
       // the bogies of the A400M rise straight into their sponsons
-      else pivot.position.y = -2.4 + (1 - out) * 0.9;
+      if (lift ?? !to) pivot.position.y = pivot.userData.y + (1 - out) * (lift ?? 0.9);
     }
     for (const f of this.flaps) ease(f, 'x', st.flaps * 0.65);
     this.ailerons.forEach((a, i) => ease(a, 'x', (i ? -1 : 1) * c.roll * 0.35));

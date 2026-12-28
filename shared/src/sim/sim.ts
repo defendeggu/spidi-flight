@@ -1,4 +1,4 @@
-import { isBig, type AircraftSpec } from '../aircraft/spec';
+import { isBig, span, type AircraftSpec } from '../aircraft/spec';
 import { assist, type PlayerInput } from '../flight/assist';
 import { hoverPower, isHeli } from '../flight/heli';
 import { airData, density, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
@@ -37,7 +37,7 @@ export function startState(s: AircraftSpec, place: StartPlace, field: HeightFiel
     const { x, y, z, heading } = startPlace(place, nr), v = !isHeli(s) ? stallSpeed(s, density(y)) * T.easyCruise : place === 'air' ? 30 : 0;
     return { ...base, pos: vec3(x, y, z), vel: vec3(Math.sin(heading) * v, 0, -Math.cos(heading) * v), q: quatFromAttitude(heading), power: isHeli(s) ? hoverPower(s, y) : 0.5, onGround: false };
   }
-  const from = runway.pad ? 26 * nr : -runway.spec.length / 2 + (isBig(s) ? 45 : 25) + (isBig(s) ? 60 : 24) * nr, p = runway.world(from), ahead = runway.world(from + 10);
+  const from = runway.pad ? 26 * nr : -runway.spec.length / 2 + (isBig(s) ? Math.max(45, span(s) * 0.7) : 25) + (isBig(s) ? Math.max(60, span(s) * 1.1) : 24) * nr, p = runway.world(from), ahead = runway.world(from + 10);
   const y = field.heightAt(p.x, p.z), slope = Math.atan2(field.heightAt(ahead.x, ahead.z) - y, 10);
   // all three wheels on the ground
   const [main, , free] = s.wheels, sit = Math.atan2(free.y - main.y, free.z - main.z);

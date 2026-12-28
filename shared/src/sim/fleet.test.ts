@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIRLINER, ATLAS, FLEET, HORNET, isBig, PC21, TRAINER } from '../aircraft/index';
+import { AIRLINER, ATLAS, FLEET, HORNET, isBig, LIGHTNING, MRIYA, PC21, TIGER, TRAINER } from '../aircraft/index';
 import { NO_INPUT } from '../flight/assist';
 import { leverFor, thrust } from '../flight/model';
 import { attitude } from '../math';
@@ -17,7 +17,8 @@ const places = FLEET.flatMap((s) => runways.filter((r) => usable(r, s)).map((r) 
 
 describe('aircraft that need a long runway', () => {
   it('start in Emmen and Buochs only, the PC-21 where there is room', () => {
-    for (const s of [AIRLINER, HORNET, ATLAS]) expect(runways.filter((r) => usable(r, s)).map((r) => r.spec.id).sort()).toEqual(['buochs', 'emmen']);
+    for (const s of [AIRLINER, TIGER, HORNET, LIGHTNING, ATLAS]) expect(runways.filter((r) => usable(r, s)).map((r) => r.spec.id).sort()).toEqual(['buochs', 'emmen']);
+    expect(runways.filter((r) => usable(r, MRIYA)).map((r) => r.spec.id)).toEqual(['emmen']);
     expect(runways.filter((r) => usable(r, PC21)).map((r) => r.spec.id).sort()).toEqual(['alpnach', 'buochs', 'emmen', 'kaegiswil']);
     expect(runwayFor(runways, 'buttwil', HORNET).spec.id).toBe('emmen');
     expect(runwayFor(runways, 'buttwil', TRAINER).spec.id).toBe('buttwil');
@@ -109,7 +110,7 @@ describe('jet engines and wheels', () => {
 
   it('on the ground the wheels stay out', () => {
     for (const s of FLEET.filter(isBig)) {
-      const sim = new FlightSim(s, 'pilot', 'runway', field, on('buochs')), { x, z } = sim.state.pos;
+      const sim = new FlightSim(s, 'pilot', 'runway', field, runwayFor(runways, 'buochs', s)), { x, z } = sim.state.pos;
       for (let i = 0; i < 300; i++) sim.step({ ...NO_INPUT, gearUp: true, brake: true });
       expect([sim.state.gear, sim.state.crashed]).toEqual([1, false]);
       expect(Math.hypot(sim.state.pos.x - x, sim.state.pos.z - z)).toBeLessThan(1);

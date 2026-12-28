@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 – 28.12.2026
+
+- Drei neue Flugzeuge, nach Risszeichnungen und Fotos gebaut: F-5E Tiger in den Farben der Patrouille Suisse, F-35A mit den Hoheitszeichen der Schweizer Luftwaffe und die An-225, das grösste Flugzeug der Welt
+- Tiger und F-35A haben einen Nachbrenner und starten in Emmen und Buochs oder in der Luft. Die An-225 braucht 2200 m Piste und startet nur in Emmen oder in der Luft
+- Beim Start zu mehreren richtet sich der Abstand der grossen Flugzeuge nach ihrer Spannweite
+
 ## 1.4.1 – 27.12.2026
 
 - Die parkierten Flugzeuge auf den Flugplätzen sind jetzt die gleichen Modelle wie die zum Fliegen: Schulflugzeuge in zwei Lackierungen, Kunstflugzeug, Air-Race-Flugzeug und auf jedem zweiten Platz ein Segelflugzeug, das auf einem Flügel liegt. Von weitem erscheint eine grobe Fassung
