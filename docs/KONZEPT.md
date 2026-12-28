@@ -127,9 +127,10 @@ Beide nutzen **dieselbe Physik**. «Einfach» ist ein Regler davor, kein zweites
 | **F-5E Tiger** | Jet der Patrouille Suisse, leicht und wendig; Start nur in Emmen und Buochs | 1.5.0 |
 | **F-35A** | neuer Jet der Schweizer Luftwaffe, ohne Waffen; Start nur in Emmen und Buochs | 1.5.0 |
 | **An-225** | grösstes Flugzeug der Welt, sechs Triebwerke; Start nur in Emmen | 1.5.0 |
+| **DHC-2 Beaver** | Wasserflugzeug mit Sternmotor, landet auf Seen und auf Pisten | 1.7.0 |
 | **FPV-Drohne** | klein, direkt, Bodennähe | Ausbau |
 
-Eigene Fantasienamen, keine Hersteller und keine echten Kennzeichen. **Ausnahmen auf Wunsch**: Piper L-4 HB-ODH, PC-6 «Felix», ab M10 auch PC-21, F/A-18 und A400M mit den Farben ihrer Luftwaffen, ab 1.5.0 F-5E Tiger (Patrouille Suisse), F-35A (Schweizer Luftwaffe) und An-225, alle ohne Kennzeichen. Das Air-Race-Flugzeug bekommt eine eigene Lackierung im Stil dieser Rennen, ohne Logo und Namen des Sponsors. Alle Modelle sind selbst gebaut, Fotos dienen nur als Vorlage. Bevor das Repo öffentlich wird, Namen und Kennzeichen nochmals prüfen.
+Eigene Fantasienamen, keine Hersteller und keine echten Kennzeichen. **Ausnahmen auf Wunsch**: Piper L-4 HB-ODH, PC-6 «Felix», ab M10 auch PC-21, F/A-18 und A400M mit den Farben ihrer Luftwaffen, ab 1.5.0 F-5E Tiger (Patrouille Suisse), F-35A (Schweizer Luftwaffe) und An-225, ab 1.7.0 DHC-2 Beaver, alle ohne Kennzeichen. Das Air-Race-Flugzeug bekommt eine eigene Lackierung im Stil dieser Rennen, ohne Logo und Namen des Sponsors. Alle Modelle sind selbst gebaut, Fotos dienen nur als Vorlage. Bevor das Repo öffentlich wird, Namen und Kennzeichen nochmals prüfen.
 
 **Startwerte**, vorab mit den Formeln aus 3.1 auf Meereshöhe nachgerechnet:
 
@@ -611,8 +612,16 @@ Eine A400M fliegt auf 2000 m mit 450 km/h ein Oval über dem Seetal (Geraden 14 
 - **Gelände**: Der Messflug durchs Reusstal mit 540 m/s im Headless-Browser (vom eigenen Rechner geladen, 320 × 180): 0 Bilder ohne feinsten Boden. `?messflug=3` fliegt jetzt mit 360 m/s, dem Höchsttempo in Bodennähe.
 - `PHYSICS` ist 3, der Referenz-Hash bleibt gleich, weil er nur Propellerflugzeuge fliegt.
 
+### Wasserflugzeug (1.7.0)
+Die DHC-2 Beaver hat Schwimmer mit einziehbaren Rädern. Werte: 2300 kg, 336 kW, Abriss 111 km/h ohne und 93 km/h mit Klappen, Höchstgeschwindigkeit 245 km/h.
+- **Physik**: sechs Punkte unter den Kielen (`floats` in `shared/src/aircraft/`) federn auf dem Wasser wie Räder auf dem Boden. Der Wasserwiderstand ist bei rund 30 km/h am grössten und sinkt, sobald die Schwimmer gleiten. Vom See hebt sie nach 17 Sekunden und rund 290 m ab, von der Piste nach 13 Sekunden und 230 m.
+- **Räder**: «Einfach» fährt sie nur für Land und Pisten aus. Bei «Pilot» endet die Wasserlandung mit ausgefahrenen Rädern im Absturz, die Pistenlandung mit eingezogenen auf dem Bauch.
+- **Bild**: `render/wakeView.ts` zeichnet Kielwasser und Gischt.
+- **Abweichung vom Vorbild**: Seen sind im Spiel flach, Wellen und Wind bewegen ein ruhendes Flugzeug nicht.
+- `PHYSICS` bleibt 3, die anderen Flugzeuge fliegen unverändert.
+
 ### Ausbau (später)
-FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Wasserflugzeug auf dem Hallwilersee, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
+FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
 
 **Performance (vertagt am 27.12.2026)**: Version 1.4.0 schafft auf dem Laptop im Seetal 48 Bilder/s statt 56 wie 1.1.0, Ziel sind 60 ohne Bild über 50 ms.
 - Zuerst 1.1.0 und die aktuelle Version direkt nacheinander messen, um Spiel und Gerät zu trennen.

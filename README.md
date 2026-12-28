@@ -1,6 +1,6 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-1.6.0-ffcc00)
+![Version](https://img.shields.io/badge/version-1.7.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
@@ -24,6 +24,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | ![Air Race in Emmen](docs/airrace.jpg) | ![F/A-18 mit Nachbrenner](docs/fa18.jpg) |
 | **F-5E Tiger der Patrouille Suisse** | **An-225 in Emmen** |
 | ![F-5E Tiger der Patrouille Suisse](docs/tiger.jpg) | ![An-225 in Emmen](docs/an225.jpg) |
+| **DHC-2 Beaver auf dem Hallwilersee** | |
+| ![DHC-2 Beaver auf dem Hallwilersee](docs/beaver.jpg) | |
 | **Vierwaldstättersee und Pilatus** | **Dörfer am echten Ort** |
 | ![Vierwaldstättersee und Pilatus](docs/pilatus.jpg) | ![Dorf mit Kirche](docs/dorf.jpg) |
 | **Altdorf am Urnersee** | **Andermatt und die Reuss** |
@@ -65,7 +67,7 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 - **Rangliste**: für Parcours, Air Race, Landungen, Rettungen, Absprünge, Luftbetankung und Segelflug, pro Flugzeug und Steuerung. Der Server fliegt jedes Ergebnis nach, bevor es zählt.
   Die Besten kannst du mit ihrem Geist herausfordern.
 - **Profile**: Lackierungen, Abzeichen und Flugbuch für jeden Spieler.
-- **Freier Flug**: am Morgen, Mittag oder Abend, aus der Luft oder ab Piste, bei schönem Wetter, Nordwestwind, Föhn oder Hochnebel.
+- **Freier Flug**: am Morgen, Mittag oder Abend, aus der Luft, ab Piste oder mit der Beaver vom See, bei schönem Wetter, Nordwestwind, Föhn oder Hochnebel.
 
 ## Flugzeuge
 
@@ -74,6 +76,7 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | Schulflugzeug | gutmütiger Hochdecker mit Bugrad |
 | Piper L-4 HB-ODH | Oldtimer mit Spornrad, langsam und leicht |
 | PC-6 «Felix» | Turbo Porter der Schweizer Luftwaffe, startet fast aus dem Stand |
+| DHC-2 Beaver | Wasserflugzeug mit Sternmotor: startet und landet auf Seen und, mit Rädern in den Schwimmern, auf Pisten |
 | Kunstflugzeug | klein, stark und wendig, für Ringe und Rennen |
 | Air-Race-Flugzeug | klein und extrem wendig, gebaut für die Pylonen |
 | PC-21 | Trainer der Schweizer Luftwaffe, bis 620 km/h, Einziehfahrwerk; ab 850 m Piste |

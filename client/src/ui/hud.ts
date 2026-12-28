@@ -144,8 +144,9 @@ export class Hud {
     if (run?.refuel) this.set('target', this.basket(run.refuel, u));
     // on the slope the way home does not matter yet
     this.el.target.parentElement!.classList.toggle('off', !!run?.soar);
-    const low = st.gear !== undefined && st.gear < 0.95 && input.gearUp && !st.onGround && st.vel.y < -1 && sim.throttle < 0.6 && st.pos.y - ground < 150;
-    this.set('warn', st.crashed ? '' : this.now ? 'Jetzt springen!' : pilot && low ? 'Fahrwerk ausfahren!' : info.warning && pilot ? 'ABRISS – Nase runter, Gas geben!' : info.edge < Math.max(EDGE_WARN, info.speed * 4) && sim.turned > 300 ? 'Rand der Welt – bitte umkehren' : '');
+    const swims = !!sim.spec.floats && (sim.field.isWater(st.pos.x, st.pos.z) || sim.field.isWater(st.pos.x + st.vel.x * 4, st.pos.z + st.vel.z * 4)), wet = swims && st.gear! > 0.05 && !input.gearUp && !st.onGround && st.vel.y < -0.5 && st.pos.y - ground < 100;
+    const low = !swims && st.gear !== undefined && st.gear < 0.95 && input.gearUp && !st.onGround && st.vel.y < -1 && sim.throttle < 0.6 && st.pos.y - ground < 150;
+    this.set('warn', st.crashed ? '' : this.now ? 'Jetzt springen!' : pilot && low ? 'Fahrwerk ausfahren!' : pilot && wet ? 'Fahrwerk einziehen!' : info.warning && pilot ? 'ABRISS – Nase runter, Gas geben!' : info.edge < Math.max(EDGE_WARN, info.speed * 4) && sim.turned > 300 ? 'Rand der Welt – bitte umkehren' : '');
     this.set('msg', performance.now() < this.message.until ? this.message.text : '');
     if (run?.refuel && !pilot && !run.over && input.device !== 'touch') this.set('help', refuelHelp(input));
     else this.set('help', seconds < 22 || (st.onGround && !pilot) ? help(sim, input, this.prefs) + (input.jumpers && input.device !== 'touch' && !st.onGround ? ` · ${input.device === 'pad' && input.jumpButton ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Absprung` : '') + (tour && input.device !== 'touch' ? ` · ${input.device === 'pad' ? '□' : input.slot.keys === 1 && !input.slot.allKeys ? 'G' : 'B'} Foto` : '') : '');

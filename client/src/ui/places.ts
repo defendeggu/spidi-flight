@@ -8,7 +8,7 @@ const share = (v: number, a: number, b: number) => `${(((v - a) / (b - a)) * 100
 
 /** Choice of the airfield on a map. */
 export function showPlaces(app: App, runways: readonly Runway[]) {
-  const plane = app.plane(), rotor = !!plane.rotor, open = (r: Runway) => usable(r, plane), home = app.prefs.start === 'air' ? null : app.home(), order = [...runways].sort((a, b) => Number(a.pad) - Number(b.pad) || a.spec.name.localeCompare(b.spec.name, 'de'));
+  const plane = app.plane(), rotor = !!plane.rotor, open = (r: Runway) => usable(r, plane), home = app.prefs.start === 'air' || app.prefs.start === 'water' ? null : app.home(), order = [...runways].sort((a, b) => Number(a.pad) - Number(b.pad) || a.spec.name.localeCompare(b.spec.name, 'de'));
   const short = (r: Runway) => r.spec.name.replace(/^(Flugplatz|Heliport) /, ''), kind = (r: Runway) => (r.pad ? 'Heliport' : `${r.spec.length} m ${r.spec.surface === 'grass' ? 'Gras' : 'Asphalt'}`);
   app.show('places', html`<div class="panel wide places"><h2>Startplatz</h2>
     <div class="places-grid"><div class="places-map" aria-hidden="true">${runways.map((r) => html`<i class="${r.pad ? 'pad' : ''} ${(r.spec.x - VIEW.x0) / (VIEW.x1 - VIEW.x0) > 0.75 ? 'left' : ''} ${r === home ? 'on' : ''}" style="left:${share(r.spec.x, VIEW.x0, VIEW.x1)};top:${share(r.spec.z, VIEW.z0, VIEW.z1)}"><b>${short(r)}</b></i>`)}</div>

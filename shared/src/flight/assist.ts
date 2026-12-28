@@ -49,7 +49,7 @@ export function follow(st: FlightState, s: AircraftSpec, env: Env, aim: Aim): Co
 }
 
 /** Wheels for those who do not think of them: in once it is fast and off the ground, out for the approach. `fast`: multiple of the stall speed */
-function gearOut(st: FlightState, s: AircraftSpec, env: Env, fast: number) {
+export function gearOut(st: FlightState, s: AircraftSpec, env: Env, fast: number) {
   const { x, z } = st.pos;
   if (s.floats) {
     // out only for land: low over a meadow, or lined up with a runway
