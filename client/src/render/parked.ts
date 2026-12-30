@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AEROBAT, GLIDER, RACER, TRAINER, type AircraftSpec, type HeightField, type Runway } from '@spidi-flight/shared';
 import { graphics } from '../renderer';
-import { AircraftModel } from './aircraftModel';
 import { thin } from './cluster';
+import { createModel } from './model';
 import { glazing } from './skin';
 
 /**
@@ -51,7 +51,7 @@ function atlas(maps: THREE.Texture[]) {
 }
 
 function bake(spec: AircraftSpec, livery: number): Baked {
-  const model = new AircraftModel(spec, livery, true), parts: { mesh: THREE.Mesh<THREE.BufferGeometry, Lacquer>; double: boolean; glass: boolean }[] = [];
+  const model = createModel(spec, livery, true), parts: { mesh: THREE.Mesh<THREE.BufferGeometry, Lacquer>; double: boolean; glass: boolean }[] = [];
   model.animate({ flaps: 0, crashed: false, power: 0, gear: 1 }, { roll: 0, pitch: 0, yaw: 0, throttle: 0, flaps: 0, brake: false }, 0.01);
   model.root.updateMatrixWorld(true);
   model.root.traverseVisible((o) => {
@@ -136,6 +136,21 @@ function stance({ wheels: [main, , free], hull, glider }: AircraftSpec) {
   m.makeRotationFromEuler(new THREE.Euler(pitch, 0, roll, 'ZXY'));
   const foot = new THREE.Vector3(0, main.y, main.z).applyMatrix4(m);
   return m.setPosition(-foot.x, -foot.y, -foot.z);
+}
+
+/** One aircraft standing in the open, origin on the ground below its main wheels. */
+export function exhibit(spec: AircraftSpec) {
+  const { meshes, coarse } = bake(spec, 0), lod = new THREE.LOD(), near = new THREE.Group(), long = Math.sqrt(spec.wingArea * spec.aspect);
+  for (const [g, m] of meshes) {
+    const mesh = new THREE.Mesh(g, m);
+    mesh.castShadow = mesh.receiveShadow = !m.transparent;
+    near.add(mesh);
+  }
+  const far = new THREE.Mesh(coarse, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), foot = stance(spec);
+  for (const o of [near, far]) o.applyMatrix4(foot);
+  // the big ones are recognised from further away
+  lod.addLevel(near, 0).addLevel(far, NEAR * Math.max(1, long / 14), 0.08);
+  return lod;
 }
 
 /** A row of parked aircraft; `along`, `across`: its middle on the airfield (m). Positions are relative to the runway. */
