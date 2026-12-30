@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0 – 30.12.2026
+
+- Vor dem Verkehrshaus in Luzern stehen drei Flugzeuge, am Platz und in der Richtung der echten: das Verkehrsflugzeug für die Coronado, die Beaver für die DC-3 und der Tiger für den Ambulanzjet
+
 ## 1.7.0 – 28.12.2026
 
 - Neues Flugzeug: DHC-2 Beaver, nach Risszeichnung und Fotos gebaut, mit Sternmotor und Schwimmern. Sie startet und landet auf jedem See und dank Rädern in den Schwimmern auch auf Pisten

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { LAKE_LEVEL, steamer, type HeightField } from '@spidi-flight/shared';
+import { AIRLINER, BEAVER, LAKE_LEVEL, steamer, TIGER, type AircraftSpec, type HeightField } from '@spidi-flight/shared';
 import { beam, box, mesh, paint } from './landmarks';
+import { exhibit } from './parked';
 
 /**
  * Sights of Lucerne at their real places (OpenStreetMap), and the paddle steamer on the lake. Built once the ground
@@ -24,6 +25,19 @@ const TOWERS: { x: number; z: number; half: number; wall: number; roof: number; 
   { x: 4009.4, z: 8560.9, half: 4.2, wall: 20, roof: 7.5, turn: -0.3 },
   { x: 4121, z: 8577.6, half: 3.8, wall: 20, roof: 7, turn: 0.46 },
 ];
+
+/**
+ * Aircraft outside the Swiss Museum of Transport, at the places and in the directions of the real ones (aerial
+ * picture), shown by models of the game: airliner for the Coronado, Beaver for the DC-3, red and white jet for the
+ * ambulance jet.
+ */
+const MUSEUM: { spec: AircraftSpec; x: number; z: number; heading: number }[] = [
+  { spec: AIRLINER, x: 6229.6, z: 8832, heading: -0.408 },
+  { spec: BEAVER, x: 6197.9, z: 8836.9, heading: 1.18 },
+  { spec: TIGER, x: 6191.7, z: 8909.3, heading: 1.12 },
+];
+/** they are shown when the camera is this close (m) */
+const VISIT = 5000;
 
 /** four- or many-sided roof */
 const spire = (x: number, y: number, z: number, r: number, h: number, sides: number, turn: number, colour: number) =>
@@ -146,9 +160,17 @@ export class Sights {
   readonly group = new THREE.Group();
   private ship = steamship();
   private town: THREE.Mesh | null = null;
+  /** built while loading: in flight it would hold up the picture */
+  private museum = new THREE.Group();
+  private placed = false;
 
   constructor(private field: HeightField) {
-    this.group.add(this.ship, rigiMast());
+    this.group.add(this.ship, rigiMast(), this.museum);
+    for (const m of MUSEUM) {
+      const plane = exhibit(m.spec);
+      plane.rotation.y = -m.heading;
+      this.museum.add(plane);
+    }
   }
 
   /** `seconds`: clock of the steamer, that of the task while one is running */
@@ -163,6 +185,12 @@ export class Sights {
       this.group.add(this.town);
     }
     if (this.town) this.town.visible = near;
+    const at = MUSEUM[0], visit = Math.hypot(camera.x - at.x, camera.z - at.z) < VISIT;
+    if (visit && !this.placed && this.field.ready(at.x, at.z, 200)) {
+      this.placed = true;
+      MUSEUM.forEach(({ x, z }, i) => this.museum.children[i].position.set(x, this.field.heightAt(x, z), z));
+    }
+    this.museum.visible = visit && this.placed;
     const s = steamer(seconds);
     this.ship.visible = Math.hypot(camera.x - s.x, camera.z - s.z) < 16000;
     this.ship.position.set(s.x, s.y, s.z);

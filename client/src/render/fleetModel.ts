@@ -22,8 +22,10 @@ export class FleetModel extends BuiltModel {
   protected rudders: THREE.Object3D[] = [];
   private spin = 0;
 
-  constructor(readonly spec: AircraftSpec) {
+  /** `parked`: scenery, see Kit */
+  constructor(readonly spec: AircraftSpec, parked = false) {
     super(['airliner', 'tiger', 'an225'].includes(spec.id) ? 0.5 : 0);
+    this.kit.parked = parked;
     this.build();
     this.finish();
   }
