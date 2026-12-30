@@ -3,6 +3,7 @@ import { graphics, lowGraphics, renderer } from '../renderer';
 import { FOG_DEEP, FOG_TOP, startState, TRAINER, vec3, type Vec3, type Weather } from '@spidi-flight/shared';
 import { loadAround, loadTerrain, PHYSICS_REACH, type Terrain } from './loadTerrain';
 import { Sights } from './lucerne';
+import { Paddock } from './paddock';
 import { DAY_TIMES, FogSea, HAZE, LOOKS, setGloom, setLight, Sky, SUN_DIR } from './sky';
 import type { DayTime } from '../ui/prefs';
 import { TerrainView } from './terrainView';
@@ -19,6 +20,7 @@ export class World {
   private weather: Weather['id'] = 'fair';
   private sea = new FogSea();
   private sights: Sights;
+  private paddock: Paddock;
 
   private constructor(readonly terrain: Terrain, readonly view: TerrainView) {
     this.scene.fog = new THREE.FogExp2(HAZE, 1 / 46000);
@@ -26,7 +28,8 @@ export class World {
     this.sky = new Sky();
     this.scene.environmentIntensity = 0.55;
     this.sights = new Sights(terrain.field);
-    this.scene.add(this.sea.group, this.sights.group, this.sky.dome, this.sky.clouds, view.group, this.ambient, this.sun, this.sun.target);
+    this.paddock = new Paddock(terrain.field);
+    this.scene.add(this.sea.group, this.sights.group, this.paddock.group, this.sky.dome, this.sky.clouds, view.group, this.ambient, this.sun, this.sun.target);
     if (!lowGraphics) {
       this.sun.castShadow = true;
       const s = graphics === 'high' ? 2048 : 1024, cam = this.sun.shadow.camera;
@@ -91,6 +94,7 @@ export class World {
     this.air(camera.y);
     if (this.weather === 'fog') this.sea.update(camera);
     this.sights.update(camera, seconds);
+    this.paddock.update(camera, time);
     for (const a of this.view.airfields) a.update(wind, time);
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(SUN_DIR, 350);

@@ -577,6 +577,8 @@ Der Helikopter aus Spidi Ski (`render/helicopter.ts`) wird steuerbar. Eigenes Fl
 ### M8 – Segelflug, Rundflug, Wetter (1.2.0)
 Segelflugzeug mit Schleppstart, Hangaufwind, Fotoaufgaben, Föhn und Hochnebel.
 **Sehenswürdigkeiten in Luzern**, als eigene Modelle am echten Ort: Kapellbrücke mit Wasserturm und Museggmauer mit ihren Türmen. Auf dem Vierwaldstättersee fährt ein Raddampfer nach Art der SGV auf einer festen Route. Seit 1.8.0 stehen vor dem Verkehrshaus drei Flugzeuge am Platz und in der Richtung der echten (nach Luftbild), dargestellt mit Modellen aus dem Spiel: Verkehrsflugzeug für die Convair Coronado, DHC-2 Beaver für die DC-3, F-5E Tiger für den Rega-Jet.
+
+**Easteregg (1.8.0)**: Im Auslauf des Bauernhofs Rottertswil beim Flugplatz Emmen rennt ein beiges Pferd herum, trabt und grast (`render/paddock.ts`). Reine Kulisse, Lage nach Luftbild und OpenStreetMap.
 **Hangaufwind** (`shared/src/flight/weather.ts`): Der Wind folgt dem Gelände. Er steigt vor dem Hang, sinkt dahinter und verliert sich mit der Höhe über Boden. Gerechnet wird das nur mit gewähltem Wetter oder in Segelflugaufgaben, die übrigen Aufgaben und ihre Ranglisten bleiben gleich.
 **Flüsse** kommen neu als Flächen aus OpenStreetMap ins Gelände, sonst stünde die Kapellbrücke auf einer Wiese.
 **Abnahme**: Bei Wind lässt sich am Pilatus ohne Motor Höhe gewinnen. *Erfüllt: Der Bot steigt im Test mit «Einfach» in rund 270 Sekunden vom Nordhang auf 2300 m.*
