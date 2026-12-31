@@ -29,6 +29,7 @@ import { showPlaces } from './places';
 import { showProfiles } from './profiles';
 import { NetworkSession } from './network';
 import { showServer } from './server';
+import { bindUpdate, updateBox } from './update';
 import { androidVersion, serverFailed } from '../android';
 import { loadPrefs, savePrefs, type DayTime, type GraphicsLevel } from './prefs';
 
@@ -200,7 +201,7 @@ export class App {
       <div class="pair"><button class="big secondary" data-a="settings">Einstellungen</button>
         <button class="big secondary" data-a="controls">Steuerung</button>
         <button class="big secondary" data-a="free">Landschaft ansehen</button>
-        <button class="big secondary" data-a="credits">Credits</button>
+        <button class="big secondary" data-a="credits">Credits und Update</button>
         ${androidVersion() && html`<button class="big secondary" data-a="server">Server</button>`}</div>
       <div class="hint shade">Version ${__APP_VERSION__}</div>
     </div>`);
@@ -646,7 +647,10 @@ export class App {
     } else if (a === 'free') {
       const { spec } = this.home();
       this.look(spec.x + 1200, 1500, spec.z + 1200, 0.9);
-    } else if (a === 'credits') this.show('credits', credits());
+    } else if (a === 'credits') {
+      this.show('credits', credits());
+      bindUpdate(this.ui);
+    }
   }
 
   /** Free camera at a place (local m); `yaw` counterclockwise from north. */
@@ -712,6 +716,7 @@ export function credits() {
       DGM1 Baden-Württemberg (LGL, www.lgl-bw.de, dl-de/by-2-0); RGEAlti (IGN France, geoservices.ign.fr/rgealti)</p>
     <p class="hint"><b>Pisten, Landnutzung, Flüsse, Strassen, Häuser, Sendeturm, Bauwerke von Luzern, Namen:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
     <p class="hint"><b>Technik:</b> Three.js, ws, in der Windows-App Electron (alle MIT). Code: MIT, Adrian S.</p>
-    <div class="row"><button data-a="back">Zurück</button></div>
+    ${updateBox()}
+    <div class="row"><button data-a="back" autofocus>Zurück</button></div>
   </div>`;
 }

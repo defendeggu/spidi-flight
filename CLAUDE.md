@@ -24,7 +24,7 @@ Spidi Race, Spidi Run und Spidi Ski (github.com/defendeggu/). Konzept: docs/KONZ
 - Koordinaten: x = Ost, z = Süd, y = m ü. M., Ursprung siehe terrain/index.json.
 - Ab M6 (Rangliste) bei Änderungen an Physik oder Gelände: Referenz-Hash bewusst erneuern und PHYSICS erhöhen.
 - Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
-- Zur Laufzeit nichts aus dem Internet laden. Rohdaten (data-src/) nicht committen.
+- Zur Laufzeit nichts aus dem Internet laden (Ausnahme: der Update-Knopf fragt auf Druck bei GitHub nach). Rohdaten (data-src/) nicht committen.
 - Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage.
 - Nur eigene oder CC0-Assets. Keine Marken, Kennzeichen oder echten Personen (Ausnahmen: Piper L-4 HB-ODH, PC-6 «Felix», PC-21, F/A-18, A400M, F-5E Tiger der Patrouille Suisse, F-35A, An-225, DHC-2 Beaver).
 - Quellen in CREDITS.md und im Spiel: swisstopo und OpenStreetMap.

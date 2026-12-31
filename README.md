@@ -1,6 +1,6 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-1.9.0-ffcc00)
+![Version](https://img.shields.io/badge/version-1.10.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
@@ -142,7 +142,7 @@ docker compose up -d --build
 ```
 
 **Nur im Heimnetz:** Der Server antwortet nur Geräten mit privater Adresse. Besucher aus dem Internet bekommen eine Absage (403).
-Zur Laufzeit lädt das Spiel nichts aus dem Internet.
+Zur Laufzeit lädt das Spiel nichts aus dem Internet. Einzige Ausnahme ist der Update-Knopf, der auf Druck bei GitHub nachfragt.
 
 | Variable | Wirkung |
 | --- | --- |
@@ -163,6 +163,9 @@ Flugzeug und Steuerung wählt jeder vorher im Hauptmenü. Das Menü (`Esc`) häl
 
 - **Windows**: Installer mit Spiel und Server in einem. Unter «Netzwerk» steht die Adresse für die anderen Geräte.
 - **Android**: APK mit dem ganzen Spiel, fliegt auch ohne Netz. Für Netzwerk und Rangliste unter «Server» die Adresse eintragen.
+- **Update**: Hauptmenü → **Credits und Update → Nach Update suchen**. Die Windows-App lädt den neuen Installer, prüft die Prüfsumme und
+  installiert ihn. Auf Android öffnet der Link den Browser: APK herunterladen, öffnen und bestätigen. Profile und Bestzeiten bleiben erhalten.
+  Apps bis 1.9.0 haben den Knopf noch nicht, dort die neue Version einmal von Hand darüber installieren.
 
 Windows-Installer und APK gibt es unter [Releases](https://github.com/defendeggu/spidi-flight/releases). Die APK ist mit einem festen
 Schlüssel signiert, der nur als Secret im Repo liegt (`ANDROID_KEYSTORE_BASE64`: PKCS12-Datei mit Alias `spidi-flight`,

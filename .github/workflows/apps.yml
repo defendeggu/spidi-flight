@@ -62,7 +62,7 @@ jobs:
           npm run typecheck
           npm run dist
 
-      - name: Installieren und starten
+      - name: Installieren, starten und Update ausprobieren
         run: node desktop/scripts/smoke.mjs
 
       - uses: actions/upload-artifact@v7
@@ -176,7 +176,7 @@ jobs:
             gh release upload "$tag" "${assets[@]}" --clobber
             exit 0
           fi
-          # latest is always the highest version, even if two builds overtake each other
+          # the update button asks for the latest release. It is always the highest version, even if two builds overtake each other
           highest="$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].name' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
           latest=false
           if [ "$highest" = "$tag" ]; then latest=true; fi
