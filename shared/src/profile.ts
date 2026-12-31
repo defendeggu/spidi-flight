@@ -23,7 +23,10 @@ export const LIVERIES: readonly Livery[] = [
 export interface Logbook {
   /** flight time (s) */
   seconds: number;
+  /** on a runway */
   landings: number;
+  /** in the fields or on water */
+  outside: number;
   /** ids of the runways landed on */
   places: string[];
   /** best stars per `task:mode` */
@@ -42,7 +45,7 @@ export interface Profile {
 }
 
 export const MAX_PROFILES = 50;
-export const emptyLog = (): Logbook => ({ seconds: 0, landings: 0, places: [], stars: {}, points: 0, races: 0 });
+export const emptyLog = (): Logbook => ({ seconds: 0, landings: 0, outside: 0, places: [], stars: {}, points: 0, races: 0 });
 
 const starred = (l: Logbook, ids: readonly string[], n: number) => ids.filter((id) => Math.max(l.stars[`${id}:easy`] ?? 0, l.stars[`${id}:pilot`] ?? 0) >= n).length;
 const LESSONS = ['straight', 'turns', 'climb', 'rings', 'takeoff', 'approach', 'landing', 'crosswind'], COURSES = ['lake', 'ridge', 'tower'];
@@ -84,7 +87,7 @@ export function parseLog(v: unknown): Logbook {
   const o = obj(v), stars: Record<string, number> = {};
   for (const [k, n] of Object.entries(obj(o.stars)).slice(0, 200)) if (/^[a-z-]{1,30}:(easy|pilot)$/.test(k) && (n === 1 || n === 2 || n === 3)) stars[k] = n;
   const places = Array.isArray(o.places) ? [...new Set(o.places.filter((p): p is string => typeof p === 'string' && /^[a-z-]{1,30}$/.test(p)))].slice(0, 50) : [];
-  return { seconds: count(o.seconds, 1e8), landings: Math.floor(count(o.landings, 1e6)), places, stars, points: Math.round(count(o.points, 100)), races: Math.floor(count(o.races, 1e6)) };
+  return { seconds: count(o.seconds, 1e8), landings: Math.floor(count(o.landings, 1e6)), outside: Math.floor(count(o.outside, 1e6)), places, stars, points: Math.round(count(o.points, 100)), races: Math.floor(count(o.races, 1e6)) };
 }
 
 export const parseLivery = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && LIVERIES[v] ? v : 0);
@@ -103,7 +106,7 @@ export function mergeLogs(a: Logbook, b: Logbook): Logbook {
   const stars = { ...a.stars };
   for (const [k, n] of Object.entries(b.stars)) stars[k] = Math.max(stars[k] ?? 0, n);
   return {
-    seconds: Math.max(a.seconds, b.seconds), landings: Math.max(a.landings, b.landings), places: [...new Set([...a.places, ...b.places])],
+    seconds: Math.max(a.seconds, b.seconds), landings: Math.max(a.landings, b.landings), outside: Math.max(a.outside, b.outside), places: [...new Set([...a.places, ...b.places])],
     stars, points: Math.max(a.points, b.points), races: Math.max(a.races, b.races),
   };
 }

@@ -1,6 +1,6 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-1.8.0-ffcc00)
+![Version](https://img.shields.io/badge/version-1.8.1-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
@@ -127,7 +127,7 @@ Wer allein fliegt, kann beide Tastensätze benutzen. In der Lobby für zwei trit
 **Grosse Flugzeuge** brauchen Platz: Kurven früh beginnen und lange vor der Piste langsamer werden. Der Nachbrenner des F/A-18 zündet
 ganz oben am Gashebel. Auf dem Handy fährt das Fahrwerk auch bei «Pilot» selbst ein, und mit Klappen wieder aus.
 
-Auf **Handy und Tablet** erscheinen ein Stick, ein Gashebel und Tasten für Klappen und Bremse. In den Einstellungen lässt sich
+Auf **Handy und Tablet** erscheinen ein Stick, ein Gashebel und Tasten für Klappen und Bremse, mit Springern an Bord auch für den Absprung. In den Einstellungen lässt sich
 auf Neigen umstellen; dafür verlangen die meisten Browser HTTPS.
 
 ## Mit Docker starten

@@ -30,4 +30,10 @@ describe('profiles of a device', () => {
     expect(behind.list[0].profile.log.seconds).toBe(60);
     expect(behind.send).toHaveLength(0);
   });
+
+  it('a flight that began before the server answered keeps its logbook', () => {
+    const own = profile('a', 'Anna', 30), { log } = own, { list } = reconcile([{ profile: own, shared: true }], [profile('a', 'Anna', 60)]);
+    log.landings++;
+    expect(list[0].profile.log).toMatchObject({ seconds: 60, landings: 1 });
+  });
 });

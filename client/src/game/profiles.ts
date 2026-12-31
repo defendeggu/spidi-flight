@@ -34,7 +34,8 @@ export function reconcile(here: Stored['list'], there: readonly Profile[]) {
       continue;
     }
     const log = mergeLogs(own.profile.log, p.log), ahead = JSON.stringify(log) !== JSON.stringify(p.log) || own.profile.name !== p.name || own.profile.livery !== p.livery;
-    own.profile.log = log;
+    // into the same object: a flight that is already under way keeps writing into it
+    Object.assign(own.profile.log, log);
     own.shared = true;
     if (ahead) send.push(own.profile);
   }

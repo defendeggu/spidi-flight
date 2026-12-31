@@ -107,6 +107,8 @@ export class App {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && (this.free || this.survey)) this.menu();
     });
+    // leaving the game in flight, the usual way on a phone, must not cost the flight time
+    document.addEventListener('visibilitychange', () => document.hidden && this.flights.length && this.keepLog());
     setHtml(this.ui, html`<div class="menu loading">${LOGO}<div class="hint shade" id="load">Gelände wird geladen …</div><div class="bar"><i></i></div></div>`);
     World.load((s) => {
       const el = document.getElementById('load');
@@ -378,7 +380,7 @@ export class App {
       Object.assign(root.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
       this.hud.append(root);
       const flight: Flight = new Flight({
-        world: this.world!, prefs: this.prefs, map: new MiniMap(this.world!.terrain.field, this.map!), root, task, weather: this.air, results: null, player, touch: this.touch, log: this.profiles.get(player.profile)?.log,
+        world: this.world!, prefs: this.prefs, map: new MiniMap(this.world!.terrain.field, this.map!), root, task, weather: this.air, results: null, player, touch: this.touch, log: this.profiles.get(player.profile)?.log, logged: () => this.keepLog(),
         clock: net ? () => net.tick() : undefined,
         ticked: net ? (n) => net.report(i, flight.sim, flight.run, n) : undefined,
         calls: {
@@ -513,7 +515,7 @@ export class App {
     this.hud.append(root);
     if (isTouchDevice()) this.touch = new TouchControls(document.getElementById('app')!, this.prefs.tilt);
     this.flights = [new Flight({
-      world: this.world!, prefs: this.prefs, map: this.map!, root, task: this.task, weather: this.air, results: this.results, touch: this.touch, livery: this.profiles.active?.livery, log: this.profiles.active?.log, rival: this.rival?.best,
+      world: this.world!, prefs: this.prefs, map: this.map!, root, task: this.task, weather: this.air, results: this.results, touch: this.touch, livery: this.profiles.active?.livery, log: this.profiles.active?.log, logged: () => this.keepLog(), rival: this.rival?.best,
       calls: { pause: () => this.pause(), crash: (c) => this.over(c), done: (o) => this.showResult(o) },
     })];
   }

@@ -455,6 +455,7 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .touch-right { display: flex; align-items: flex-end; gap: 14px; }
 .touch-pair { display: grid; gap: 10px; }
 .touch-pair .touch-btn { width: 78px; height: 62px; font-size: 13px; }
+.touch-btn.hidden { display: none; }
 .touch-lever { position: relative; width: 70px; height: 190px; border-radius: 20px; background: rgba(10, 30, 70, 0.4); border: 3px solid rgba(255, 255, 255, 0.45); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 10px; touch-action: none; }
 .touch-lever i { position: absolute; left: 6px; right: 6px; top: calc(50% - 17px); height: 34px; border-radius: 10px; background: rgba(143, 220, 255, 0.85); border: 3px solid #fff; pointer-events: none; }
 .touch-lever small { pointer-events: none; }
