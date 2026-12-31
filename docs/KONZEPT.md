@@ -287,7 +287,7 @@ scripts/import-terrain.mjs
 - An den Rändern der Zonen und an jeder Lücke gleitet das feine Gelände über 24 Zellen in das gröbere, damit keine Stufe entsteht.
 - Seen erkennt das Skript selbst an ebenen Flächen in den Höhendaten.
 - Der Prozess ist wiederholbar: gleiche Eingabe, gleiche Dateien.
-- Das Spiel lädt zur Laufzeit **nichts aus dem Internet**, nur vom eigenen Server.
+- Das Spiel lädt zur Laufzeit **nichts aus dem Internet**, nur vom eigenen Server. Ausnahme seit 1.10.0: Der Update-Knopf fragt auf Druck bei GitHub nach.
 - Die GeoTIFFs sind cloud-optimiert und LZW-komprimiert, die Gesamtdatei von swissALTIRegio ist 10 GB gross. Das Skript lädt deshalb nur die nötigen Ausschnitte (HTTP-Range) und legt sie in `data-src/` ab. Es muss nichts von Hand heruntergeladen werden.
 
 **Koordinaten**: Lokales System in Metern wie in Spidi Ski, x = Ost, z = Süd, y = m ü. M. Ursprung in der Mitte des Kerns. Die Erdkrümmung wird vernachlässigt.
@@ -632,6 +632,14 @@ Zeigt, was man überfliegt. Ein- und ausschaltbar im Hauptmenü, in der Pause un
 - **Bild**: `render/names.ts`, Anordnung in `render/nameLayout.ts`. Alle Buchstaben stammen aus einem Bild, die Fähnchen einer Ansicht sind ein Zeichenaufruf.
 - Fotos im Rundflug, Menü und Messflug zeigen keine Namen. Physik und Gelände sind unverändert.
 
+### Update-Knopf (1.10.0)
+Im Hauptmenü unter «Credits und Update», übernommen aus Spidi Ski. Er fragt GitHub nach dem neuesten Release, nur auf Knopfdruck.
+- **Regeln** (`shared/src/update.ts`): nur fertige Releases, nur Dateien aus dem eigenen Repo mit Prüfsumme.
+- **Windows** (`desktop/src/updater.ts`): Die App sucht selbst nach, prüft Grösse und SHA-256, installiert still und startet neu. Die Seite kann das Update nur anstossen.
+- **Android**: Link auf die APK im Browser. Android verlangt die Bestätigung und denselben Signaturschlüssel.
+- **Docker**: zeigt nur an, dass es eine neue Version gibt. Aktualisiert wird auf dem Rechner.
+- Profile und Bestzeiten bleiben bei einem Update erhalten.
+
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
 
@@ -686,7 +694,7 @@ Spidi Race, Spidi Run und Spidi Ski (github.com/defendeggu/). Konzept: docs/KONZ
 - Koordinaten: x = Ost, z = Süd, y = m ü. M., Ursprung siehe terrain/index.json.
 - Bei Änderungen an Physik oder Gelände: Referenz-Hash bewusst erneuern und PHYSICS erhöhen.
 - Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
-- Zur Laufzeit nichts aus dem Internet laden. Rohdaten (data-src/) nicht committen.
+- Zur Laufzeit nichts aus dem Internet laden (Ausnahme: Update-Knopf). Rohdaten (data-src/) nicht committen.
 - Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage.
 - Nur eigene oder CC0-Assets. Keine Marken, Kennzeichen oder echten Personen (Ausnahmen: Piper L-4 HB-ODH, PC-6 «Felix»).
 - Quellen in CREDITS.md und im Spiel: swisstopo und OpenStreetMap.

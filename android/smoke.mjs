@@ -96,7 +96,7 @@ try {
   shot('menu');
 
   await click('[data-a="credits"]');
-  await until('Credits', `!!document.querySelector('[data-a="back"]')`);
+  await until('Credits mit Update-Knopf', `!!document.querySelector('#update button')`);
   adb('shell', 'input', 'keyevent', '4');
   await until('Zurück führt ins Hauptmenü', menu);
 

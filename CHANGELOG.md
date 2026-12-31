@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0 – 31.12.2026
+
+- Update-Knopf im Hauptmenü unter «Credits und Update»: sucht bei GitHub nach der neuesten Version, aber nur auf Knopfdruck
+  - Windows: lädt den Installer, prüft die Prüfsumme, installiert und startet neu
+  - Android: bietet die neue APK zum Herunterladen an, die Installation bestätigst du selbst
+  - Im Browser: zeigt, ob es für den Server eine neue Version gibt
+
 ## 1.9.0 – 31.12.2026
 
 - Geografie-Modus: Fähnchen zeigen die Namen von 653 Gemeinden und 783 Bergen mit ihrer Höhe. Seen und Flüsse sind am Boden angeschrieben wie auf der Landeskarte, der Form des Gewässers nach und immer so, dass man sie vom Flugzeug aus lesen kann

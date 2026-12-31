@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/";
     private static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            + "img-src 'self' data: blob:; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'";
+            + "img-src 'self' data: blob:; connect-src 'self' https://api.github.com; media-src 'self'; object-src 'none'; base-uri 'self'";
     /** oldest WebView for which Vite builds the game (its default target) */
     private static final int MIN_CHROME = 111;
     private static final long SERVER_MS = 10_000;
@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
             String origin = origin(url);
             if (origin == null) return true;
             if (HOST.equals(url.getHost()) || isServer(url)) return false;
-            // credits, GitHub: the normal browser
+            // credits, GitHub, download of the APK: the normal browser
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, url));
             } catch (ActivityNotFoundException e) {
