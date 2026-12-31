@@ -84,6 +84,8 @@ export class FlightInput {
       }
     }, { signal });
     window.addEventListener('pointerup', () => (this.look = { x: 0, y: 0 }), { signal });
+    // on a tablet the first hints are not about keys
+    if (touch) this.device = 'touch';
     this.syncPads();
   }
 
