@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0 – 31.12.2026
+
+- Geografie-Modus: Fähnchen zeigen die Namen von 653 Gemeinden und 783 Bergen mit ihrer Höhe. Seen und Flüsse sind am Boden angeschrieben wie auf der Landeskarte, der Form des Gewässers nach und immer so, dass man sie vom Flugzeug aus lesen kann
+- Ein- und ausschalten im Hauptmenü, in der Pause oder im Flug mit `L` (links `2`, am Gamepad R3, auf Handy und Tablet 🚩). Im Splitscreen schaltet jeder für sich
+
 ## 1.8.1 – 31.12.2026
 
 - Handy und Tablet: Der Knopf «Absprung» fehlte bei der PC-6 und der A400M mit «Pilot» oder Klappen von Hand. Er ist jetzt ein eigener Knopf über den Klappen und immer da, wenn Springer an Bord sind

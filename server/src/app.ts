@@ -61,7 +61,7 @@ export function createApp({ staticDir, dataDir, profiles = true, trustProxy = []
     }
     if (!existsSync(file) || statSync(file).isDirectory()) {
       // a missing build file is a real 404: an old tab after an update must not get HTML as JavaScript
-      if (/^\/(assets|terrain|landuse)\//.test(pathname)) {
+      if (/^\/(?:(?:assets|terrain|landuse)\/|names\.json$)/.test(pathname)) {
         res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('Nicht gefunden');
         return;
       }

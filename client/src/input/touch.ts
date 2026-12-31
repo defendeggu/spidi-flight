@@ -2,7 +2,7 @@ import { clamp } from '@spidi-flight/shared';
 import { androidVersion } from '../android';
 import { html, setHtml } from '../ui/html';
 
-export type TouchAction = 'flaps' | 'camera' | 'pause';
+export type TouchAction = 'flaps' | 'camera' | 'names' | 'pause';
 
 /** Phones and tablets; a laptop with a touchscreen keeps its keyboard and the splitscreen. */
 export function isTouchDevice() {
@@ -57,7 +57,7 @@ export class TouchControls {
         <div class="touch-pair"><button class="touch-btn hidden" data-t="jump">Absprung</button><button class="touch-btn" data-t="flaps">Klappen</button><button class="touch-btn" data-t="brake">Bremse</button></div>
         <div class="touch-lever" data-t="lever"><small>schneller</small><i data-t="grip"></i><small>langsamer</small></div>
       </div>
-      <div class="touch-top"><button class="touch-mini" data-t="camera">📷</button><button class="touch-mini" data-t="pause">⏸</button></div>
+      <div class="touch-top"><button class="touch-mini" data-t="camera">📷</button><button class="touch-mini" data-t="names" aria-label="Geografie-Modus">🚩</button><button class="touch-mini" data-t="pause">⏸</button></div>
       <div class="touch-rotate">Bitte das Gerät quer halten 🔄</div>`);
     parent.append(this.root);
     const q = (k: string) => this.root.querySelector<HTMLElement>(`[data-t="${k}"]`)!;
@@ -110,7 +110,7 @@ export class TouchControls {
       });
       for (const end of ['pointerup', 'pointercancel']) button.addEventListener(end, () => hold(false));
     }
-    for (const a of ['flaps', 'camera', 'pause'] as const) q(a).addEventListener('pointerdown', () => this.pressed.add(a));
+    for (const a of ['flaps', 'camera', 'names', 'pause'] as const) q(a).addEventListener('pointerdown', () => this.pressed.add(a));
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
     document.body.classList.add('touch-on');
   }

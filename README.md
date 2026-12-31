@@ -1,6 +1,6 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-1.8.1-ffcc00)
+![Version](https://img.shields.io/badge/version-1.9.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
@@ -29,6 +29,7 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 | **Vierwaldstättersee und Pilatus** | **Dörfer am echten Ort** |
 | ![Vierwaldstättersee und Pilatus](docs/pilatus.jpg) | ![Dorf mit Kirche](docs/dorf.jpg) |
 | **Altdorf am Urnersee** | **Andermatt und die Reuss** |
+| ![Geografie-Modus am Sempachersee](docs/geografie.jpg) | ![Geografie-Modus über Luzern](docs/geografie-luzern.jpg) |
 | ![Altdorf am Urnersee](docs/altdorf.jpg) | ![Andermatt und die Reuss](docs/andermatt.jpg) |
 
 Änderungen: [CHANGELOG.md](CHANGELOG.md) · Konzept und Meilensteine: [docs/KONZEPT.md](docs/KONZEPT.md)
@@ -67,6 +68,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 - **Rangliste**: für Parcours, Air Race, Landungen, Rettungen, Absprünge, Luftbetankung und Segelflug, pro Flugzeug und Steuerung. Der Server fliegt jedes Ergebnis nach, bevor es zählt.
   Die Besten kannst du mit ihrem Geist herausfordern.
 - **Profile**: Lackierungen, Abzeichen und Flugbuch für jeden Spieler.
+- **Geografie-Modus**: Fähnchen zeigen die Namen von Gemeinden und Bergen, Seen und Flüsse sind am Boden angeschrieben wie auf der Landeskarte.
+  Ein- und ausschalten mit `L`, im Hauptmenü oder in der Pause.
 - **Freier Flug**: am Morgen, Mittag oder Abend, aus der Luft, ab Piste oder mit der Beaver vom See, bei schönem Wetter, Nordwestwind, Föhn oder Hochnebel.
 
 ## Flugzeuge
@@ -113,6 +116,7 @@ Im Spiel steht diese Übersicht im Hauptmenü und in der Pause unter «Steuerung
 | Fallschirmspringer (PC-6, A400M) | `B` halten | `G` halten | □ | X |
 | Fahrwerk (nur «Pilot») | `H` | `T` | L3 | linker Stick gedrückt |
 | Kamera (Verfolger, Cockpit, Bug) | `,` | `V` | △ | Y |
+| Geografie-Modus ein / aus | `L` | `2` | R3 | rechter Stick gedrückt |
 | Umsehen | Maus ziehen | – | rechter Stick | rechter Stick |
 | Neustart | Rücktaste | `1` | Select | Back |
 | Pause | `Esc` | `Esc` | Start | Start |
@@ -187,6 +191,7 @@ Gelände und Landnutzung liegen fertig im Repo. Neu erzeugen (nur bei Bedarf, br
 ```bash
 node scripts/import-terrain.mjs   # Höhenkacheln, Seen und Flüsse
 node scripts/import-landuse.mjs   # Wald, Strassen, Häuser
+node scripts/import-names.mjs     # Namen für den Geografie-Modus
 ```
 
 Hilfen in der Adresszeile:
