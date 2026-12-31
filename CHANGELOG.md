@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.1 – 1.1.2027
+
+- Zu zweit mit zwei Gamepads öffnen `Esc` und `P` jetzt das Pausenmenü mit dem Weg ins Hauptmenü. Bisher ging das nur mit Start am Gamepad
+- Zu zweit wählt `Enter` in den Menüs immer den markierten Knopf. Bisher fing je nach Platz das Flugzeug des zweiten Spielers die Taste ab
+
 ## 1.10.0 – 31.12.2026
 
 - Update-Knopf im Hauptmenü unter «Credits und Update»: sucht bei GitHub nach der neuesten Version, aber nur auf Knopfdruck

@@ -504,7 +504,7 @@ export class App {
     if (this.finished.some((f) => !f)) return;
     this.raceEnd += dt;
     if (this.raceEnd < 2.5) return;
-    this.flights.forEach((f) => (f.paused = true));
+    this.flights.forEach((f) => f.halt());
     const list = ranking(this.finished as Finish[]);
     this.ui.classList.add('dim');
     this.show('result', html`<div class="menu"><div class="panel over"><h2>${list[0].ticks === null ? 'Niemand im Ziel' : `${list[0].name} gewinnt`}</h2>
@@ -561,7 +561,7 @@ export class App {
   }
 
   private pause() {
-    this.flights.forEach((f) => (f.paused = true));
+    this.flights.forEach((f) => f.halt());
     this.ui.classList.add('dim');
     this.show('pause', html`<div class="menu"><div class="panel"><h2>Pause</h2>
       <div class="toggle"><span>Geografie-Modus</span>${this.names()}</div>
