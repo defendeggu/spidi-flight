@@ -1,6 +1,6 @@
 # Spidi Flight ✈️
 
-![Version](https://img.shields.io/badge/version-1.10.0-ffcc00)
+![Version](https://img.shields.io/badge/version-1.10.1-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 

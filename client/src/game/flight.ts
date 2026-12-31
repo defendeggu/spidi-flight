@@ -240,6 +240,12 @@ export class Flight {
     }
   }
 
+  /** A menu lies on top: it gets the keys, whoever opened it. */
+  halt() {
+    this.paused = true;
+    this.input.enabled = false;
+  }
+
   /** Back from the pause menu: buttons pressed there do not count. */
   resume() {
     this.input.syncPads();
@@ -496,9 +502,7 @@ export class Flight {
 
   /** The result covers the picture; with several players the others fly on. */
   private stop() {
-    if (this.player) return;
-    this.paused = true;
-    this.input.enabled = false;
+    if (!this.player) this.halt();
   }
 
   /** Follows the task; true once its result is shown. */

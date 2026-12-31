@@ -68,6 +68,10 @@ export class MenuNav {
       if (dir && !(el instanceof HTMLSelectElement) && !(ownsSideways && (dir === 'left' || dir === 'right'))) {
         e.preventDefault();
         this.move(dir);
+      } else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && el instanceof HTMLButtonElement && this.root.contains(el)) {
+        // here and not by the browser: a flight that goes on below would take the key
+        e.preventDefault();
+        if (!e.repeat) el.click();
       } else if (e.code === 'Escape' && !e.repeat) {
         e.preventDefault();
         this.back();

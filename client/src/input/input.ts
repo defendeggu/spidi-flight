@@ -31,6 +31,13 @@ export const ALL_DEVICES: DeviceSlot = { keys: 0, allKeys: true, pad: 0, touch: 
 /** fine around the middle, full at the end */
 export const expo = (v: number, k = 0.35) => v * (1 - k) + v * v * v * k;
 
+/** the keys of a player for one thing */
+export function codesFor({ keys, allKeys }: DeviceSlot, k: readonly (readonly string[])[]): readonly string[] {
+  // Escape is for everybody, also if all of them fly with gamepads
+  if (allKeys || k === ACTIONS.pause) return k.flat();
+  return keys === null ? [] : k[keys];
+}
+
 export class FlightInput {
   /** camera look from the right stick or the mouse */
   look = { x: 0, y: 0 };
@@ -70,7 +77,7 @@ export class FlightInput {
       const all = [...Object.values(KEYS), ...Object.values(ACTIONS)].flatMap((k) => this.codes(k));
       if (!all.includes(e.code)) return;
       e.preventDefault();
-      this.device = 'keys';
+      if (this.slot.allKeys || this.slot.keys !== null) this.device = 'keys';
       if (e.repeat) return;
       this.keys.add(e.code);
       for (const [a, codes] of Object.entries(ACTIONS)) if (this.codes(codes).includes(e.code)) this.fired.add(a as Action);
@@ -91,8 +98,7 @@ export class FlightInput {
 
   /** the keys of this player */
   private codes(k: readonly (readonly string[])[]): readonly string[] {
-    const { keys, allKeys } = this.slot;
-    return allKeys ? k.flat() : keys === null ? [] : k[keys];
+    return codesFor(this.slot, k);
   }
 
   private down(k: keyof typeof KEYS) {
