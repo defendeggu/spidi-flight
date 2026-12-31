@@ -44,6 +44,8 @@ export interface Prefs {
   tilt: boolean;
   /** in the network without a profile */
   name: string;
+  /** geography mode: names of communities, mountains, lakes and rivers */
+  names: boolean;
   units: 'metric' | 'aviation';
   graphics: GraphicsLevel;
   /** gamepad stick dead zone (0..0.5) */
@@ -53,7 +55,7 @@ export interface Prefs {
 const KEY = 'spidi-flight-prefs';
 
 export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
-  aircraft: TRAINER.id, mode: 'easy', start: 'air', time: 'noon', weather: 'fair', volume: 0.6, camera: 'chase', calm: false, invert: false, flaps: 'auto', guide: true, split: 'stacked', seats: [{ aircraft: 'trainer', mode: 'easy', profile: null }, { aircraft: 'porter', mode: 'easy', profile: null }] as Seat[], tilt: false, name: '', units: 'metric', graphics: 'auto', deadZone: 0.15,
+  aircraft: TRAINER.id, mode: 'easy', start: 'air', time: 'noon', weather: 'fair', volume: 0.6, camera: 'chase', calm: false, invert: false, flaps: 'auto', guide: true, split: 'stacked', seats: [{ aircraft: 'trainer', mode: 'easy', profile: null }, { aircraft: 'porter', mode: 'easy', profile: null }] as Seat[], tilt: false, name: '', names: false, units: 'metric', graphics: 'auto', deadZone: 0.15,
 });
 
 /** Reads stored prefs; unknown or broken values fall back to the defaults. */
@@ -74,6 +76,7 @@ export function parsePrefs(raw: string | null): Prefs {
     if (CAMERAS.includes(o.camera!)) p.camera = o.camera!;
     if (o.split === 'stacked' || o.split === 'side') p.split = o.split;
     if (typeof o.name === 'string') p.name = cleanName(o.name);
+    if (typeof o.names === 'boolean') p.names = o.names;
     if (typeof o.tilt === 'boolean') p.tilt = o.tilt;
     if (Array.isArray(o.seats)) p.seats = p.seats.map((s, i) => {
       const q = o.seats![i] as Partial<Seat> | undefined;

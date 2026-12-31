@@ -202,6 +202,7 @@ Ab 90 Punkten drei Sterne, ab 70 zwei, ab 40 einer. Über 4 m/s Sinkrate gilt di
 | Boost bei «Einfach», Winde beim Helikopter | ✕ (A) | Enter | Tab |
 | Helikopter: steigen / sinken (Stick: vorwärts und drehen) | R2 / L2 | . / - | R / F |
 | Kamera wechseln | △ (Y) | `,` | `V` |
+| Geografie-Modus (ab 1.9.0) | R3 | `L` | `2` |
 | Umsehen | rechter Stick | Maus | – |
 | Neustart am letzten Punkt | Select | Backspace | `1` |
 | Pause | Start | Esc | Esc |
@@ -212,7 +213,7 @@ Ab 90 Punkten drei Sterne, ab 70 zwei, ab 40 einer. Über 4 m/s Sinkrate gilt di
 
 ### 4.2 Touch
 
-Links ein virtueller Stick, rechts Gasschieber und zwei Tasten. Neigungssteuerung wahlweise, mit Knopf zum Nullstellen. Auf dem Handy ist «Einfach» voreingestellt.
+Links ein virtueller Stick, rechts Gasschieber und zwei Tasten, mit Springern an Bord eine dritte für den Absprung (ab 1.8.1). Neigungssteuerung wahlweise, mit Knopf zum Nullstellen. Auf dem Handy ist «Einfach» voreingestellt.
 
 ### 4.3 Kameras
 
@@ -417,7 +418,7 @@ client/src/
   render/           sky.ts  aircraftModel.ts  trees.ts  houses.ts  airfield.ts
   camera/  input/  audio/  game/  net/  ui/
 server/src/   wie Spidi Ski
-scripts/      import-terrain.mjs  import-landuse.mjs
+scripts/      import-terrain.mjs  import-landuse.mjs  import-names.mjs
 data-src/     Rohdaten, in .gitignore
 ```
 
@@ -621,6 +622,15 @@ Die DHC-2 Beaver hat Schwimmer mit einziehbaren Rädern. Werte: 2300 kg, 336 kW,
 - **Bild**: `render/wakeView.ts` zeichnet Kielwasser und Gischt.
 - **Abweichung vom Vorbild**: Seen sind im Spiel flach, Wellen und Wind bewegen ein ruhendes Flugzeug nicht.
 - `PHYSICS` bleibt 3, die anderen Flugzeuge fliegen unverändert.
+
+### Geografie-Modus (1.9.0)
+Zeigt, was man überfliegt. Ein- und ausschaltbar im Hauptmenü, in der Pause und im Flug, ausgeschaltet als Vorgabe. Im Splitscreen schaltet jeder für sich.
+- **Fähnchen**: 653 Gemeinden (weiss, am Dorfkern) und 783 Berge (gelb, mit Höhe), immer gleich gross auf dem Bildschirm. Grosse Orte und markante Berge sieht man von weiter weg. Fähnchen verdecken sich nicht, und hinter einem Berg erscheinen sie nicht.
+- **Markant** heisst: Schartenhöhe ab 90 m, berechnet aus dem Geländemodell (80 m), mit Wikipedia-Artikel ab 25 m. Der Tomlishorn-Gipfel heisst im Spiel «Pilatus».
+- **Seen und Flüsse** sind am Boden angeschrieben wie auf der Landeskarte: kursiv, gesperrt, der Form des Sees und dem Lauf des Flusses nach, lange Gewässer mehrmals. Die Schrift dreht sich so, dass sie vom Flugzeug aus nie auf dem Kopf steht.
+- **Daten**: OpenStreetMap, aufbereitet von `scripts/import-names.mjs` in `client/public/names.json` (0,4 MB). Das Spiel lädt sie erst beim ersten Einschalten.
+- **Bild**: `render/names.ts`, Anordnung in `render/nameLayout.ts`. Alle Buchstaben stammen aus einem Bild, die Fähnchen einer Ansicht sind ein Zeichenaufruf.
+- Fotos im Rundflug, Menü und Messflug zeigen keine Namen. Physik und Gelände sind unverändert.
 
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.

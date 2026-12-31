@@ -20,6 +20,7 @@ export const ROWS: [name: string, note: string, keys: Codes[], ps: string[], xbo
   ['Fahrwerk', 'nur «Pilot»; L3 und LS: linken Stick drücken', [ACTIONS.gear], ['L3'], ['LS']],
   ['Foto oder Absprung', 'Rundflug: Foto; PC-6 und A400M: halten, bis alle draussen sind', [ACTIONS.photo], ['□'], ['X']],
   ['Kamera wechseln', 'Verfolger, Cockpit, Bug', [ACTIONS.camera], ['△'], ['Y']],
+  ['Geografie-Modus', 'Namen von Gemeinden, Bergen, Seen und Flüssen; R3 und RS: rechten Stick drücken', [ACTIONS.names], ['R3'], ['RS']],
   ['Umsehen', 'Tastatur: mit der Maus ziehen', [], ['rechter Stick'], ['rechter Stick']],
   ['Neu starten', 'am letzten Startpunkt', [ACTIONS.restart], ['Select'], ['Back']],
   ['Pause', '', [ACTIONS.pause], ['Start'], ['Start']],
@@ -51,7 +52,7 @@ export function controlsTable(pads: { id: string; ps: boolean }[], touch: boolea
     </table>
     <p class="hint">${pads.length ? html`Verbunden: ${pads.map((p) => p.id.replace(/\s*\(.*$/, '') || 'Gamepad').join(', ')}. ` : 'Kein Controller verbunden: anschliessen und eine Taste drücken. '}Wer allein fliegt, kann beide Tastensätze benutzen.</p>
     <p class="hint"><b>Stick bei «Einfach»:</b> nach oben steigt. <b>Bei «Pilot»:</b> ziehen (nach unten) hebt die Nase, umstellbar in den Einstellungen; das Gas bleibt stehen, wo du es hinstellst.</p>
-    ${touch && html`<p class="hint"><b>Handy und Tablet:</b> links der Stick oder Neigen, rechts der Gashebel, daneben Klappen und Bremse, mit Springern an Bord der Absprung, oben Kamera und Pause.</p>`}`;
+    ${touch && html`<p class="hint"><b>Handy und Tablet:</b> links der Stick oder Neigen, rechts der Gashebel, daneben Klappen und Bremse, mit Springern an Bord der Absprung, oben Kamera, Geografie-Modus und Pause.</p>`}`;
 }
 
 /** `back`: where the button «Zurück» leads. */

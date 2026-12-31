@@ -3,6 +3,7 @@ import { graphics, lowGraphics, renderer } from '../renderer';
 import { FOG_DEEP, FOG_TOP, startState, TRAINER, vec3, type Vec3, type Weather } from '@spidi-flight/shared';
 import { loadAround, loadTerrain, PHYSICS_REACH, type Terrain } from './loadTerrain';
 import { Sights } from './lucerne';
+import { Names } from './names';
 import { Paddock } from './paddock';
 import { DAY_TIMES, FogSea, HAZE, LOOKS, setGloom, setLight, Sky, SUN_DIR } from './sky';
 import type { DayTime } from '../ui/prefs';
@@ -21,6 +22,7 @@ export class World {
   private sea = new FogSea();
   private sights: Sights;
   private paddock: Paddock;
+  private names: Names;
 
   private constructor(readonly terrain: Terrain, readonly view: TerrainView) {
     this.scene.fog = new THREE.FogExp2(HAZE, 1 / 46000);
@@ -29,7 +31,8 @@ export class World {
     this.scene.environmentIntensity = 0.55;
     this.sights = new Sights(terrain.field);
     this.paddock = new Paddock(terrain.field);
-    this.scene.add(this.sea.group, this.sights.group, this.paddock.group, this.sky.dome, this.sky.clouds, view.group, this.ambient, this.sun, this.sun.target);
+    this.names = new Names(terrain.field);
+    this.scene.add(this.names.group, this.sea.group, this.sights.group, this.paddock.group, this.sky.dome, this.sky.clouds, view.group, this.ambient, this.sun, this.sun.target);
     if (!lowGraphics) {
       this.sun.castShadow = true;
       const s = graphics === 'high' ? 2048 : 1024, cam = this.sun.shadow.camera;
@@ -85,8 +88,8 @@ export class World {
     return places.every(({ pos }) => field.ready(pos.x, pos.z, PHYSICS_REACH));
   }
 
-  /** Before each picture: detail for the camera, sky around it, sharp shadow around `focus`. */
-  update(view: THREE.Camera, focus: THREE.Vector3, wind: Vec3 = CALM, nr = 0, seconds = performance.now() / 1000) {
+  /** Before each picture: detail for the camera, sky around it, sharp shadow around `focus`. `names`: size of the view (px) if it shows the names of the geography mode. */
+  update(view: THREE.PerspectiveCamera, focus: THREE.Vector3, wind: Vec3 = CALM, nr = 0, seconds = performance.now() / 1000, names: { w: number; h: number } | null = null) {
     const camera = view.position;
     this.view.update(view, view.getWorldDirection(new THREE.Vector3()), nr);
     const time = performance.now() / 1000;
@@ -95,6 +98,7 @@ export class World {
     if (this.weather === 'fog') this.sea.update(camera);
     this.sights.update(camera, seconds);
     this.paddock.update(camera, time);
+    this.names.update(view, names, nr, time, (this.scene.fog as THREE.FogExp2).density);
     for (const a of this.view.airfields) a.update(wind, time);
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(SUN_DIR, 350);

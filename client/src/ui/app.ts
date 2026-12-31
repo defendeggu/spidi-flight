@@ -17,7 +17,7 @@ import { isTouchDevice, requestTilt, TouchControls } from '../input/touch';
 import { createModel, type Model } from '../render/model';
 import { RenderScale } from '../render/renderScale';
 import { World } from '../render/world';
-import { layout, renderViewports, setRenderScale, targetFps, viewAspect } from '../renderer';
+import { layout, renderer, renderViewports, setRenderScale, targetFps, viewAspect } from '../renderer';
 import { html, setHtml, type SafeHtml } from './html';
 import { clock, polaroid, scoreText, units } from './hud';
 import { COLOURS, Lobby } from './lobby';
@@ -106,6 +106,10 @@ export class App {
     });
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && (this.free || this.survey)) this.menu();
+      if (e.code === 'KeyL' && this.free && !e.repeat) {
+        this.prefs.names = !this.prefs.names;
+        savePrefs(this.prefs);
+      }
     });
     // leaving the game in flight, the usual way on a phone, must not cost the flight time
     document.addEventListener('visibilitychange', () => document.hidden && this.flights.length && this.keepLog());
@@ -191,6 +195,8 @@ export class App {
       <div class="toggle"><span>Tageszeit</span>${TIMES.map(([id, name]) => html`<button data-a="time" data-id="${id}" class="${id === this.prefs.time ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Wetter</span>${WEATHERS.map((w) => html`<button data-a="weather" data-id="${w.id}" class="${w.id === this.prefs.weather ? 'on' : ''}">${w.name}</button>`)}</div>
       <div class="hint shade">${weatherById(this.prefs.weather).info}</div>
+      <div class="toggle"><span>Geografie-Modus</span>${this.names()}</div>
+      <div class="hint shade">Schreibt Gemeinden, Berge, Seen und Flüsse an. Im Flug: Taste L</div>
       <div class="pair"><button class="big secondary" data-a="settings">Einstellungen</button>
         <button class="big secondary" data-a="controls">Steuerung</button>
         <button class="big secondary" data-a="free">Landschaft ansehen</button>
@@ -198,6 +204,10 @@ export class App {
         ${androidVersion() && html`<button class="big secondary" data-a="server">Server</button>`}</div>
       <div class="hint shade">Version ${__APP_VERSION__}</div>
     </div>`);
+  }
+
+  private names() {
+    return ([[false, 'Aus'], [true, 'Ein']] as const).map(([v, name]) => html`<button data-a="names" data-id="${String(v)}" class="${this.prefs.names === v ? 'on' : ''}">${name}</button>`);
   }
 
   private planes() {
@@ -553,6 +563,7 @@ export class App {
     this.flights.forEach((f) => (f.paused = true));
     this.ui.classList.add('dim');
     this.show('pause', html`<div class="menu"><div class="panel"><h2>Pause</h2>
+      <div class="toggle"><span>Geografie-Modus</span>${this.names()}</div>
       <div class="menu"><button class="big" data-a="resume" autofocus>Weiter</button><button class="big secondary" data-a="fly">Neu starten</button>${this.players.length ? html`<button class="big secondary" data-a="lobby">Andere Wahl</button>` : this.task && html`<button class="big secondary" data-a="tasks">Aufgaben</button>`}<button class="big secondary" data-a="controls">Steuerung</button><button class="big secondary" data-a="menu">Hauptmenü</button></div></div></div>`);
   }
 
@@ -604,6 +615,11 @@ export class App {
     else if (a === 'time') change({ time: id as DayTime }, () => {
       this.menu();
     });
+    else if (a === 'names') change({ names: id === 'true' }, () => {
+      this.flights.forEach((f) => (f.names = this.prefs.names));
+      if (this.screen === 'pause') this.pause();
+      else this.menu();
+    });
     else if (a === 'weather') change({ weather: id as Weather['id'] }, () => this.menu());
     else if (a === 'volume') change({ volume: Number(id) }, () => {
       audio.setVolume(this.prefs.volume);
@@ -643,7 +659,7 @@ export class App {
     this.camera.near = 1.5;
     this.camera.fov = 55;
     this.camera.updateProjectionMatrix();
-    setHtml(this.hud, html`<div class="help">WASD fliegen · Pfeile oder Maus drehen · R/F hoch/runter · Umschalt schneller · Esc Menü</div>`);
+    setHtml(this.hud, html`<div class="help">WASD fliegen · Pfeile oder Maus drehen · R/F hoch/runter · Umschalt schneller · L Namen · Esc Menü</div>`);
   }
 
   private frame(ms: number, time: number) {
@@ -669,14 +685,15 @@ export class App {
     const scale = flights.length && !flights[0].paused ? this.scale.frame(dt) : null;
     if (scale !== null) setRenderScale(scale);
     const views = survey ? survey.views.map((v) => ({ ...v, seconds: undefined })) : flights.length ? flights.map((f) => ({ camera: f.view, focus: f.focus, wind: f.sim.env.wind, seconds: f.run?.seconds })) : [{ camera: this.camera, focus: this.parked?.model.root.position ?? this.camera.position, wind: undefined, seconds: undefined }];
-    const rects = layout(views.length, this.prefs.split === 'side');
+    const rects = layout(views.length, this.prefs.split === 'side'), full = renderer.getSize(new THREE.Vector2());
     w.view.only(views.length);
     flights.forEach((f) => f.develop());
     renderViewports(w.scene, views.map((v, i) => ({
       camera: v.camera, rect: rects[i],
       before: () => {
         flights.forEach((f, k) => f.show(k === i));
-        w.update(v.camera, v.focus, v.wind, i, v.seconds);
+        const names = flights.length ? flights[i].names : !!this.free && this.prefs.names;
+        w.update(v.camera, v.focus, v.wind, i, v.seconds, names ? { w: rects[i][2] * full.x, h: rects[i][3] * full.y } : null);
       },
     })));
   }
@@ -693,7 +710,7 @@ export function credits() {
     <p class="hint"><b>Höhendaten:</b> swissALTIRegio, ©swisstopo. Quellen: Bundesamt für Landestopografie swisstopo; Tarquini S., I. Isola, M. Favalli,
       A. Battistini, G. Dotta (2023), TINITALY (doi.org/10.13127/tinitaly/1.1); DGM Österreich (geoland.at); DGM1 Bayern (www.geodaten.bayern.de);
       DGM1 Baden-Württemberg (LGL, www.lgl-bw.de, dl-de/by-2-0); RGEAlti (IGN France, geoservices.ign.fr/rgealti)</p>
-    <p class="hint"><b>Pisten, Landnutzung, Flüsse, Strassen, Häuser, Sendeturm, Bauwerke von Luzern:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
+    <p class="hint"><b>Pisten, Landnutzung, Flüsse, Strassen, Häuser, Sendeturm, Bauwerke von Luzern, Namen:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
     <p class="hint"><b>Technik:</b> Three.js, ws, in der Windows-App Electron (alle MIT). Code: MIT, Adrian S.</p>
     <div class="row"><button data-a="back">Zurück</button></div>
   </div>`;

@@ -51,8 +51,9 @@ const list = (b, [at, end], signed, delta) => {
 /**
  * `want(tags, art)`: Gruppe eines Weges ('way') oder einer Relation ('relation'), sonst null. `box`: [Süd, West, Nord, Ost];
  * was sie berührt, kommt ganz mit. Ergebnis pro Gruppe: Elemente wie von der Overpass API mit `out geom`.
+ * `wantNode(tags)`: dasselbe für einzelne Punkte; ohne sie bleiben die Merkmale der Punkte ungelesen.
  */
-export function readOsm(file, box, groups, want) {
+export function readOsm(file, box, groups, want, wantNode) {
   const fd = openSync(file, 'r'), size = statSync(file).size, out = Object.fromEntries(groups.map((g) => [g, []]));
   const read = (at, n) => {
     const b = Buffer.allocUnsafe(n);
@@ -103,6 +104,19 @@ export function readOsm(file, box, groups, want) {
         ids.push(Float64Array.from(id));
         lats.push(Float64Array.from(list(o.data, d[8], true, true), (x) => x * scale + o.lat * 1e-9));
         lons.push(Float64Array.from(list(o.data, d[9], true, true), (x) => x * scale + o.lon * 1e-9));
+        if (!wantNode || !d[10]) return;
+        // Merkmale aller Punkte hintereinander: Schlüssel, Wert, …, 0
+        const kv = list(o.data, d[10]);
+        for (let i = 0, k = 0; k < id.length; k++, i++) {
+          const keys = [], vals = [];
+          for (; kv[i]; i += 2) {
+            keys.push(kv[i]);
+            vals.push(kv[i + 1]);
+          }
+          if (!keys.length) continue;
+          const t = tags(o, keys, vals), group = wantNode(t), lat = lats.at(-1)[k], lon = lons.at(-1)[k];
+          if (group && lat >= box[0] && lat <= box[2] && lon >= box[1] && lon <= box[3]) out[group].push({ type: 'node', id: id[k], tags: t, lat, lon });
+        }
       } else if (f === 3) hasWays = true;
       else if (f === 4) {
         const d = {};
@@ -111,7 +125,7 @@ export function readOsm(file, box, groups, want) {
         const t = tags(o, list(o.data, d[2]), list(o.data, d[3])), group = want(t, 'relation');
         if (!group || !d[9]) return;
         const roles = list(o.data, d[8]), types = list(o.data, d[10]);
-        relations.push({ group, id: d[1], tags: t, members: list(o.data, d[9], true, true).flatMap((ref, i) => (types[i] === 1 ? [{ type: 'way', ref, role: text(o, roles[i]) }] : [])) });
+        relations.push({ group, id: d[1], tags: t, members: list(o.data, d[9], true, true).flatMap((ref, i) => (types[i] === 1 ? [{ type: 'way', ref, role: text(o, roles[i]) }] : [])), nodes: list(o.data, d[9], true, true).flatMap((ref, i) => (types[i] === 0 ? [{ ref, role: text(o, roles[i]) }] : [])) });
       }
     });
     if (hasWays) ways.push(place);
@@ -158,7 +172,7 @@ export function readOsm(file, box, groups, want) {
   closeSync(fd);
   for (const r of relations) {
     const m = r.members.map((x) => ({ ...x, geometry: members.get(x.ref) ?? undefined }));
-    if (m.some((x) => x.geometry && touches(x.geometry))) out[r.group].push({ type: 'relation', id: r.id, tags: r.tags, members: m });
+    if (m.some((x) => x.geometry && touches(x.geometry))) out[r.group].push({ type: 'relation', id: r.id, tags: r.tags, members: m, nodes: r.nodes });
   }
   // feste Reihenfolge: zuerst Relationen, dann Wege, je nach Nummer
   for (const g of groups) out[g].sort((x, y) => (x.type < y.type ? -1 : x.type > y.type ? 1 : x.id - y.id));

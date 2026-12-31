@@ -109,6 +109,8 @@ export class Flight {
   readonly input: FlightInput;
   readonly sim: FlightSim;
   paused = false;
+  /** geography mode */
+  names: boolean;
   /** waits for the start of a race */
   hold = false;
   readonly player: Player | null;
@@ -164,6 +166,7 @@ export class Flight {
     const { world, player, task } = o, prefs = player ? { ...o.prefs, aircraft: player.aircraft, mode: player.mode } : o.prefs;
     [this.world, this.prefs, this.map, this.root, this.task, this.results, this.calls, this.player] = [world, prefs, o.map, o.root, task, o.results, o.calls, player ?? null];
     this.cam = prefs.camera;
+    this.names = prefs.names;
     const spec = aircraftFor(task, prefs.aircraft), air = weatherById(o.weather ?? 'fair'), { field, runways } = world.terrain;
     const home = task?.runway ?? prefs.start, runway = runwayFor(runways, home, spec);
     const onLake = prefs.start === 'water' && !!spec.floats, inAir = prefs.start === 'air' || (prefs.start === 'water' && !onLake);
@@ -297,6 +300,14 @@ export class Flight {
         savePrefs(this.prefs);
       }
       this.camera.reset();
+    }
+    if (input.take('names')) {
+      this.names = !this.names;
+      this.hud.say(`Geografie-Modus ${this.names ? 'ein' : 'aus'}`, 2);
+      if (!this.player) {
+        this.prefs.names = this.names;
+        savePrefs(this.prefs);
+      }
     }
     if (input.take('photo') && ready && !this.paused && !this.hold) this.photo();
     if (!ready) this.hud.say('Gelände wird geladen …', 0.3);
