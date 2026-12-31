@@ -87,7 +87,7 @@ describe('ranking', () => {
 });
 
 describe('profiles', () => {
-  const p = { id: 'abcdef012345', name: 'Mia', livery: 0, log: { seconds: 60, landings: 1, places: ['buttwil'], stars: {}, points: 0, races: 0 } };
+  const p = { id: 'abcdef012345', name: 'Mia', livery: 0, log: { seconds: 60, landings: 1, outside: 0, places: ['buttwil'], stars: {}, points: 0, races: 0 } };
   it('are kept, merged and deleted', async () => {
     expect((await call('/api/profiles', p)).status).toBe(200);
     await call('/api/profiles', { ...p, name: 'Mia 2', log: { ...p.log, seconds: 30, places: ['beromuenster'] } });

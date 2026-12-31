@@ -51,7 +51,7 @@ export function controlsTable(pads: { id: string; ps: boolean }[], touch: boolea
     </table>
     <p class="hint">${pads.length ? html`Verbunden: ${pads.map((p) => p.id.replace(/\s*\(.*$/, '') || 'Gamepad').join(', ')}. ` : 'Kein Controller verbunden: anschliessen und eine Taste drücken. '}Wer allein fliegt, kann beide Tastensätze benutzen.</p>
     <p class="hint"><b>Stick bei «Einfach»:</b> nach oben steigt. <b>Bei «Pilot»:</b> ziehen (nach unten) hebt die Nase, umstellbar in den Einstellungen; das Gas bleibt stehen, wo du es hinstellst.</p>
-    ${touch && html`<p class="hint"><b>Handy und Tablet:</b> links der Stick oder Neigen, rechts der Gashebel, darüber Klappen und Bremse, oben Kamera und Pause.</p>`}`;
+    ${touch && html`<p class="hint"><b>Handy und Tablet:</b> links der Stick oder Neigen, rechts der Gashebel, daneben Klappen und Bremse, mit Springern an Bord der Absprung, oben Kamera und Pause.</p>`}`;
 }
 
 /** `back`: where the button «Zurück» leads. */

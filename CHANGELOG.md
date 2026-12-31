@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1 – 31.12.2026
+
+- Handy und Tablet: Der Knopf «Absprung» fehlte bei der PC-6 und der A400M mit «Pilot» oder Klappen von Hand. Er ist jetzt ein eigener Knopf über den Klappen und immer da, wenn Springer an Bord sind
+- Flugbuch: Jede geglückte Landung im freien Flug zählt, auch im Gelände und auf dem Wasser. Der Eintrag wird sofort gespeichert und geht nicht mehr verloren, wenn man die App verlässt. Die Meldung nach der Landung sagt, ob sie im Flugbuch steht; ohne Profil gibt es keinen Eintrag
+
 ## 1.8.0 – 30.12.2026
 
 - Vor dem Verkehrshaus in Luzern stehen drei Flugzeuge, am Platz und in der Richtung der echten: das Verkehrsflugzeug für die Coronado, die Beaver für die DC-3 und der Tiger für den Ambulanzjet

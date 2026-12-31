@@ -47,7 +47,7 @@ function showProfile(app: App, p: Profile, sure = false) {
     })}</div>
     <p class="hint">Gilt für ${AIRCRAFT.filter((a) => canRepaint(a.id)).map((a) => a.name).join(' und ')}. Die anderen tragen die Farben ihrer Vorbilder.</p>
     <h3>Abzeichen</h3><div class="badges">${BADGES.map((b) => html`<div class="${badges.includes(b) ? 'earned' : ''}"><b>${b.name}</b><small>${b.info}</small></div>`)}</div>
-    <h3>Flugbuch</h3><p>Flugzeit <b>${hours(log.seconds)}</b> · Landungen <b>${log.landings}</b> · Flugplätze <b>${log.places.length}</b> · Rennen <b>${log.races}</b> · Beste Landung <b>${log.points || '–'}</b></p>
+    <h3>Flugbuch</h3><p>Flugzeit <b>${hours(log.seconds)}</b> · Landungen auf Pisten <b>${log.landings}</b> · im Gelände und auf Wasser <b>${log.outside}</b> · Flugplätze <b>${log.places.length}</b> · Rennen <b>${log.races}</b> · Beste Landung <b>${log.points || '–'}</b></p>
     <div class="row"><button data-a="back" autofocus>Fertig</button><button data-a="delete">${sure ? 'Wirklich löschen?' : 'Löschen'}</button></div></div>`, {
     back: () => {
       p.name = cleanName(app.ui.querySelector<HTMLInputElement>('input.name')?.value) || p.name;

@@ -35,7 +35,7 @@ export async function requestTilt(): Promise<boolean> {
  */
 export class TouchControls {
   /** stick: x right, y up; gas −1..1 */
-  readonly state = { x: 0, y: 0, gas: 0, brake: false, flaps: false };
+  readonly state = { x: 0, y: 0, gas: 0, brake: false, flaps: false, jump: false };
   private pressed = new Set<TouchAction>();
   private root = document.createElement('div');
   /** tilt that counts as «stick released» */
@@ -54,7 +54,7 @@ export class TouchControls {
     setHtml(this.root, html`
       ${tilt ? html`<button class="touch-mini touch-zero" data-t="zero">Nullstellen</button>` : html`<div class="touch-stick" data-t="stick"><i data-t="knob"></i></div>`}
       <div class="touch-right">
-        <div class="touch-pair"><button class="touch-btn" data-t="flaps">Klappen</button><button class="touch-btn" data-t="brake">Bremse</button></div>
+        <div class="touch-pair"><button class="touch-btn hidden" data-t="jump">Absprung</button><button class="touch-btn" data-t="flaps">Klappen</button><button class="touch-btn" data-t="brake">Bremse</button></div>
         <div class="touch-lever" data-t="lever"><small>schneller</small><i data-t="grip"></i><small>langsamer</small></div>
       </div>
       <div class="touch-top"><button class="touch-mini" data-t="camera">📷</button><button class="touch-mini" data-t="pause">⏸</button></div>
@@ -99,7 +99,7 @@ export class TouchControls {
         knob.style.transform = `translate(${this.state.x * 48}px, ${-this.state.y * 48}px)`;
       });
     }
-    for (const k of ['brake', 'flaps'] as const) {
+    for (const k of ['brake', 'flaps', 'jump'] as const) {
       const button = q(k), hold = (down: boolean) => {
         this.state[k] = down;
         button.classList.toggle('on', down);
@@ -119,6 +119,11 @@ export class TouchControls {
   helicopter() {
     this.root.querySelector('[data-t="flaps"]')!.textContent = 'Winde';
     this.root.querySelectorAll('.touch-lever small').forEach((e, i) => (e.textContent = i ? 'sinken' : 'steigen'));
+  }
+
+  /** Parachutists on board: a button of their own, so that the flaps keep theirs. */
+  jumpers() {
+    this.root.querySelector('[data-t="jump"]')!.classList.remove('hidden');
   }
 
   /** The button of the flaps does something else. */

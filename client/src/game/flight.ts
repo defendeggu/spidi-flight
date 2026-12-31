@@ -93,6 +93,8 @@ export interface FlightSetup {
   livery?: number;
   /** is kept up to date */
   log?: Logbook | null;
+  /** after an entry: a phone may close the game at any time */
+  logged?: () => void;
   /** somebody else's flight to beat instead of the own best one */
   rival?: Best | null;
   /** network race: ticks since the start signal, with fraction */
@@ -174,7 +176,7 @@ export class Flight {
     this.input.jumpers = task ? !!task.drop : spec.jumpers !== undefined;
     // the flaps keep their button if somebody needs it
     this.input.jumpButton = this.input.jumpers && (!!task || (prefs.mode === 'easy' && prefs.flaps === 'auto'));
-    if (this.input.jumpButton) o.touch?.rename('Absprung');
+    if (this.input.jumpers) o.touch?.jumpers();
     this.input.gearUp = this.sim.state.gear === 0;
     if (spec.glider) this.tow = new TowView(world.scene, (x, z) => field.heightAt(x, z));
     if (spec.jet?.mach) this.sonic = new SonicView(world.scene, spec);
@@ -433,8 +435,8 @@ export class Flight {
     if (!this.run && this.airborne && st.onGround && Math.hypot(st.vel.x, st.vel.z) < 2) {
       this.airborne = false;
       const at = sim.field.runways.find((r) => r.contains(st.pos.x, st.pos.z, 5)), place = at ? 'auf der Piste' : afloat(st, sim.spec, sim.field) ? 'auf dem Wasser' : 'im Gelände', sink = st.touchdown;
-      if (at) this.landed(at.spec.id);
-      this.hud.say(`${sink < 0.8 ? 'Butterweich gelandet' : sink < 1.8 ? 'Schöne Landung' : 'Gelandet, etwas hart'} ${place} (${sink.toFixed(1)} m/s)`, 6);
+      this.landed(at?.spec.id ?? null);
+      this.hud.say(`${sink < 0.8 ? 'Butterweich gelandet' : sink < 1.8 ? 'Schöne Landung' : 'Gelandet, etwas hart'} ${place} (${sink.toFixed(1)} m/s)${this.setup.log ? ' · im Flugbuch' : this.player ? '' : ' · ohne Profil kein Eintrag im Flugbuch'}`, 6);
     }
   }
 
@@ -460,18 +462,23 @@ export class Flight {
     }
   }
 
-  /** For the logbook. */
-  private landed(runway: string) {
+  /** For the logbook; `runway`: null in the fields or on water. */
+  private landed(runway: string | null) {
     const { log } = this.setup;
     if (!log) return;
-    log.landings++;
-    if (!log.places.includes(runway)) log.places.push(runway);
+    if (runway === null) log.outside++;
+    else {
+      log.landings++;
+      if (!log.places.includes(runway)) log.places.push(runway);
+    }
+    this.setup.logged?.();
   }
 
   private solved(task: Task, r: TaskResult) {
     const { log } = this.setup, key = `${task.id}:${this.sim.mode}`;
     if (r.landing?.onRunway) this.landed(task.runway);
     if (!log || !r.stars) return;
+    // saved by whoever shows the result
     log.stars[key] = Math.max(log.stars[key] ?? 0, r.stars);
     log.points = Math.max(log.points, r.landing?.total ?? 0);
   }

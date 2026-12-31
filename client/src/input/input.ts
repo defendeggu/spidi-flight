@@ -41,7 +41,7 @@ export class FlightInput {
   shutter = false;
   /** there are parachutists on board: the key of the pictures sends them out … */
   jumpers = false;
-  /** … and so does the button of the flaps on a gamepad or the screen */
+  /** … and so does the button of the flaps on a gamepad; the screen has a button of its own */
   jumpButton = false;
   /** lever of the retractable wheels («Pilot») */
   gearUp = false;
@@ -156,8 +156,8 @@ export class FlightInput {
       gas += s.gas;
       boost ||= this.winch ? s.flaps : s.gas > 0.95 && !pilot;
       brake ||= s.brake;
-      drop ||= this.jumpButton && s.flaps;
-      if (t.take('flaps') && !this.jumpButton) {
+      drop ||= this.jumpers && s.jump;
+      if (t.take('flaps')) {
         if (this.shutter) this.fired.add('photo');
         else this.flaps = (this.flaps + 1) % 3;
       }
