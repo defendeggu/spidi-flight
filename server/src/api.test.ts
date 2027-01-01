@@ -94,7 +94,12 @@ describe('profiles', () => {
     const { data } = await call('/api/profiles');
     expect(data.profiles).toEqual([{ ...p, name: 'Mia 2', log: { ...p.log, places: ['buttwil', 'beromuenster'] } }]);
     expect((await call('/api/profiles', { id: 'x' })).status).toBe(400);
+    let reports = 0;
+    app.api.connect({ changed: () => reports++ });
+    await call('/api/profiles', p);
+    expect(app.api.profiles()[0].log.places).toHaveLength(2);
     await call('/api/profiles', { id: p.id }, { method: 'DELETE' });
+    expect(reports).toBe(2);
     expect((await call('/api/profiles')).data.profiles).toEqual([]);
   });
 });

@@ -7,6 +7,10 @@ services:
     ports:
       # nur IPv4: über IPv6 sähe der Server statt des Besuchers die Adresse von Docker, die Sperre fürs Internet griffe nicht
       - "0.0.0.0:${SPIDI_FLIGHT_PORT:-8093}:8093"
+    environment:
+      # Spidi Hub (github.com/defendeggu/spidi-kit), freiwillig. Leer: das Spiel läuft für sich allein
+      SPIDI_HUB_URL: ${SPIDI_HUB_URL:-}
+      SPIDI_HUB_KEY: ${SPIDI_HUB_KEY:-}
     volumes:
       # permanente Daten (Rangliste, Geister und Profile; git-ignoriert)
       - ./data:/app/data

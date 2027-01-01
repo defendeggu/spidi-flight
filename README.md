@@ -148,6 +148,7 @@ Zur Laufzeit lädt das Spiel nichts aus dem Internet. Einzige Ausnahme ist der U
 | --- | --- |
 | `SPIDI_FLIGHT_PORT` | Port auf dem Rechner (Standard 8093), auch in `.env` |
 | `PROFILES=off` | keine Profile auf dem Server, jedes Gerät behält seine eigenen |
+| `SPIDI_HUB_URL`, `SPIDI_HUB_KEY` | Verbindung zum Spidi Hub: Erfolge aus dem Flugbuch geben Belohnungen in den anderen Spidi-Spielen. Leer (Standard): das Spiel läuft für sich allein |
 | `TRUST_PROXY` | Adressen des eigenen Reverse Proxy, mit Komma getrennt |
 | `DATA_DIR` | Ordner für Rangliste und Profile (im Container `/app/data`, liegt als `./data` auf dem Rechner) |
 

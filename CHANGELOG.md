@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0 – Unveröffentlicht
+
+- Verbindung zum Spidi Hub, freiwillig und nur mit Docker: Der Server meldet Landungen, Plätze, Rennen und Abzeichen aus dem Flugbuch. Drei Landungen geben so in Spidi Ski den Anzug «Flieger». Ohne Hub ändert sich nichts
+
 ## 1.10.1 – 1.1.2027
 
 - Zu zweit mit zwei Gamepads öffnen `Esc` und `P` jetzt das Pausenmenü mit dem Weg ins Hauptmenü. Bisher ging das nur mit Start am Gamepad

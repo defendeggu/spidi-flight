@@ -4,6 +4,7 @@ import { aircraftById, MAX_PROFILES, mergeLogs, parseProfile, parseSubmission, t
 import { Board } from './board';
 import { sameOrigin } from './hub';
 import { JsonFile } from './jsonFile';
+import type { SpidiLink } from './spidiLink';
 import type { ServerTerrain } from './terrain';
 import { Verifier } from './verify';
 
@@ -31,6 +32,9 @@ class HttpError extends Error {
 export function createApi({ dataDir, profiles: profilesOn, ip, terrain }: ApiOptions) {
   const board = new Board(dataDir), verifier = terrain && new Verifier(board, terrain);
   const profiles = new JsonFile<Profile[]>(join(dataDir, 'profiles.json'), (raw) => (Array.isArray(raw) ? raw.map(parseProfile).filter((p) => p !== null) : []));
+
+  /** to the Spidi Hub, only in Docker and only if one is set up */
+  let link: Pick<SpidiLink, 'changed'> | null = null;
 
   /** changes left per address and when they were counted */
   const budget = new Map<string, { left: number; at: number }>();
@@ -99,6 +103,7 @@ export function createApi({ dataDir, profiles: profilesOn, ip, terrain }: ApiOpt
         const kept = old ? { ...p, log: mergeLogs(old.log, p.log) } : p;
         profiles.value = [...list, kept];
         profiles.save();
+        link?.changed();
         return { profile: kept };
       }
       case 'DELETE /api/profiles': {
@@ -106,6 +111,7 @@ export function createApi({ dataDir, profiles: profilesOn, ip, terrain }: ApiOpt
         const { id } = ((await change(req)) ?? {}) as { id?: unknown };
         profiles.value = profiles.value.filter((x) => x.id !== id);
         profiles.save();
+        link?.changed();
         return { ok: true };
       }
       default:
@@ -127,6 +133,14 @@ export function createApi({ dataDir, profiles: profilesOn, ip, terrain }: ApiOpt
       // the rest of a refused upload is not read any more
       if (status === 413) res.setHeader('connection', 'close');
       res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(body));
+    },
+
+    /** The profiles as they are now. */
+    profiles: (): readonly Profile[] => (profilesOn ? profiles.value : []),
+
+    /** From now on the hub hears of changed profiles. */
+    connect(to: Pick<SpidiLink, 'changed'>) {
+      link = to;
     },
 
     flushSync() {

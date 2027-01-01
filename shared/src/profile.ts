@@ -80,6 +80,12 @@ export const BADGES: readonly Badge[] = [
 ];
 export const badgesOf = (l: Logbook) => BADGES.filter((b) => b.earned(l));
 
+/** Figures of a logbook for the Spidi Hub (spidi-kit): whole numbers that only ever grow. */
+export const hubFacts = (l: Logbook): Record<string, number> => ({
+  landings: l.landings, places: l.places.length, races: l.races, seconds: Math.floor(l.seconds), badges: badgesOf(l).length,
+  rescues: starred(l, RESCUES, 1), tours: starred(l, TOURS, 1), crosswind: starred(l, ['crosswind'], 1),
+});
+
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 const count = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : 0);
 
