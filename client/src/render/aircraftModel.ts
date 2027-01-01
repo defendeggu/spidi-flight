@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { LIVERIES, type AircraftSpec, type FlightState, type Controls } from '@spidi-flight/shared';
-import { turnedBody, wing as wingPart, type Rib } from './loft';
+import { turnedBody, wing as wingPart, type Rib } from '../kit/loft';
 import { LOOKS, type Leg, type Look } from './looks';
-import { BuiltModel, canvas, keep, type Pt, type Swap } from './skin';
+import { BuiltModel, blurDisc, keep, type Pt, type Swap } from './skin';
 import { buildFin, buildStab, buildWing } from './wings';
 
 /** Colours of these aircraft that a livery replaces: base, stripe, second. The others are painted like the real ones. */
@@ -36,32 +36,6 @@ export function propBlade(r: number, wide: number, sweep = 0, color = '#17191d')
     return g;
   });
 }
-/** The shimmer of a turning propeller or rotor. */
-export function blurDisc(r: number, blades: number, hub = 0.1, strength = 1) {
-  const map = canvas(256, 256, (c) => {
-    const g = c.createRadialGradient(128, 128, 0, 128, 128, 127), a = (v: number) => `rgba(28,31,37,${v * strength})`;
-    g.addColorStop(0, a(0.55));
-    g.addColorStop(hub, a(0.4));
-    g.addColorStop(0.55, a(0.2));
-    g.addColorStop(0.92, a(0.12));
-    g.addColorStop(0.94, `rgba(205,175,80,${0.16 * strength})`);
-    g.addColorStop(0.985, `rgba(205,175,80,${0.1 * strength})`);
-    g.addColorStop(1, 'rgba(205,175,80,0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 256, 256);
-    // soft shadows of the blades standing in the light
-    c.globalCompositeOperation = 'source-atop';
-    for (let i = 0; i < blades * 2; i++) {
-      c.fillStyle = `rgba(18,20,25,${0.12 * strength})`;
-      c.beginPath();
-      c.moveTo(128, 128);
-      c.arc(128, 128, 128, (i / blades) * Math.PI, (i / blades) * Math.PI + 0.32);
-      c.fill();
-    }
-  });
-  return new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-}
-
 /** Light aircraft, built from the drawings in looks.ts: lofted fuselage with cut-out windows, wings with moving surfaces, painted textures. */
 export class AircraftModel extends BuiltModel {
   private prop = new THREE.Group();

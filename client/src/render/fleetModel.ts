@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { TUNING, type AircraftSpec, type Controls } from '@spidi-flight/shared';
-import { blurDisc, propBlade, type Shown } from './aircraftModel';
-import { S, fuselage, onSide, planform, rod, smoothStations, turnedBody, type Station } from './loft';
-import { M, blade, pod, wheel, type Leg } from './looks';
-import { BuiltModel, glazing, person, type Brush, type Finish, type Pt } from './skin';
+import { propBlade, type Shown } from './aircraftModel';
+import { S, fuselage, onSide, planform, rod, smoothStations, turnedBody, type Station } from '../kit/loft';
+import { pod, wheel, type Leg } from './looks';
+import { M, blade, blurDisc, BuiltModel, glazing, person, type Brush, type Finish, type Pt } from './skin';
 import { buildFin, buildStab, buildWing } from './wings';
 
 /**

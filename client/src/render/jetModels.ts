@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { BLACK, FleetModel, STEEL } from './fleetModel';
-import { S, fuselage, onSide, planform, rod, smoothStations, turnedBody, type Rib, type Station } from './loft';
-import { M, blade, pod, wheel } from './looks';
-import { glazing, person, type Brush, type Pt } from './skin';
+import { S, fuselage, onSide, planform, rod, smoothStations, turnedBody, type Rib, type Station } from '../kit/loft';
+import { pod, wheel } from './looks';
+import { M, blade, glazing, person, type Brush, type Pt } from './skin';
 import { buildFin, buildStab, buildWing } from './wings';
 
 /** F-5E Tiger, F-35A and An-225, after three-view drawings and photos. Body axes as in the physics: x right, y up, nose at −z. */
