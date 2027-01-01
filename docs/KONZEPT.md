@@ -490,6 +490,8 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 
 **Mit 1.1.0** auf demselben Laptop in einem grösseren Fenster (1920 × 917, 64 % mehr Bildpunkte): 55,7 Bilder/s, langsamstes 1 % 23,7, längstes Bild 50 ms, 18 von 15 226 Bildern über 50 ms, 521 000 Dreiecke, 199 Zeichenaufrufe, 113 MB, Rechenzeit 3,4 ms (vorher 5,8 ms). Die Grenze ist hier die Grafikkarte, nicht das Spiel. Der Messflug rechnet ohne dynamische Auflösung, im Spiel gleicht sie das aus.
 
+**Mit 1.12.0** auf demselben Laptop im kleineren Fenster (1536 × 701), Strecke Uri: 55,8 Bilder/s, langsamstes 1 % 29,9, längstes Bild 34 ms, 0 von 18 375 Bildern über 50 ms, 555 000 Dreiecke, 107 Zeichenaufrufe, 113 MB, Rechenzeit 4,9 ms, nie fehlendes Gelände. Mit 1.4.0 waren es dort 49,0 Bilder/s, aber mit 64 % mehr Bildpunkten, also nicht direkt vergleichbar.
+
 **Mehrere Ansichten in 0.6.0** (gezählt im Headless-Browser, Grafik Mittel, 1280 × 720, Strecke ab 0 % und ab 35 % für jeweils knapp eine Minute). Dreiecke und Aufrufe hängen nicht von der Grafikkarte ab, die Bildrate schon:
 
 | Ansichten | Dreiecke, höchstens | Zeichenaufrufe, höchstens |
