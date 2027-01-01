@@ -730,7 +730,8 @@ export function credits() {
     <p class="hint"><b>Höhendaten:</b> swissALTIRegio, ©swisstopo. Quellen: Bundesamt für Landestopografie swisstopo; Tarquini S., I. Isola, M. Favalli,
       A. Battistini, G. Dotta (2023), TINITALY (doi.org/10.13127/tinitaly/1.1); DGM Österreich (geoland.at); DGM1 Bayern (www.geodaten.bayern.de);
       DGM1 Baden-Württemberg (LGL, www.lgl-bw.de, dl-de/by-2-0); RGEAlti (IGN France, geoservices.ign.fr/rgealti)</p>
-    <p class="hint"><b>Pisten, Landnutzung, Flüsse, Strassen, Häuser, Sendeturm, Bauwerke von Luzern, Namen:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
+    <p class="hint"><b>Gebäude:</b> swissBUILDINGS3D 3.0, ©swisstopo</p>
+    <p class="hint"><b>Pisten, Landnutzung, Flüsse, Strassen, Art der Häuser, Sendeturm, Bauwerke von Luzern, Namen:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
     <p class="hint"><b>Technik:</b> Three.js, ws, in der Windows-App Electron (alle MIT). Code: MIT, Adrian S.</p>
     <div id="update"></div>
     <div class="row"><button data-a="back" autofocus>Zurück</button></div>

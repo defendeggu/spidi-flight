@@ -125,11 +125,15 @@ jobs:
           kill -0 $! || { cat emulator.log; exit 1; }
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
 
+      # 1.10.0 is the first version with the update button: from there on every update has to work
       - name: Installieren und starten
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh release download v1.10.0 --pattern '*.apk' --dir old
           node server/dist/index.cjs > server.log 2>&1 &
           curl -sS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8093/health || { cat server.log; exit 1; }
-          node android/smoke.mjs android/release/*-test.apk 10.0.2.2:8093 $(ls android/release/*.apk | grep -v -- '-test.apk$' || true)
+          node android/smoke.mjs android/release/*-test.apk 10.0.2.2:8093 $(ls android/release/*.apk | grep -v -- '-test.apk$' && ls old/*.apk || true)
 
       - uses: actions/upload-artifact@v7
         if: always()

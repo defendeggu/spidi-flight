@@ -1,8 +1,14 @@
 # Changelog
 
-## 1.13.0 – 1.1.2027
+## 1.14.0 – 1.1.2027
 
 - Spidi-Badges: Was man in mehreren Spidi-Spielen schafft, gibt Badges in Bronze, Silber und Gold. Sie stehen im Profil, neue meldet das Hauptmenü. Der Lieblings-Badge, gewählt auf der Startseite des Spidi-Hubs, steht neben dem Namen: im Menü, zu zweit, im Netzwerk und über den Flugzeugen. Nur mit Docker und verbundenem Hub, in den Apps bleibt alles wie bisher
+
+## 1.13.0 – 1.1.2027
+
+- Echte Gebäude: Alle rund 228 000 Häuser der sechs Kantone haben jetzt ihre wirkliche Höhe, Dachform (flach, Sattel, Walm, Pult) und Firstrichtung. Grundlage ist swissBUILDINGS3D 3.0 von swisstopo. Kirchtürme stehen dort, wo sie wirklich sind, und sind so hoch wie in Wirklichkeit
+- Luzerner Altstadt, Emmen mit Emmenbrücke und Hochdorf: Aus der Nähe siehst du echte Gebäudemodelle, zum Beispiel Jesuitenkirche, Hofkirche, Bahnhof und KKL
+- Hindernisse richten sich nach den neuen Häusern. Ranglisten und Geister aus früheren Versionen gelten deshalb nicht mehr
 
 ## 1.12.0 – 1.1.2027
 

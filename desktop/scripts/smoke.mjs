@@ -113,7 +113,8 @@ async function tryUpdate() {
     stop(run.game);
     return '';
   }
-  if (!error || error.e !== null || error.share !== 1) return `Update: ${JSON.stringify(error)}`;
+  // the last step from 0.99 to 1 may arrive after the answer; whether the installer did its work is checked below
+  if (!error || error.e !== null || !(error.share >= 0.99)) return `Update: ${JSON.stringify(error)}`;
   for (const end = Date.now() + 180_000; Date.now() < end; await pause(2000)) {
     let now = null;
     try {

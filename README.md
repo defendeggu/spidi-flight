@@ -47,8 +47,9 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
 
 ## Das Spiel
 
-- **Echtes Gelände**: 164 × 164 km aus den Höhendaten von swisstopo. Wälder, Seen, Strassen, Bahnlinien und rund 209 000 Häuser,
-  Hallen und Kirchen stehen dort, wo sie wirklich sind (OpenStreetMap). Fein gezeichnet sind die Kantone
+- **Echtes Gelände**: 164 × 164 km aus den Höhendaten von swisstopo. Wälder, Seen, Strassen, Bahnlinien und rund 228 000 Häuser,
+  Hallen und Kirchen stehen dort, wo sie wirklich sind (OpenStreetMap), mit echter Höhe und Dachform (swisstopo).
+  Die Luzerner Altstadt, Emmen mit Emmenbrücke und Hochdorf haben echte Gebäudemodelle. Fein gezeichnet sind die Kantone
   Luzern, Schwyz, Uri, Nidwalden, Obwalden und Zug.
 - **Elf Plätze**: die Flugplätze Buttwil, Beromünster, Triengen, Emmen, Buochs, Alpnach, Kägiswil und Wangen-Lachen, dazu die
   Heliports Pfaffnau, Schindellegi und Erstfeld. Den Startplatz wählst du auf der Karte.
@@ -212,6 +213,7 @@ Gelände und Landnutzung liegen fertig im Repo. Neu erzeugen (nur bei Bedarf, br
 
 ```bash
 node scripts/import-terrain.mjs   # Höhenkacheln, Seen und Flüsse
+node scripts/import-buildings.mjs # Gebäude von swisstopo (lädt 3,3 GB)
 node scripts/import-landuse.mjs   # Wald, Strassen, Häuser
 node scripts/import-names.mjs     # Namen für den Geografie-Modus
 ```
@@ -231,7 +233,7 @@ Eingaben, `server/` liefert das Spiel aus, führt die Rennen und fliegt Ergebnis
 
 ## Daten und Lizenz
 
-- **Höhen**: swissALTIRegio, ©swisstopo, mit Quellen aus den Nachbarländern. **Landnutzung, Strassen, Häuser**:
+- **Höhen**: swissALTIRegio, ©swisstopo, mit Quellen aus den Nachbarländern. **Gebäude**: swissBUILDINGS3D 3.0, ©swisstopo. **Landnutzung, Strassen**:
   © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL 1.0. Alle Angaben: [CREDITS.md](CREDITS.md).
 - **Keine Navigations- oder Schulungshilfe.** Flugplätze und Flugzeuge sind nachempfunden, es gibt keine Verbindung zu Betreibern oder Herstellern.
 - **Code**: MIT, siehe [LICENSE](LICENSE). Created by Adrian S. and Anthropic Claude.

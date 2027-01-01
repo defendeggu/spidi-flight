@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { churchTower, HOUSE, roofHeight, type HeightField, type House } from '@spidi-flight/shared';
+import { HOUSE, ROOF, type HeightField, type House } from '@spidi-flight/shared';
 import { graphics, lowGraphics } from '../renderer';
-import { hash } from './noise';
+import { DEEP, houseLook, WINDOWS } from './houseLook';
+import { MODEL_REACH, type Model, type RealHouses } from './realHouses';
 
 const PATCH = 640;
 /** houses prepared per picture */
@@ -9,13 +10,11 @@ const PORTION = 350;
 export const HOUSE_REACH = graphics === 'high' ? 5200 : lowGraphics ? 1700 : 3400;
 const MAX = lowGraphics ? 7000 : graphics === 'high' ? 30000 : 18000;
 const CHIMNEYS = lowGraphics ? 0 : 1300;
-/** the walls go this far into the ground, for slopes */
-const DEEP = 3;
+/** the roof stands out (m) */
+const EAVES = 0.6;
 const TURN = Math.cos((12 * Math.PI) / 180);
 /** wide enough for the picture plus the turn until the next choice */
 const VIEW = Math.cos((70 * Math.PI) / 180);
-
-const WALLS = [0xf1ead8, 0xe9dfc4, 0xf6f2e8, 0xe5d3b0, 0xd9cdb8, 0xefe0d0, 0xdfe2dc, 0xe8c9a0], ROOFS = [0x855243, 0x74483a, 0x8f6250, 0x6a4f45, 0x5b5350, 0x7a4d3f, 0x866455, 0x66605c], WOOD = [0x6f4f36, 0x7d5a3c, 0x5d4430], METAL = [0xb9c0c4, 0xa9b3b9, 0xc9cbc6];
 
 /** One kind of part (walls, roofs, spires) of a patch: 16 numbers per matrix, 3 per colour, 1 for the pattern. */
 interface Part {
@@ -23,9 +22,15 @@ interface Part {
   c: number[];
   k: number[];
 }
-type Patch = { x: number; z: number; parts: [Part, Part, Part, Part] };
+type Parts = [Part, Part, Part, Part];
+const none = () => [0, 1, 2, 3].map(() => ({ m: [], c: [], k: [] })) as unknown as Parts;
+/** `simple`: houses that are only drawn while their real model is not */
+type Patch = { key: string; tile: number; x: number; z: number; parts: Parts; simple: Parts };
 
-/** Houses around the camera: walls, saddle roofs and spires, each one draw call. */
+/** pattern of a roof: how the unit roof is bent (see roofs) */
+const BEND = { saddle: 0, hip: 1, shed: 2 };
+
+/** Houses around the camera: walls, roofs and spires, each one draw call. */
 export class Houses {
   readonly group = new THREE.Group();
   /** prepared tiles and the ones each view needs; shared by the views of a splitscreen */
@@ -37,8 +42,10 @@ export class Houses {
   private at = new THREE.Vector3(1e9, 0, 0);
   private dir = new THREE.Vector2();
   private known = 0;
+  private modelled = 0;
+  private models = new Map<THREE.BufferGeometry, THREE.Mesh>();
 
-  constructor(private field: HeightField, other?: Houses) {
+  constructor(private field: HeightField, private real: RealHouses, other?: Houses) {
     this.tiles = other?.tiles ?? new Map();
     this.needs = other?.needs ?? new Map();
     const box = new THREE.BoxGeometry(2, 1, 2).translate(0, 0.5, 0);
@@ -56,7 +63,8 @@ export class Houses {
       return m;
     };
     const plain = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-    this.meshes = [mk(box, walls(), MAX), mk(saddle(), plain, MAX), mk(new THREE.ConeGeometry(Math.SQRT2, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.5, 0), plain, 400), mk(box.clone(), new THREE.MeshLambertMaterial(), 2500)];
+    this.meshes = [mk(box, walls(), MAX), mk(saddle(), roofs(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, flatShading: true })), MAX), mk(new THREE.ConeGeometry(Math.SQRT2, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.5, 0), plain, 400), mk(box.clone(), new THREE.MeshLambertMaterial(), 2500)];
+    this.meshes[1].customDepthMaterial = roofs(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }));
   }
 
   forget() {
@@ -69,30 +77,51 @@ export class Houses {
     for (let i = from; i < Math.min(houses.length, from + PORTION); i++) {
       const h = houses[i];
       const px = Math.floor(h.x / PATCH), pz = Math.floor(h.z / PATCH), key = `${px}_${pz}`;
-      if (!out.has(key)) out.set(key, { x: (px + 0.5) * PATCH, z: (pz + 0.5) * PATCH, parts: [0, 1, 2, 3].map(() => ({ m: [], c: [], k: [] })) as unknown as Patch['parts'] });
-      const { parts } = out.get(key)!, y = this.field.heightAt(h.x, h.z), rnd = hash(i, tile + 17), pick = (list: number[]) => list[Math.floor(hash(i, tile + 91) * list.length)];
-      q.setFromAxisAngle(up, -h.angle);
-      const add = (part: number, x: number, at: number, z: number, sx: number, sy: number, sz: number, colour: number, kind = 0) => {
-        parts[part].m.push(...m.compose(p.set(x, at, z), q, s.set(sx, sy, sz)).elements);
-        c.setHex(colour).multiplyScalar(0.9 + 0.2 * rnd);
+      let patch = out.get(key);
+      if (!patch) out.set(key, (patch = { key, tile, x: (px + 0.5) * PATCH, z: (pz + 0.5) * PATCH, parts: none(), simple: none() }));
+      const parts = h.real ? patch.simple : patch.parts, y = this.field.heightAt(h.x, h.z), { wall, roof, light, windows } = houseLook(h.kind, h.height, i, tile);
+      const add = (part: number, x: number, at: number, z: number, sx: number, sy: number, sz: number, colour: number, kind = 0, turn = 0) => {
+        parts[part].m.push(...m.compose(p.set(x, at, z), q.setFromAxisAngle(up, -h.angle - turn), s.set(sx, sy, sz)).elements);
+        c.setHex(colour).multiplyScalar(light);
         parts[part].c.push(c.r, c.g, c.b);
         parts[part].k.push(kind);
       };
-      const { kind } = h, wall = kind === HOUSE.barn ? pick(WOOD) : kind === HOUSE.hangar || kind === HOUSE.flat ? pick(METAL) : kind === HOUSE.church ? 0xf4f0e6 : pick(WALLS), roof = kind === HOUSE.hangar ? 0x8d989e : kind === HOUSE.block ? 0x6b5a50 : ROOFS[Math.floor(hash(i, tile + 5) * ROOFS.length)];
-      add(0, h.x, y - DEEP, h.z, h.long, h.height + DEEP, h.wide, wall, kind === HOUSE.hangar ? 2 : kind === HOUSE.church ? 3 : kind === HOUSE.barn || h.height < 3.5 ? 0 : 1);
-      const top = roofHeight(h);
+      const { kind, rise } = h;
+      if (kind === HOUSE.tower) {
+        add(0, h.x, y - DEEP, h.z, h.long, h.height + DEEP, h.wide, 0xf4f0e6, h.height > 9 ? 4 : 0);
+        if (rise) add(2, h.x, y + h.height, h.z, h.long * 1.1, rise, h.wide * 1.1, 0x8c3b2a);
+        continue;
+      }
+      add(0, h.x, y - DEEP, h.z, h.long, h.height + DEEP, h.wide, wall, kind === HOUSE.hangar ? 2 : kind === HOUSE.church ? 3 : windows ? 1 : 0);
+      if (!rise) continue;
       // chimney on the ridge, a little off the middle
-      if (top > 1 && kind !== HOUSE.church && kind !== HOUSE.barn && kind !== HOUSE.hangar && h.long > 3.5) {
-        const off = (rnd - 0.5) * h.long * 0.9;
-        add(3, h.x + Math.cos(h.angle) * off, y + h.height + top * 0.6, h.z + Math.sin(h.angle) * off, 0.42, top * 0.4 + 1, 0.42, 0x9a7f70);
+      if (rise > 1 && h.roof <= ROOF.hip && (kind === HOUSE.house || kind === HOUSE.block) && h.long > 3.5) {
+        const off = (light - 1) * 5 * (h.roof === ROOF.saddle ? h.long : h.roof === ROOF.hip ? h.long - h.wide : h.wide) * 0.9, a = h.angle + (h.roof === ROOF.cross ? Math.PI / 2 : 0);
+        add(3, h.x + Math.cos(a) * off, y + h.height + rise * 0.6, h.z + Math.sin(a) * off, 0.42, rise * 0.4 + 1, 0.42, 0x9a7f70);
       }
-      if (top) add(1, h.x, y + h.height - 0.15, h.z, h.long + 0.6, top + 0.15, h.wide + 0.6, roof);
-      if (kind === HOUSE.church) {
-        const t = churchTower(h), tx = h.x + Math.cos(h.angle) * t.along, tz = h.z + Math.sin(h.angle) * t.along;
-        add(0, tx, y - DEEP, tz, t.half, t.height * 0.68 + DEEP, t.half, 0xf4f0e6, 4);
-        add(2, tx, y + t.height * 0.68, tz, t.half * 1.1, t.height * 0.42, t.half * 1.1, 0x8c3b2a);
-      }
+      // the unit roof has its ridge along x, a shed falls towards z
+      const across = h.roof === ROOF.cross || h.roof === ROOF.shedA || h.roof === ROOF.shedB, turn = h.roof === ROOF.shedA ? -Math.PI / 2 : h.roof === ROOF.cross || h.roof === ROOF.shedB ? Math.PI / 2 : h.roof === ROOF.shedD ? Math.PI : 0;
+      add(1, h.x, y + h.height - 0.15, h.z, (across ? h.wide : h.long) + EAVES, rise + 0.15, (across ? h.long : h.wide) + EAVES, roof, h.roof >= ROOF.shedA ? BEND.shed : h.roof === ROOF.hip ? BEND.hip : BEND.saddle, turn);
     }
+  }
+
+  /** One mesh per patch with real models. */
+  private showModels(show: Set<THREE.BufferGeometry>, models: Map<number, Map<string, Model>>) {
+    for (const [g, mesh] of this.models) {
+      if (show.has(g)) continue;
+      this.group.remove(mesh);
+      this.models.delete(g);
+    }
+    for (const tile of models.values())
+      for (const { geometry, x, z } of tile.values()) {
+        if (!show.has(geometry) || this.models.has(geometry)) continue;
+        const mesh = new THREE.Mesh(geometry, this.real.material);
+        mesh.position.set(x, 0, z);
+        mesh.castShadow = graphics === 'high';
+        mesh.receiveShadow = true;
+        this.group.add(mesh);
+        this.models.set(geometry, mesh);
+      }
   }
 
   /** Follows the camera; a new tile is built in portions. */
@@ -123,32 +152,50 @@ export class Houses {
     }
     this.needs.set(this, near);
     for (const i of this.tiles.keys()) if (![...this.needs.values()].some((n) => n.has(i))) this.tiles.delete(i);
+    // models of the tiles around, ordered a little before they are needed
+    const models = new Map<number, Map<string, Model>>();
+    for (const i of this.tiles.keys()) {
+      if (!this.real.has(i) || !near.has(i)) continue;
+      const x = l.x0 + (i % l.nx), z = l.y0 + Math.floor(i / l.nx), x0 = field.index.raster.x + x * size, z0 = field.index.raster.z + z * size;
+      if (Math.hypot(Math.max(x0 - camera.x, 0, camera.x - x0 - size), Math.max(z0 - camera.z, 0, camera.z - z0 - size)) > MODEL_REACH + 600) continue;
+      const m = this.real.get(i, x0, z0, PATCH);
+      if (m) models.set(i, m);
+    }
+    this.real.keep((i) => [...this.needs.values()].some((n) => n.has(i)));
+    if (models.size !== this.modelled) fresh = true;
+    this.modelled = models.size;
     const f = new THREE.Vector2(forward.x, forward.z), steep = f.length() < 0.35;
     f.normalize();
     if (!fresh && this.known === this.tiles.size && this.at.distanceToSquared(camera) < 150 * 150 && f.dot(this.dir) > TURN) return;
     this.known = this.tiles.size;
     this.at.copy(camera);
     this.dir.copy(f);
-    const list: { p: Patch; d: number }[] = [];
+    const list: { p: Patch; d: number }[] = [], show = new Set<THREE.BufferGeometry>();
     for (const patches of this.tiles.values())
       for (const p of patches) {
         const dx = p.x - camera.x, dz = p.z - camera.z, d = Math.hypot(dx, dz);
-        if (d < HOUSE_REACH && (steep || d < PATCH * 1.2 || (dx * f.x + dz * f.y) / d > VIEW)) list.push({ p, d });
+        if (d >= HOUSE_REACH || !(steep || d < PATCH * 1.2 || (dx * f.x + dz * f.y) / d > VIEW)) continue;
+        const g = d < MODEL_REACH ? models.get(p.tile)?.get(p.key)?.geometry : undefined;
+        if (g) show.add(g);
+        list.push({ p, d: g ? -d : d });
       }
+    this.showModels(show, models);
     // near ones first, in case there are too many
-    list.sort((a, b) => a.d - b.d);
+    list.sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
     this.meshes.forEach((mesh, part) => {
       const kind = mesh.geometry.attributes.aKind as THREE.InstancedBufferAttribute, max = kind.count;
       let n = 0;
-      for (const { p, d } of list) {
+      fill: for (const { p, d } of list) {
         // chimneys are too small to be seen from afar
-        if (part === 3 && d > CHIMNEYS) break;
-        const { m, c, k } = p.parts[part];
-        if (n + k.length > max) break;
-        mesh.instanceMatrix.array.set(m, n * 16);
-        mesh.instanceColor!.array.set(c, n * 3);
-        kind.array.set(k, n);
-        n += k.length;
+        if (part === 3 && Math.abs(d) > CHIMNEYS) break;
+        // negative: the real models of this patch are there
+        for (const { m, c, k } of d < 0 ? [p.parts[part]] : [p.parts[part], p.simple[part]]) {
+          if (n + k.length > max) break fill;
+          mesh.instanceMatrix.array.set(m, n * 16);
+          mesh.instanceColor!.array.set(c, n * 3);
+          kind.array.set(k, n);
+          n += k.length;
+        }
       }
       mesh.count = n;
       for (const a of [mesh.instanceMatrix, mesh.instanceColor!, kind]) {
@@ -168,6 +215,18 @@ function saddle() {
   return g;
 }
 
+/** Bends the saddle into the other roofs: a hip pulls the ends of the ridge in, a shed moves the ridge to one side. */
+function roofs<T extends THREE.Material>(mat: T) {
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKind;').replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+      if (position.y > 0.5) {
+        if (aKind > 1.5) transformed.z = -1.0;
+        else if (aKind > 0.5) transformed.x *= max(0.0, 1.0 - length(instanceMatrix[2].xyz) / length(instanceMatrix[0].xyz));
+      }`);
+  };
+  return mat;
+}
+
 /** Walls with windows in rows, or with a hangar door; painted by the shader, only near the camera. */
 function walls() {
   const mat = new THREE.MeshLambertMaterial();
@@ -179,7 +238,7 @@ function walls() {
         vSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
         vAt = position * vSize;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vKind; varying vec3 vAt; varying vec3 vSize; varying vec3 vSide;')
+      .replace('#include <common>', `#include <common>\nvarying float vKind; varying vec3 vAt; varying vec3 vSize; varying vec3 vSide;${WINDOWS}`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         if (vKind > 0.5 && vSide.y < 0.5) {
           bool front = abs(vSide.z) > 0.5;
@@ -199,11 +258,7 @@ function walls() {
           } else if (vKind > 1.5) {
             if (vSide.z > 0.5 && abs(u) < wide * 0.8 && y < high * 0.85) diffuseColor.rgb *= 0.45 + 0.12 * step(0.5, fract(u / 4.0));
           } else {
-            float w = 2.0 * wide / max(1.0, floor(2.0 * wide / 3.2)), f = (fract((u + wide) / w) - 0.5) * w, g = fract(y / 2.8) * 2.8;
-            float win = step(abs(f), 0.55) * step(0.9, g) * step(g, 2.2) * step(0.0, y) * step(floor(y / 2.8) * 2.8 + 2.4, high);
-            float shut = step(abs(abs(f) - 0.8), 0.22) * step(0.9, g) * step(g, 2.2) * step(0.0, y) * step(floor(y / 2.8) * 2.8 + 2.4, high);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.07, 0.09), win * fine);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12, 0.22, 0.13), shut * fine * 0.8);
+            diffuseColor.rgb = windows(diffuseColor.rgb, u, y, wide, high, fine);
           }
         }`);
   };
