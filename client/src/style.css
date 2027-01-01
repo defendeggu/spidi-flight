@@ -541,5 +541,11 @@ button.go { font-weight: 700; border-color: #ff9a9a; background: linear-gradient
 .places-list button { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 12px; font-size: 14px; }
 .places-list button.on { background: linear-gradient(#ff5a4a, #c92626); border-color: #fff; }
 .places-list small { font-size: 12px; opacity: 0.85; }
+#places-search { margin-left: auto; width: 180px; }
+.maps-list { display: grid; gap: 10px; margin: 8px 0; }
+.map { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 4px; }
+.map > div:first-child { flex: 1 1 260px; display: grid; gap: 3px; }
+.map .bar { height: 10px; background: rgba(10, 22, 48, 0.5); border-radius: 5px; overflow: hidden; }
+.map .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff8a1f, var(--gold)); }
 .places-list .hint { margin: 4px 0 0; }
 @media (max-width: 700px) { .places-grid { grid-template-columns: 1fr; } }

@@ -6,7 +6,8 @@
  * sees it (emulator: 10.0.2.2:8093). Screenshots go to android/build/. Used by .github/workflows/apps.yml.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 
 const APP = 'io.github.defendeggu.spidiflight';
@@ -106,6 +107,26 @@ try {
   shot('flug');
   adb('shell', 'input', 'keyevent', '4');
   await until('Zurück macht Pause', `!!document.querySelector('#ui .panel')`);
+
+  // map modules: load, play with it, delete; a wrong one leaves nothing behind
+  const maps = createServer((_req, res) => res.end(readFileSync(join(import.meta.dirname, 'release/probe.spidimap')))).listen(8094);
+  const state = (id, check) => `fetch('/api/maps').then((r) => r.json()).then(({ maps }) => { const m = maps.find((x) => x.id === '${id}'); return ${check} || JSON.stringify(m); })`;
+  await evaluate(`location.assign('spidi-flight://map?action=load&id=falsch')`);
+  await until('falsche Karte abgelehnt', state('falsch', 'm.loading === null && !!m.error && !m.folder'));
+  await evaluate(`location.assign('/')`);
+  await until('Hauptmenü', menu, 120);
+  await click('[data-a="maps"]');
+  await until('Menü «Karten»', `document.querySelectorAll('#maps .map').length === 2`);
+  await click('[data-a="map-load"][data-id="probe"]');
+  await until('Karte geladen', state('probe', 'm.loading === null && !!m.folder'));
+  await until('Karte im Menü', `!!document.querySelector('[data-a="map-use"]')`);
+  shot('karten');
+  await until('Datei der Karte', `fetch('/api/maps').then((r) => r.json()).then(({ maps }) => fetch('/maps/' + maps.find((m) => m.folder).folder + '/terrain/10_0_0.00000000.bin')).then((r) => r.arrayBuffer()).then((b) => b.byteLength === 3000000)`);
+  await click('[data-a="map-use"]');
+  await until('Spiel mit Karte', menu, 120);
+  await evaluate(`location.assign('spidi-flight://map?action=remove&id=probe')`);
+  await until('Karte gelöscht', state('probe', '!m.folder && !m.old'));
+  maps.close();
 
   await evaluate(`location.assign('spidi-flight://server?url=' + encodeURIComponent('http://${server}'))`);
   await until('Spiel vom Server', `${menu} && location.host === '${server}' && fetch('/health').then((r) => r.text()).then((t) => t === 'ok')`);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { graphics, lowGraphics, renderer } from '../renderer';
 import { FOG_DEEP, FOG_TOP, startState, TRAINER, vec3, type Vec3, type Weather } from '@spidi-flight/shared';
-import { loadAround, loadTerrain, PHYSICS_REACH, type Terrain } from './loadTerrain';
+import { keepAround, loadAround, loadTerrain, PHYSICS_REACH, type Terrain } from './loadTerrain';
 import { Sights } from './lucerne';
 import { Names } from './names';
 import { Paddock } from './paddock';
@@ -31,7 +31,7 @@ export class World {
     this.scene.environmentIntensity = 0.55;
     this.sights = new Sights(terrain.field);
     this.paddock = new Paddock(terrain.field);
-    this.names = new Names(terrain.field);
+    this.names = new Names(terrain.field, terrain.modules.map((m) => m.folder));
     this.scene.add(this.names.group, this.sea.group, this.sights.group, this.paddock.group, this.sky.dome, this.sky.clouds, view.group, this.ambient, this.sun, this.sun.target);
     if (!lowGraphics) {
       this.sun.castShadow = true;
@@ -84,6 +84,7 @@ export class World {
   stream(places: { pos: { x: number; z: number }; vel: { x: number; z: number } }[]) {
     const { field, cache } = this.terrain;
     for (const { pos, vel } of places) for (const t of [0, 5, 10, 16]) for (const [k, i] of field.finest(pos.x + vel.x * t, pos.z + vel.z * t, PHYSICS_REACH)) cache.want(k, i, t ? 0.3 + t * 0.05 : -1);
+    keepAround(this.terrain, places.map((p) => p.pos));
     cache.update();
     return places.every(({ pos }) => field.ready(pos.x, pos.z, PHYSICS_REACH));
   }

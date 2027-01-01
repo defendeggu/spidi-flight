@@ -8,6 +8,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      '^/maps/': { target: 'http://localhost:8093' },
       '/health': { target: 'http://localhost:8093' },
       '/api': { target: 'http://localhost:8093' },
       '/ws': { target: 'ws://localhost:8093', ws: true },

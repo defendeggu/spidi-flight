@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.0 – 1.1.2027
+
+- Weitere Karten: Unter «Karten» im Hauptmenü lässt sich die Region Bern und Mittelland dazuladen, mit Gelände, Seen, Strassen, Häusern, Namen und elf Flugplätzen, von Grenchen bis Saanen. Man fliegt ohne Übergang über die Grenze. Ohne diese Karte bleibt alles wie bisher, und die Apps werden nicht grösser
+- Karten lädt das Spiel nur auf Knopfdruck von GitHub, prüft sie und behält sie bei einem Update. Mit Docker braucht es das Passwort des Update-Knopfs (`UPDATE_PASSWORD`), in der Windows-App geht es am Rechner selbst, auf Android in der App
+- Startplatz: Wahl nach Regionen und mit Suche
+- Aufgaben, Ranglisten und Netzwerk bleiben in der Innerschweiz
+
 ## 1.14.0 – 1.1.2027
 
 - Spidi-Badges: Was man in mehreren Spidi-Spielen schafft, gibt Badges in Bronze, Silber und Gold. Sie stehen im Profil, neue meldet das Hauptmenü. Der Lieblings-Badge, gewählt auf der Startseite des Spidi-Hubs, steht neben dem Namen: im Menü, zu zweit, im Netzwerk und über den Flugzeugen. Nur mit Docker und verbundenem Hub, in den Apps bleibt alles wie bisher

@@ -1,7 +1,7 @@
 import type { LanduseIndex } from './landuse';
 import type { LevelIndex, TerrainIndex } from './tiles';
 
-/** A region that can be added to the basic map (concept M12), as written by scripts/import-region.mjs. */
+/** A region that can be added to the basic map (concept M12), as packed by scripts/pack-region.mjs. */
 export interface MapModule {
   id: string;
   name: string;
@@ -45,4 +45,39 @@ export function joinMaps(terrain: TerrainIndex, land: LanduseIndex, modules: Map
     },
     land: { source: land.source, levels: landLevels, real },
   };
+}
+
+/** One module in maps.json, which is part of every build: so a download can be checked without asking anybody. */
+export interface MapEntry {
+  id: string;
+  name: string;
+  url: string;
+  /** bytes of the download */
+  size: number;
+  sha256: string;
+}
+
+export interface MapState {
+  id: string;
+  name: string;
+  size: number;
+  /** folder below /maps/ once it is loaded */
+  folder: string | null;
+  /** an older version is there, it does not fit this game any more */
+  old: boolean;
+  /** share of the download, or null */
+  loading: number | null;
+  error: string | null;
+}
+
+/** answer of GET /api/maps; `change`: who may load and remove maps from here */
+export interface MapsInfo {
+  change: 'free' | 'password' | 'no';
+  maps: MapState[];
+}
+
+export function parseMapCatalogue(raw: unknown): MapEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((m): m is MapEntry => !!m && typeof m === 'object' && /^[a-z0-9]{2,20}$/.test(m.id) && typeof m.name === 'string' && /^https?:\/\//.test(m.url)
+    && Number.isInteger(m.size) && m.size > 0 && /^[a-f0-9]{64}$/.test(m.sha256));
 }

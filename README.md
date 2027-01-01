@@ -53,6 +53,8 @@ und mit der gleichen Technik: Three.js, TypeScript, Vite, Node und Docker.
   Luzern, Schwyz, Uri, Nidwalden, Obwalden und Zug.
 - **Elf Plätze**: die Flugplätze Buttwil, Beromünster, Triengen, Emmen, Buochs, Alpnach, Kägiswil und Wangen-Lachen, dazu die
   Heliports Pfaffnau, Schindellegi und Erstfeld. Den Startplatz wählst du auf der Karte.
+- **Weitere Karten**: Unter **Karten** im Hauptmenü lädst du Regionen dazu, als erste Bern und Mittelland mit elf Flugplätzen.
+  Danach fliegst du ohne Internet über die Grenze. Aufgaben, Rangliste und Netzwerk bleiben in der Innerschweiz.
 - **Zwei Steuerungen**: «Einfach» hält sich selbst in der Luft und führt auf Wunsch zur Piste. Bei «Pilot» steuerst du alles
   selbst, mit Strömungsabriss, Landeklappen und «Game Over».
 - **Flugschule**: acht kurze Lektionen, von «Geradeaus» bis «Landen bei Seitenwind».
@@ -146,7 +148,8 @@ docker compose up -d --build
 ```
 
 **Nur im Heimnetz:** Der Server antwortet nur Geräten mit privater Adresse. Besucher aus dem Internet bekommen eine Absage (403).
-Zur Laufzeit lädt das Spiel nichts aus dem Internet. Einzige Ausnahme ist der Update-Knopf, der auf Druck bei GitHub nachfragt.
+Zur Laufzeit lädt das Spiel nichts aus dem Internet. Die zwei Ausnahmen gibt es nur auf Knopfdruck: Der Update-Knopf fragt bei GitHub nach,
+und das Menü «Karten» lädt von dort weitere Regionen.
 
 | Variable | Wirkung |
 | --- | --- |
@@ -154,7 +157,8 @@ Zur Laufzeit lädt das Spiel nichts aus dem Internet. Einzige Ausnahme ist der U
 | `PROFILES=off` | keine Profile auf dem Server, jedes Gerät behält seine eigenen |
 | `SPIDI_HUB_URL`, `SPIDI_HUB_KEY` | Verbindung zum Spidi Hub: Erfolge aus dem Flugbuch geben Belohnungen in den anderen Spidi-Spielen. Leer (Standard): das Spiel läuft für sich allein |
 | `TRUST_PROXY` | Adressen des eigenen Reverse Proxy, mit Komma getrennt |
-| `DATA_DIR` | Ordner für Rangliste und Profile (im Container `/app/data`, liegt als `./data` auf dem Rechner) |
+| `UPDATE_PASSWORD` | Passwort für Updates aus den Credits und für das Laden und Löschen von Karten, mindestens 8 Zeichen. Leer: beides ist gesperrt |
+| `DATA_DIR` | Ordner für Rangliste, Profile und geladene Karten (im Container `/app/data`, liegt als `./data` auf dem Rechner) |
 
 **Update aus den Credits** (Linux mit systemd, in allen Spidi-Spielen gleich): Der Container darf sich nicht selbst ersetzen und bekommt
 keinen Zugriff auf Docker. Das macht ein kleiner Helfer auf dem Host, einmal einrichten:
@@ -171,6 +175,9 @@ Ohne Passwort oder ohne Helfer zeigt er nur, ob es eine neue Version gibt. `scri
 Kommandozeile, `… uninstall` entfernt den Helfer. Das Passwort geht im Heimnetz unverschlüsselt über die Leitung, nimm also keines,
 das du auch anderswo brauchst. Der Arbeitsordner selbst bleibt auf seinem Stand; vor einem Build von Hand `git pull`.
 
+**Karten**: Im Hauptmenü unter **Karten** lädst du weitere Regionen auf den Server, mit demselben Passwort. Ohne den Helfer genügt dafür
+`UPDATE_PASSWORD=…` in `.env`. Die Dateien liegen in `data/maps`, gelten für alle, die den Server benutzen, und bleiben bei einem Update erhalten.
+
 ## Zusammen im Netzwerk
 
 1. Alle Geräte öffnen die Adresse des Rechners, zum Beispiel `http://192.168.1.20:8093`.
@@ -183,6 +190,7 @@ Flugzeug und Steuerung wählt jeder vorher im Hauptmenü. Das Menü (`Esc`) häl
 
 - **Windows**: Installer mit Spiel und Server in einem. Unter «Netzwerk» steht die Adresse für die anderen Geräte.
 - **Android**: APK mit dem ganzen Spiel, fliegt auch ohne Netz. Für Netzwerk und Rangliste unter «Server» die Adresse eintragen.
+- **Karten**: Hauptmenü → **Karten** lädt weitere Regionen in den Speicher der App. In der Windows-App geht das nur am Rechner selbst.
 - **Update**: Hauptmenü → **Credits und Update → Nach Update suchen**. Die Windows-App lädt den neuen Installer, prüft die Prüfsumme und
   installiert ihn. Auf Android öffnet der Link den Browser: APK herunterladen, öffnen und bestätigen. Profile und Bestzeiten bleiben erhalten.
   Apps bis 1.9.0 haben den Knopf noch nicht, dort die neue Version einmal von Hand darüber installieren.
@@ -217,6 +225,15 @@ node scripts/import-buildings.mjs # Gebäude von swisstopo (lädt 3,3 GB)
 node scripts/import-landuse.mjs   # Wald, Strassen, Häuser
 node scripts/import-names.mjs     # Namen für den Geografie-Modus
 ```
+
+Ein Kartenmodul entsteht mit denselben Skripten und dem Namen der Region aus `scripts/regions.mjs`:
+
+```bash
+for s in terrain buildings landuse names; do node scripts/import-$s.mjs bern; done
+node scripts/pack-region.mjs bern   # Datei in data-src/maps/, Eintrag mit Prüfsumme in client/public/maps.json
+```
+
+Die Datei gehört zum Release `karten` auf GitHub, das nie als neuestes Release gelten darf.
 
 Hilfen in der Adresszeile:
 

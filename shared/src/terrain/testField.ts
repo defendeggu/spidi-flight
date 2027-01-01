@@ -2,13 +2,23 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { HeightField } from './heightField';
 import { decodeLanduse, HouseGrid, type LanduseIndex } from './landuse';
+import { joinMaps, type MapModule } from './maps';
 import { decodeTile, type TerrainIndex, type Tile } from './tiles';
 
-/** The real terrain for tests in Node; tiles are read when somebody asks for them. `levels`: how many of the finest levels. */
-export function loadTestField(levels = 5) {
+/** Folder of a map module made on this computer (scripts/import-*.mjs <region>). */
+export const regionDir = (id: string) => new URL(`../../../data-src/maps/${id}/`, import.meta.url);
+
+function loadRegion(id: string): MapModule {
+  const json = (file: string): unknown => JSON.parse(readFileSync(new URL(file, regionDir(id)), 'utf8')), all = { x0: -1e6, z0: -1e6, x1: 1e6, z1: 1e6 };
+  return { id, name: id, area: all, terrain: json('terrain/index.json') as TerrainIndex, land: json('landuse/index.json') as LanduseIndex };
+}
+
+/** The real terrain for tests in Node; tiles are read when somebody asks for them. `levels`: how many of the finest levels. `region`: with this map module. */
+export function loadTestField(levels = 5, region = '') {
   const dir = new URL('../../../client/public/terrain/', import.meta.url);
-  const index = JSON.parse(readFileSync(new URL('index.json', dir), 'utf8')) as TerrainIndex;
-  const landDir = new URL('../landuse/', dir), land = JSON.parse(readFileSync(new URL('index.json', landDir), 'utf8')) as LanduseIndex;
+  const landDir = new URL('../landuse/', dir), json = (url: URL): unknown => JSON.parse(readFileSync(url, 'utf8'));
+  // the files of a module are whole addresses, those of the basic map start at its folder
+  const { terrain: index, land } = joinMaps(json(new URL('index.json', dir)) as TerrainIndex, json(new URL('index.json', landDir)) as LanduseIndex, region ? [loadRegion(region)] : [], ({ id }) => regionDir(id).href.replace(/\/$/, ''));
   const readLand = (k: number, i: number) => {
     const file = land.levels[k].files[i], l = index.levels[k], size = l.cell * index.cells;
     if (!file) return null;

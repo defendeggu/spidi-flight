@@ -31,6 +31,8 @@ import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -40,7 +42,8 @@ import java.util.regex.Pattern;
 /**
  * Spidi Flight as an Android app (concept 8, after Spidi Ski): a WebView that carries the built game in its assets. For network
  * mode and ranking it opens the page of the player's own server instead. The page has no access to the
- * app; it can only ask for one of two addresses: spidi-flight://server?url=… and spidi-flight://offline.
+ * app; it can only ask for one of three addresses: spidi-flight://server?url=…, spidi-flight://offline and
+ * spidi-flight://map?action=load&id=… (or remove), which loads or deletes a map module (Maps.java).
  */
 public class MainActivity extends Activity {
     /** reserved by Google for content of an app, never a real server; client/src/android.ts knows it too */
@@ -118,6 +121,8 @@ public class MainActivity extends Activity {
             if ("spidi-flight".equals(url.getScheme())) {
                 if ("server".equals(url.getHost())) openServer(url.getQueryParameter("url"));
                 else if ("offline".equals(url.getHost())) openHome("");
+                // only the app's own page: a server keeps its own maps
+                else if ("map".equals(url.getHost()) && server == null) Maps.of(MainActivity.this).change(url.getQueryParameter("action"), url.getQueryParameter("id"));
                 return true;
             }
             String origin = origin(url);
@@ -207,7 +212,7 @@ public class MainActivity extends Activity {
         return scheme + "://" + host.toLowerCase(Locale.ROOT) + (usual ? "" : ":" + port);
     }
 
-    /** A file of the built game (client/dist, packed as assets/game). */
+    /** A file of the built game (client/dist, packed as assets/game) or of a loaded map module. */
     private WebResourceResponse asset(String path) {
         String file = path == null || path.equals("/") ? "/index.html" : path;
         Map<String, String> headers = new HashMap<>();
@@ -218,7 +223,9 @@ public class MainActivity extends Activity {
             try {
                 String type = type(file);
                 boolean text = type.startsWith("text/") || type.endsWith("json");
-                return new WebResourceResponse(type, text ? "utf-8" : null, 200, "OK", headers, getAssets().open("game" + file));
+                InputStream in = file.equals("/api/maps") ? new ByteArrayInputStream(Maps.of(this).info().getBytes(StandardCharsets.UTF_8))
+                        : file.startsWith("/maps/") ? Maps.of(this).open(file) : getAssets().open("game" + file);
+                if (in != null) return new WebResourceResponse(file.equals("/api/maps") ? "application/json" : type, text ? "utf-8" : null, 200, "OK", headers, in);
             } catch (IOException e) {
                 // not there: 404 below
             }

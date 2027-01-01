@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { graphics, lowGraphics } from '../renderer';
 import { WINDOWS } from './houseLook';
+import { fileUrl } from './tileCache';
 import type { ModelJob, ModelResult } from './realHouses.worker';
 
 /** the real models are shown this near (m, to the middle of a patch); further away the simple houses do */
@@ -35,7 +36,7 @@ export class RealHouses {
       this.worker = new Worker(new URL('./realHouses.worker.ts', import.meta.url), { type: 'module' });
       this.worker.onmessage = (e: MessageEvent<ModelResult>) => this.store(e.data);
     }
-    this.worker.postMessage({ tile, x, z, patch, url: new URL(`/landuse/${this.files[tile]}`, location.href).href } satisfies ModelJob);
+    this.worker.postMessage({ tile, x, z, patch, url: fileUrl('landuse', this.files[tile]) } satisfies ModelJob);
     return null;
   }
 
