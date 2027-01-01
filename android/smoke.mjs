@@ -1,8 +1,8 @@
 /**
  * Trial run of the Android app on a connected device or emulator (adb):
- *   node android/smoke.mjs <test.apk> <server> [release.apk]
+ *   node android/smoke.mjs <test.apk> <server> [release.apk [old.apk]]
  * Installs the test build, checks menu, flight, Back key and the way to a server and back; then installs the
- * release build and looks whether it stays alive. <server>: address of a running Spidi Flight server as the device
+ * release build (as an update of the older release, if given) and looks whether it stays alive. <server>: address of a running Spidi Flight server as the device
  * sees it (emulator: 10.0.2.2:8093). Screenshots go to android/build/. Used by .github/workflows/apps.yml.
  */
 import { execFileSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 const APP = 'io.github.defendeggu.spidiflight';
 const PORT = 9334;
-const [testApk, server, releaseApk] = process.argv.slice(2);
+const [testApk, server, releaseApk, oldApk] = process.argv.slice(2);
 const out = join(import.meta.dirname, 'build');
 mkdirSync(out, { recursive: true });
 
@@ -117,7 +117,15 @@ try {
 
   if (releaseApk) {
     adb('uninstall', APP);
-    adb('install', releaseApk);
+    const installed = () => /versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package', APP))?.[1];
+    if (oldApk) {
+      adb('install', oldApk);
+      const before = installed();
+      // fails for another key or a lower version, like on a player's tablet
+      adb('install', '-r', releaseApk);
+      if (!(Number(installed()) > Number(before))) throw new Error(`Update von ${before} ergibt ${installed()}`);
+      console.log(`✔ Update von ${before} auf ${installed()}`);
+    } else adb('install', releaseApk);
     start();
     await pause(15_000);
     if (!pid()) throw new Error('Die fertige App läuft nicht');
