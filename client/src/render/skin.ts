@@ -318,25 +318,43 @@ export abstract class BuiltModel {
   }
 }
 
-/** Someone in a seat: head at `at`; `lean`: how far the body lies back. `cap`: Spidi with red cap, headset and sunglasses; `helmet`: with visor and mask. */
-export function person(kit: Kit, at: [number, number, number], look: 'cap' | 'helmet', to?: THREE.Object3D, seat = '#3a3d42', suit = look === 'cap' ? '#25406e' : '#4d5a45', lean = 0.08) {
+/**
+ * Spidi, the red ball from Spidi Run (the figure BALL there), as big as the head and chest of a person.
+ * Origin where a person has the head; the antenna is bent back so that it stays below the roof.
+ */
+function spidi(put: (g: THREE.BufferGeometry, color: string, finish?: Finish) => void) {
+  const red = '#e8433a', dark = '#3a2a22';
+  const ball = (r: [number, number, number], at: [number, number, number], color: string, finish: Finish = 'matt', fine = 12) => put(new THREE.SphereGeometry(1, fine, Math.ceil(fine * 0.7)).scale(...r).translate(...at), color, finish);
+  ball([0.235, 0.245, 0.215], [0, -0.13, -0.03], red, 'gloss', 24);
+  ball([0.13, 0.1, 0.08], [0, -0.29, -0.165], '#ffe9d2', 'matt', 24);
+  for (const s of [-1, 1]) {
+    ball([0.062, 0.076, 0.04], [s * 0.08, -0.07, -0.212], '#ffffff', 'gloss', 14);
+    ball([0.031, 0.04, 0.022], [s * 0.074, -0.073, -0.236], '#15151a', 'gloss', 10);
+    // headset
+    put(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 14).rotateZ(Math.PI / 2).translate(s * 0.235, -0.1, -0.02), '#1a1c20');
+    // arms to the stick, and shoes
+    put(new THREE.CapsuleGeometry(0.03, 0.14, 3, 8).rotateX(1.1).rotateY(s * 0.35).translate(s * 0.185, -0.26, -0.2), red);
+    ball([0.05, 0.05, 0.05], [s * 0.155, -0.235, -0.29], red);
+    ball([0.065, 0.05, 0.1], [s * 0.1, -0.4, -0.17], dark);
+  }
+  put(new THREE.TorusGeometry(0.235, 0.011, 5, 20, Math.PI).translate(0, -0.1, -0.02), '#1a1c20');
+  put(new THREE.TorusGeometry(0.045, 0.008, 5, 12, Math.PI).rotateZ(Math.PI).translate(0, -0.165, -0.243), dark);
+  put(new THREE.CylinderGeometry(0.007, 0.01, 0.1, 6).translate(0, 0.05, 0).rotateX(1.05).translate(0, 0.1, 0.02), dark);
+  ball([0.028, 0.028, 0.028], [0, 0.155, 0.115], '#ffc62e', 'gloss', 10);
+}
+
+/** Someone in a seat: head at `at`; `lean`: how far the body lies back. `spidi`: the red ball from Spidi Run with a headset; `helmet`: a pilot with visor and mask. */
+export function person(kit: Kit, at: [number, number, number], look: 'spidi' | 'helmet', to?: THREE.Object3D, seat = '#3a3d42', suit = '#4d5a45', lean = 0.08) {
   const put = (g: THREE.BufferGeometry, color: string, finish: Finish = 'matt') => kit.put(g.translate(...at), color, finish, to);
   // body and seat lean back about the neck
   const low = (g: THREE.BufferGeometry, color: string) => put(g.translate(0, 0.12, 0).rotateX(lean).translate(0, -0.12, 0), color);
-  if (!kit.parked) {
+  if (!kit.parked && look === 'spidi') spidi(put);
+  else if (!kit.parked) {
     put(new THREE.SphereGeometry(0.1, 14, 10).scale(0.86, 1.14, 1), '#d9a47c');
     put(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 8).translate(0, -0.14, 0.01), '#d9a47c');
-    if (look === 'cap') {
-      put(new THREE.SphereGeometry(0.107, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.46).scale(0.9, 1.1, 1.04).translate(0, 0.022, 0), '#c5161f');
-      put(new THREE.CylinderGeometry(0.075, 0.08, 0.01, 14, 1, false, Math.PI * 0.55, Math.PI * 0.9).scale(1, 1, 1.25).rotateX(0.12).translate(0, 0.04, -0.07), '#c5161f');
-      put(new THREE.CylinderGeometry(0.088, 0.088, 0.036, 14, 1, true, Math.PI * 0.62, Math.PI * 0.76).scale(0.98, 1, 1.12).translate(0, 0.008, -0.004), '#15181d');
-      for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.034, 0.034, 0.03, 10).rotateZ(Math.PI / 2).translate(s * 0.097, 0, 0.012), '#1a1c20');
-      put(new THREE.TorusGeometry(0.104, 0.008, 5, 14, Math.PI).translate(0, 0.012, 0.014), '#1a1c20');
-    } else {
-      put(new THREE.SphereGeometry(0.135, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.68).scale(0.92, 1.05, 1.05).translate(0, 0.022, 0.012), '#dfe2e4', 'gloss');
-      put(new THREE.SphereGeometry(0.139, 14, 6, Math.PI * 1.12, Math.PI * 0.76, Math.PI * 0.33, Math.PI * 0.26).scale(0.92, 1.05, 1.05).translate(0, 0.022, 0.008), '#14171c', 'gloss');
-      put(new THREE.CylinderGeometry(0.03, 0.045, 0.07, 10).rotateX(Math.PI / 2 - 0.4).translate(0, -0.062, -0.095), '#23262b');
-    }
+    put(new THREE.SphereGeometry(0.135, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.68).scale(0.92, 1.05, 1.05).translate(0, 0.022, 0.012), '#dfe2e4', 'gloss');
+    put(new THREE.SphereGeometry(0.139, 14, 6, Math.PI * 1.12, Math.PI * 0.76, Math.PI * 0.33, Math.PI * 0.26).scale(0.92, 1.05, 1.05).translate(0, 0.022, 0.008), '#14171c', 'gloss');
+    put(new THREE.CylinderGeometry(0.03, 0.045, 0.07, 10).rotateX(Math.PI / 2 - 0.4).translate(0, -0.062, -0.095), '#23262b');
     low(new THREE.CapsuleGeometry(0.135, 0.26, 4, 12).scale(1.28, 1, 0.8).translate(0, -0.42, 0.03), suit);
     for (const s of [-1, 1]) {
       const arm = new THREE.CapsuleGeometry(0.045, 0.24, 3, 8);

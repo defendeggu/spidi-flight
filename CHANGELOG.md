@@ -3,6 +3,7 @@
 ## 1.11.0 – Unveröffentlicht
 
 - Verbindung zum Spidi Hub, freiwillig und nur mit Docker: Der Server meldet Landungen, Plätze, Rennen und Abzeichen aus dem Flugbuch. Drei Landungen geben so in Spidi Ski den Anzug «Flieger». Ohne Hub ändert sich nichts
+- Spidi sitzt jetzt als rote Kugel mit Antenne und Kopfhörer im Cockpit, wie in allen Spidi-Spielen
 
 ## 1.10.1 – 1.1.2027
 
