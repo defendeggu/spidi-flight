@@ -11,6 +11,7 @@ Spidi Race, Spidi Run und Spidi Ski (github.com/defendeggu/). Konzept: docs/KONZ
 - npm run build
 - docker compose up -d --build   # Port über SPIDI_FLIGHT_PORT (.env); auf dem Entwicklungsrechner 18093, 8093 ist dort belegt
 - node scripts/import-terrain.mjs   # Geländekacheln aus data-src/ (nicht von Hand ändern)
+- node scripts/import-buildings.mjs # Gebäude aus swissBUILDINGS3D in data-src/swissbuildings3d/ vereinfachen (nach import-terrain, vor import-landuse; lädt 3,3 GB)
 - node scripts/import-landuse.mjs   # Landnutzung, Strassen und Häuser aus dem Geofabrik-Auszug in data-src/osm/ (nach import-terrain)
 - node scripts/import-names.mjs     # Namen für den Geografie-Modus (nach import-landuse; Höhen aus den Geländekacheln)
 - node desktop/scripts/smoke.mjs <electron> <ordner>   # Probelauf der Windows-App; beide Apps prüft der Workflow «Apps»

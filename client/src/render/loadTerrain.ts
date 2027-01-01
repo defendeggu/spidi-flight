@@ -1,4 +1,5 @@
 import { HeightField, type LanduseIndex, type Runway, type TerrainIndex } from '@spidi-flight/shared';
+import { RealHouses } from './realHouses';
 import { TileCache } from './tileCache';
 
 /** Physics needs the finest tiles this far around the aircraft (m): more than the longest look ahead of «Einfach». */
@@ -7,6 +8,7 @@ export const PHYSICS_REACH = 1500;
 export interface Terrain {
   field: HeightField;
   cache: TileCache;
+  real: RealHouses;
   runways: Runway[];
 }
 
@@ -17,7 +19,7 @@ export async function loadTerrain(): Promise<Terrain> {
     return res.json();
   };
   const [terrain, land] = await Promise.all([get('terrain'), get('landuse')]), field = new HeightField(terrain as TerrainIndex);
-  return { field, cache: new TileCache(field, land as LanduseIndex), runways: field.runways };
+  return { field, cache: new TileCache(field, land as LanduseIndex), real: new RealHouses((land as LanduseIndex).real ?? {}), runways: field.runways };
 }
 
 /** Orders the finest tiles around some places and the two coarsest levels and waits for them. The coarsest one stays. */

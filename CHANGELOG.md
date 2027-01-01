@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0 – 1.1.2027
+
+- Echte Gebäude: Alle rund 228 000 Häuser der sechs Kantone haben jetzt ihre wirkliche Höhe, Dachform (flach, Sattel, Walm, Pult) und Firstrichtung. Grundlage ist swissBUILDINGS3D 3.0 von swisstopo. Kirchtürme stehen dort, wo sie wirklich sind, und sind so hoch wie in Wirklichkeit
+- Luzerner Altstadt, Emmen mit Emmenbrücke und Hochdorf: Aus der Nähe siehst du echte Gebäudemodelle, zum Beispiel Jesuitenkirche, Hofkirche, Bahnhof und KKL
+- Hindernisse richten sich nach den neuen Häusern. Ranglisten und Geister aus früheren Versionen gelten deshalb nicht mehr
+
 ## 1.12.0 – 1.1.2027
 
 - Steuerung bei «Einfach» wie bei «Pilot»: Ziehen (Stick oder Pfeil nach unten) steigt, drücken sinkt. Wer es umgekehrt mag, stellt in den Einstellungen «Stick hoch = steigen» ein, das gilt jetzt für beide. Beim Helikopter fliegt Stick hoch bei «Einfach» weiterhin vorwärts

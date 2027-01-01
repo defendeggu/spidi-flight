@@ -302,7 +302,7 @@ Kein Luftbild, sondern **stilisierte Farben** aus einer Karte der Landnutzung. D
 | Wald, Wiese, Acker, Siedlung, Gewerbe | OpenStreetMap | Kern und Ring: eine Klasse pro Höhenpunkt, im Shader mit Rauschen gemischt. Ferne: erfunden, Fels aus der Neigung |
 | Schnee | aus Höhe und Neigung | nach Jahreszeit |
 | Bäume | aus der Waldklasse, fester Zufallswert | Instanzen nahe, Farbfläche fern |
-| Häuser | OpenStreetMap-Grundrisse, vereinfacht zu Quadern mit Dach | Instanzen, nur im Kern |
+| Häuser | swissBUILDINGS3D, vereinfacht zu Rechteck, Traufe, First und Dachform; Verwendung aus OpenStreetMap | Instanzen, nur im Kern; in drei Orten echte Modelle |
 | Strassen, Bahn | OpenStreetMap | Bänder im Bodenshader, Raster 5 m, nur im Kern |
 | Seen | aus den Höhendaten | ebene Fläche mit Wellen und Spiegelung des Himmels |
 
@@ -419,7 +419,7 @@ client/src/
   render/           sky.ts  aircraftModel.ts  trees.ts  houses.ts  airfield.ts
   camera/  input/  audio/  game/  net/  ui/
 server/src/   wie Spidi Ski
-scripts/      import-terrain.mjs  import-landuse.mjs  import-names.mjs
+scripts/      import-terrain.mjs  import-buildings.mjs  import-landuse.mjs  import-names.mjs
 data-src/     Rohdaten, in .gitignore
 ```
 
@@ -492,6 +492,8 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 
 **Mit 1.12.0** auf demselben Laptop im kleineren Fenster (1536 × 701), Strecke Uri: 55,8 Bilder/s, langsamstes 1 % 29,9, längstes Bild 34 ms, 0 von 18 375 Bildern über 50 ms, 555 000 Dreiecke, 107 Zeichenaufrufe, 113 MB, Rechenzeit 4,9 ms, nie fehlendes Gelände. Mit 1.4.0 waren es dort 49,0 Bilder/s, aber mit 64 % mehr Bildpunkten, also nicht direkt vergleichbar.
 
+**Mit 1.13.0** (M11) im gleichen Fenster, Strecke Seetal: 58,0 Bilder/s, langsamstes 1 % 29,4, längstes Bild 100 ms, 2 von 15 829 Bildern über 50 ms, höchstens 737 000 Dreiecke, 123 Zeichenaufrufe, 113 MB, Rechenzeit 5,8 ms, nie fehlendes Gelände. Auf dieser Strecke fehlt ein Messflug mit 1.12.0 im gleichen Fenster.
+
 **Mehrere Ansichten in 0.6.0** (gezählt im Headless-Browser, Grafik Mittel, 1280 × 720, Strecke ab 0 % und ab 35 % für jeweils knapp eine Minute). Dreiecke und Aufrufe hängen nicht von der Grafikkarte ab, die Bildrate schon:
 
 | Ansichten | Dreiecke, höchstens | Zeichenaufrufe, höchstens |
@@ -535,7 +537,7 @@ Jeder Meilenstein ist ein eigener Pull Request mit Tests und Eintrag im `CHANGEL
 | M8 | 1.2.0 | Segelflug, Rundflug, Wetter |
 | M9 | 1.3.0 | Innerschweiz: sechs Kantone mit allen Flugplätzen |
 | M10 | 1.4.0 | Grosse Flotte: Jets, A400M, PC-21, Air Race in Emmen, Fallschirmspringer |
-| M11 | geplant 1.13.0 | Echte Gebäude aus swissBUILDINGS3D, echte Modelle für Luzerner Altstadt, Emmen/Emmenbrücke und Hochdorf |
+| M11 | 1.13.0 | Echte Gebäude aus swissBUILDINGS3D, echte Modelle für Luzerner Altstadt, Emmen/Emmenbrücke und Hochdorf |
 | M12 | geplant 1.14.0 | Ganze Schweiz: Kartenmodule zum Nachladen, Standard bleibt die heutige Karte |
 
 ### M0 – Gerüst und Geländeprobe (0.1.0)
@@ -651,15 +653,17 @@ Im Hauptmenü unter «Credits und Update», übernommen aus Spidi Ski. Er fragt 
 - **Kunstflug bei «Einfach»** (`shared/src/flight/aerobatics.ts`): Taste drücken, dann ziehen für einen Looping oder zur Seite für eine Rolle. Der Regler holt Anlauf, fliegt die Figur mit denselben Rudern wie ein Pilot und übergibt wieder an den Assistenten. Ab 800 m über Boden, nur im freien Flug, nicht mit Helikopter, Verkehrsflugzeug, A400M und An-225.
 - **Gas auf Handy und Tablet**: steht neben dem Tempo, und der Hebel zeigt auch das Gas eines Gamepads.
 
-### M11 – Echte Gebäude (geplant, 1.13.0)
+### M11 – Echte Gebäude (1.13.0)
 Grundlage ist **swissBUILDINGS3D 3.0** von swisstopo: Gebäude mit echten Dachformen, auf 30 bis 50 cm genau, ohne Texturen. Nutzung frei, Quellenangabe Pflicht.
 - **Alle Häuser der sechs Kantone**: Höhe, Dachform (flach, Sattel, Walm, Pult) und Firstrichtung kommen aus den Daten. Gezeichnet werden weiterhin die einfachen Häuser als Instanzen. Wo swisstopo kein Gebäude hat, bleibt die Schätzung aus OpenStreetMap.
 - **Echte Modelle** für die **Luzerner Altstadt**, **Emmen und Emmenbrücke** und **Hochdorf**: eigene Netze pro Kachel mit echten Dächern und Dachüberständen, Farben wie bei den übrigen Häusern. In der Ferne steht dort die einfache Fassung. Die eigenen Modelle der Luzerner Wahrzeichen bleiben, die Daten sparen sie aus.
-- **Import**: neues Skript nach `import-landuse.mjs`. Für die drei Orte gibt es die Daten von 2024 als CityGML, das lässt sich ohne Zusatzprogramm lesen. Die übrigen Kacheln prüfen. Rohdaten nur in `data-src/`.
+- **Import**: `import-buildings.mjs` läuft vor `import-landuse.mjs`. Alle 275 nötigen Kacheln gibt es als CityGML (3,3 GB, Jahrgänge in `scripts/buildings-tiles.json`), das lässt sich ohne Zusatzprogramm lesen. Rohdaten nur in `data-src/`.
 - **Hindernisse**: Die Physik rechnet mit den neuen Höhen und Umrissen. Referenz-Hash und `PHYSICS` bewusst erneuern, alte Geister gelten dann nicht mehr.
 - **Vorher**: ein Messflug mit der aktuellen Version als Vergleich. Die vertagte Performance (siehe Ausbau) am besten zuerst angehen, denn echte Dächer kosten Dreiecke.
 
 **Abnahme**: Stichproben an bekannten Häusern in allen drei Orten stimmen in Höhe, Dachform und Firstrichtung mit dem 3D-Viewer von swisstopo überein. Messflug über Luzern und Emmen auf dem Laptop höchstens 5 % langsamer als vorher. Datenmenge gemessen und hier nachgetragen. swisstopo als Quelle der Gebäude in `CREDITS.md` und im Spiel.
+
+**Ergebnis**: 220 650 Häuser und 373 Kirchtürme von swisstopo, dazu 6631 Häuser aus OpenStreetMap, die swisstopo fehlen. Echte Modelle für rund 8600 Gebäude mit 575 000 Dreiecken. Landnutzung und Häuser zusammen 13,5 MB statt 9,2 MB, davon 4 MB für die Modelle. Firsthöhen in Hochdorf: 96 % von 1398 geneigten Dächern höchstens 14 cm neben dem Wert in den Rohdaten. Gezeichnete Dreiecke bei Grafik «Mittel»: über Luzern 263 000 statt 199 000, über Emmen 202 000 statt 176 000, auf dem Land gleich viele. Messflug über Hochdorf, Emmen und Luzern: 58,0 Bilder/s (Abschnitt 9). Offen: Vergleich mit dem 3D-Viewer.
 
 ### M12 – Ganze Schweiz als Kartenmodule (geplant, 1.14.0)
 Die **heutige Karte bleibt der Standard** und ist immer dabei. Weitere Regionen lädt man bei Bedarf nach.
@@ -718,7 +722,8 @@ Spidi Race, Spidi Run und Spidi Ski (github.com/defendeggu/). Konzept: docs/KONZ
 - npm run typecheck
 - npm run build
 - node scripts/import-terrain.mjs   # Geländekacheln aus data-src/ (nicht von Hand ändern)
-- node scripts/import-landuse.mjs   # Landnutzung und Häuser aus OpenStreetMap
+- node scripts/import-buildings.mjs # Gebäude aus swissBUILDINGS3D
+- node scripts/import-landuse.mjs   # Landnutzung aus OpenStreetMap, Häuser
 
 ## Regeln
 - Fluglogik gehört nach shared/, ohne DOM- oder Three.js-Import. Feste 60 Hz.
