@@ -533,6 +533,8 @@ Jeder Meilenstein ist ein eigener Pull Request mit Tests und Eintrag im `CHANGEL
 | M8 | 1.2.0 | Segelflug, Rundflug, Wetter |
 | M9 | 1.3.0 | Innerschweiz: sechs Kantone mit allen Flugplätzen |
 | M10 | 1.4.0 | Grosse Flotte: Jets, A400M, PC-21, Air Race in Emmen, Fallschirmspringer |
+| M11 | geplant 1.13.0 | Echte Gebäude aus swissBUILDINGS3D, echte Modelle für Luzerner Altstadt, Emmen/Emmenbrücke und Hochdorf |
+| M12 | geplant 1.14.0 | Ganze Schweiz: Kartenmodule zum Nachladen, Standard bleibt die heutige Karte |
 
 ### M0 – Gerüst und Geländeprobe (0.1.0)
 Struktur aus Spidi Ski kopiert und umbenannt. Netzwerk, Rangliste, Profile und Apps kommen erst in M5/M6 dazu. `import-terrain.mjs` für ein Gebiet von 15 × 15 km (LV95 E 2657,0–2672,4, N 1225,9–1241,2). Darin liegen Buttwil, Beromünster, der Hallwilersee und fast der ganze Baldeggersee. Einfache Ansicht mit freier Kamera.
@@ -647,6 +649,30 @@ Im Hauptmenü unter «Credits und Update», übernommen aus Spidi Ski. Er fragt 
 - **Kunstflug bei «Einfach»** (`shared/src/flight/aerobatics.ts`): Taste drücken, dann ziehen für einen Looping oder zur Seite für eine Rolle. Der Regler holt Anlauf, fliegt die Figur mit denselben Rudern wie ein Pilot und übergibt wieder an den Assistenten. Ab 800 m über Boden, nur im freien Flug, nicht mit Helikopter, Verkehrsflugzeug, A400M und An-225.
 - **Gas auf Handy und Tablet**: steht neben dem Tempo, und der Hebel zeigt auch das Gas eines Gamepads.
 
+### M11 – Echte Gebäude (geplant, 1.13.0)
+Grundlage ist **swissBUILDINGS3D 3.0** von swisstopo: Gebäude mit echten Dachformen, auf 30 bis 50 cm genau, ohne Texturen. Nutzung frei, Quellenangabe Pflicht.
+- **Alle Häuser der sechs Kantone**: Höhe, Dachform (flach, Sattel, Walm, Pult) und Firstrichtung kommen aus den Daten. Gezeichnet werden weiterhin die einfachen Häuser als Instanzen. Wo swisstopo kein Gebäude hat, bleibt die Schätzung aus OpenStreetMap.
+- **Echte Modelle** für die **Luzerner Altstadt**, **Emmen und Emmenbrücke** und **Hochdorf**: eigene Netze pro Kachel mit echten Dächern und Dachüberständen, Farben wie bei den übrigen Häusern. In der Ferne steht dort die einfache Fassung. Die eigenen Modelle der Luzerner Wahrzeichen bleiben, die Daten sparen sie aus.
+- **Import**: neues Skript nach `import-landuse.mjs`. Für die drei Orte gibt es die Daten von 2024 als CityGML, das lässt sich ohne Zusatzprogramm lesen. Die übrigen Kacheln prüfen. Rohdaten nur in `data-src/`.
+- **Hindernisse**: Die Physik rechnet mit den neuen Höhen und Umrissen. Referenz-Hash und `PHYSICS` bewusst erneuern, alte Geister gelten dann nicht mehr.
+- **Vorher**: ein Messflug mit der aktuellen Version als Vergleich. Die vertagte Performance (siehe Ausbau) am besten zuerst angehen, denn echte Dächer kosten Dreiecke.
+
+**Abnahme**: Stichproben an bekannten Häusern in allen drei Orten stimmen in Höhe, Dachform und Firstrichtung mit dem 3D-Viewer von swisstopo überein. Messflug über Luzern und Emmen auf dem Laptop höchstens 5 % langsamer als vorher. Datenmenge gemessen und hier nachgetragen. swisstopo als Quelle der Gebäude in `CREDITS.md` und im Spiel.
+
+### M12 – Ganze Schweiz als Kartenmodule (geplant, 1.14.0)
+Die **heutige Karte bleibt der Standard** und ist immer dabei. Weitere Regionen lädt man bei Bedarf nach.
+- **Module** (Vorschlag): Bern und Mittelland, Nordwestschweiz, Zürich und Ostschweiz, Graubünden, Tessin, Wallis, Westschweiz. Ein Modul enthält Gelände, Landnutzung, Strassen, Häuser wie in M11, Namen und Flugplätze. Echte Gebäudemodelle gibt es dort vorerst nicht.
+- **Menü «Karten»**: zeigt Regionen mit Grösse und Stand, mit Laden, Aktualisieren und Löschen. Ohne Modul fliegt man dort wie heute über das grobe Gelände.
+- **Herkunft**: Die Module liegen als Dateien bei einem Release auf GitHub. Geladen wird nur auf Knopfdruck und nur mit passender Prüfsumme, wie beim Update-Knopf. Das ist eine zweite Ausnahme von der Regel «nichts aus dem Internet», `CLAUDE.md`, README und 5.3 werden in M12 angepasst.
+- **Ablage**: Docker im Datenordner des Servers, Laden mit Passwort wie beim Update. Windows und Android im Speicher der App. Module überstehen ein Update.
+- **Technik**: gleiche Kacheln und Stufen wie heute, der Index wird aus Grundkarte und Modulen zusammengesetzt. Zeichnen relativ zur Kamera, damit weit vom Ursprung nichts zittert. Übergänge zwischen Modulen ohne Stufe.
+- **Flugplätze**: Pisten aus OpenStreetMap, An- und Abflug prüft der Bot auf jedem Platz. Startplatzwahl nach Regionen und mit Suche.
+- **Zu zweit und im Netzwerk**: Gemeinsame Flüge nutzen nur Regionen, die alle haben. Aufgaben und Ranglisten bleiben auf der Grundkarte, ihre Kacheln ändern sich nicht.
+- **Umfang** (geschätzt): heute 5600 km² mit 20-m-Gelände und 57 MB, die ganze Schweiz hat 41 000 km² und dürfte 350 bis 450 MB brauchen.
+
+**Etappen**, je ein Pull Request: 1. Modulsystem mit **einer** Region als Probe, 2. alle übrigen Regionen mit ihren Flugplätzen, 3. Feinschliff nach dem Probefliegen.
+**Abnahme**: Ohne Module verhält sich das Spiel wie vorher, und die Apps werden nicht grösser. Ein Modul lässt sich auf Docker, Windows und Android laden, benutzen und löschen, ein abgebrochener Download hinterlässt nichts Halbes. Ein Flug quer durch die Schweiz zeigt nie fehlendes Gelände. Der Bot startet und landet auf allen Plätzen.
+
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
 
@@ -743,6 +769,7 @@ Ohne andere Ansage gilt die Annahme.
 **Daten und Lizenzen**
 
 - swissALTIRegio (10 m, kostenlos): <https://www.swisstopo.admin.ch/en/height-model-swissaltiregio-20240405>. Die verlangte Quellenangabe weicht von den übrigen swisstopo-Daten ab und steht in der Produktdokumentation. **Vor M0 nachlesen** und in `CREDITS.md` übernehmen.
+- swissBUILDINGS3D 3.0 Beta (für M11): <https://www.swisstopo.admin.ch/de/landschaftmodell-swissbuildings3d-3-0-beta>, Nutzungsbedingungen: <https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste>
 - swissALTI3D (Raster 0,5 bis 10 m): <https://www.swisstopo.admin.ch/dam/de/sd-web/F0vPpwM1b1Ax/swissALTI3D-release-2025_1_de_bf.pdf>
 - Nutzungsbedingungen swisstopo: Bearbeiten, Weitergeben und kommerzielle Nutzung erlaubt, Quellenangabe Pflicht, etwa «©swisstopo»: <https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste>
 - OpenStreetMap: ODbL 1.0, Angabe «© OpenStreetMap-Mitwirkende». Eine daraus abgeleitete Datenbank, also auch die Landnutzungskacheln, steht bei Weitergabe ebenfalls unter ODbL.
