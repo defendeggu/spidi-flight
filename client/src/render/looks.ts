@@ -138,7 +138,7 @@ export const LOOKS: Record<string, Look> = {
       aerial(k, 0.7, 0.93, 0.26);
       aerial(k, 1.55, 0.62, 0.22);
       panel(k, -0.72, 0.28, 0.5);
-      person(k, [-0.26, 0.42, 0.12], 'cap');
+      person(k, [-0.26, 0.42, 0.12], 'spidi');
       k.put([new THREE.BoxGeometry(0.42, 0.62, 0.08).translate(0.26, 0.02, 0.32), new THREE.BoxGeometry(0.42, 0.1, 0.46).translate(0.26, -0.28, 0.06), new THREE.BoxGeometry(0.98, 0.6, 0.08).translate(0, 0.04, 1.15)], '#3a3d42', 'matt');
     },
   },
@@ -211,7 +211,7 @@ export const LOOKS: Record<string, Look> = {
       k.put(rod([0, 0.22, -1.32], [0, 0.42, -1.34], 0.006), STEEL, 'metal');
       tailWheel(k, -0.36, 4.35, 0.09, [0, 0.07, 4.05]);
       panel(k, -0.72, 0.2, 0.3);
-      person(k, [0, 0.36, -0.12], 'cap');
+      person(k, [0, 0.36, -0.12], 'spidi');
       k.put([new THREE.BoxGeometry(0.42, 0.6, 0.06).translate(0, -0.05, 0.95), new THREE.BoxGeometry(0.42, 0.08, 0.42).translate(0, -0.34, 0.72)], '#5a4632', 'matt');
     },
   },
@@ -319,7 +319,7 @@ export const LOOKS: Record<string, Look> = {
       aerial(k, 1.75, 0.92, 0.24);
       k.put(rod([-5.8, 1.08, -0.5], [-5.8, 1.02, -0.9], 0.013), STEEL, 'metal');
       panel(k, -0.82, 0.5, 0.52);
-      person(k, [-0.3, 0.56, -0.22], 'cap');
+      person(k, [-0.3, 0.56, -0.22], 'spidi');
       k.put([new THREE.BoxGeometry(0.42, 0.62, 0.08).translate(0.3, 0.14, 0), new THREE.BoxGeometry(1.1, 0.42, 0.42).translate(0, -0.32, 0.75)], '#3a3d42', 'matt');
     },
   },
@@ -400,7 +400,7 @@ export const LOOKS: Record<string, Look> = {
       aerial(k, 2.9, 0.6, 0.2);
       tailWheel(k, -0.51, 6.55, 0.16, [0, -0.12, 6.28]);
       panel(k, -0.78, 0.32, 0.54);
-      person(k, [-0.3, 0.44, -0.26], 'cap');
+      person(k, [-0.3, 0.44, -0.26], 'spidi');
       k.put([new THREE.BoxGeometry(0.42, 0.62, 0.08).translate(0.3, 0.02, -0.06), new THREE.BoxGeometry(1.15, 0.4, 0.4).translate(0, -0.45, 0.9)], '#3a3d42', 'matt');
     },
   },
@@ -657,7 +657,7 @@ export const LOOKS: Record<string, Look> = {
       wheel(k, undefined, 0, -0.42, 4, 0.07, 0.05);
       k.put(rod([0, 0.6, 3.72], [0, 0.6, 3.42], 0.008), STEEL, 'metal');
       panel(k, -1.42, -0.12, 0.16);
-      person(k, [0, 0.02, -0.72], 'cap', undefined, '#6d7178', '#25406e', 1);
+      person(k, [0, 0.02, -0.72], 'spidi', undefined, '#6d7178', undefined, 1);
     },
   },
 };
