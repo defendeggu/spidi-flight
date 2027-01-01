@@ -29,7 +29,7 @@ import { showPlaces } from './places';
 import { showProfiles } from './profiles';
 import { NetworkSession } from './network';
 import { showServer } from './server';
-import { bindUpdate, updateBox } from './update';
+import { bindUpdate } from './update';
 import { androidVersion, serverFailed } from '../android';
 import { loadPrefs, savePrefs, type DayTime, type GraphicsLevel } from './prefs';
 
@@ -649,7 +649,7 @@ export class App {
       this.look(spec.x + 1200, 1500, spec.z + 1200, 0.9);
     } else if (a === 'credits') {
       this.show('credits', credits());
-      bindUpdate(this.ui);
+      bindUpdate(this.ui.querySelector<HTMLElement>('#update')!);
     }
   }
 
@@ -716,7 +716,7 @@ export function credits() {
       DGM1 Baden-Württemberg (LGL, www.lgl-bw.de, dl-de/by-2-0); RGEAlti (IGN France, geoservices.ign.fr/rgealti)</p>
     <p class="hint"><b>Pisten, Landnutzung, Flüsse, Strassen, Häuser, Sendeturm, Bauwerke von Luzern, Namen:</b> © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright)</p>
     <p class="hint"><b>Technik:</b> Three.js, ws, in der Windows-App Electron (alle MIT). Code: MIT, Adrian S.</p>
-    ${updateBox()}
+    <div id="update"></div>
     <div class="row"><button data-a="back" autofocus>Zurück</button></div>
   </div>`;
 }

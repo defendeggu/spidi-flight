@@ -3,6 +3,7 @@
 ## 1.11.0 – Unveröffentlicht
 
 - Verbindung zum Spidi Hub, freiwillig und nur mit Docker: Der Server meldet Landungen, Plätze, Rennen und Abzeichen aus dem Flugbuch. Drei Landungen geben so in Spidi Ski den Anzug «Flieger». Ohne Hub ändert sich nichts
+- Update-Knopf: Mit Docker lässt sich jetzt auch der Server aus den Credits aktualisieren, geschützt mit einem Passwort. Einmal einrichten mit `scripts/update-docker.sh install`. Der Ablauf ist jetzt in allen Spidi-Spielen gleich und kommt als Kopie aus dem Spidi Kit
 - Spidi sitzt jetzt als rote Kugel mit Antenne und Kopfhörer im Cockpit, wie in allen Spidi-Spielen
 - Helikopter: Die Heckflosse wird richtig beleuchtet, und im Stillstand verschwimmt der Rotor nicht mehr
 - Intern: Rumpf, Aussenhaut und Helikopter kommen als Kopie aus dem Spidi Kit (`client/src/kit/`), der Sammlung der gemeinsamen Modelle aller Spidi-Spiele. `npm run kit:check` prüft die Kopien, auch in der CI

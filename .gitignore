@@ -38,3 +38,7 @@ desktop.ini
 # Test-Coverage / Caches
 coverage/
 *.tsbuildinfo
+
+# Stand des Updates (schreibt scripts/update-docker.sh)
+update/*
+!update/.gitkeep

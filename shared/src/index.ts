@@ -33,4 +33,3 @@ export * from './protocol';
 export * from './net/address';
 export * from './net/clock';
 export * from './net/remote';
-export * from './update';

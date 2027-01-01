@@ -7,6 +7,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { createApi } from './api';
 import { clientIp, Hub, LIMITS, sameOrigin } from './hub';
+import type { UpdateOptions } from './kit/updateServer';
 import { fromLan } from './lan';
 import { ServerTerrain } from './terrain';
 
@@ -45,11 +46,13 @@ export interface AppOptions {
   profiles?: boolean;
   /** addresses of the own reverse proxy, whose X-Forwarded-For is believed */
   trustProxy?: string[];
+  /** update from the credits (Docker only) */
+  update?: UpdateOptions;
 }
 
 /** HTTP server (static client, health check, API) with the network races, not yet listening. Taken from Spidi Ski. */
-export function createApp({ staticDir, dataDir, profiles = true, trustProxy = [] }: AppOptions) {
-  const terrain = ServerTerrain.open(staticDir), api = createApi({ dataDir, profiles, ip: (req) => clientIp(req, trustProxy), terrain });
+export function createApp({ staticDir, dataDir, profiles = true, trustProxy = [], update }: AppOptions) {
+  const terrain = ServerTerrain.open(staticDir), api = createApi({ dataDir, profiles, ip: (req) => clientIp(req, trustProxy), terrain, update });
 
   function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
     let file = normalize(join(staticDir, pathname));

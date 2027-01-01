@@ -152,6 +152,21 @@ Zur Laufzeit lädt das Spiel nichts aus dem Internet. Einzige Ausnahme ist der U
 | `TRUST_PROXY` | Adressen des eigenen Reverse Proxy, mit Komma getrennt |
 | `DATA_DIR` | Ordner für Rangliste und Profile (im Container `/app/data`, liegt als `./data` auf dem Rechner) |
 
+**Update aus den Credits** (Linux mit systemd, in allen Spidi-Spielen gleich): Der Container darf sich nicht selbst ersetzen und bekommt
+keinen Zugriff auf Docker. Das macht ein kleiner Helfer auf dem Host, einmal einrichten:
+
+```bash
+scripts/update-docker.sh install   # legt Port und Passwort in .env ab und richtet einen Dienst des Benutzers ein
+docker compose up -d --build       # der Server lernt das Passwort (UPDATE_PASSWORD in .env)
+```
+
+Danach fragt **Nach Update suchen** nach dem Passwort. Der Helfer holt das neueste Release von GitHub, baut es
+samt Tests in einem eigenen Ordner und startet den Server neu.
+Startet die neue Version nicht, läuft die alte weiter. Nach zehn falschen Passwörtern ist der Knopf eine Viertelstunde gesperrt.
+Ohne Passwort oder ohne Helfer zeigt er nur, ob es eine neue Version gibt. `scripts/update-docker.sh run` aktualisiert von der
+Kommandozeile, `… uninstall` entfernt den Helfer. Das Passwort geht im Heimnetz unverschlüsselt über die Leitung, nimm also keines,
+das du auch anderswo brauchst. Der Arbeitsordner selbst bleibt auf seinem Stand; vor einem Build von Hand `git pull`.
+
 ## Zusammen im Netzwerk
 
 1. Alle Geräte öffnen die Adresse des Rechners, zum Beispiel `http://192.168.1.20:8093`.
