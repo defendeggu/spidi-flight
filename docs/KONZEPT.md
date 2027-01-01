@@ -691,6 +691,11 @@ Die **heutige Karte bleibt der Standard** und ist immer dabei. Weitere Regionen 
 **Abnahme**: Ohne Module verhält sich das Spiel wie vorher, und die Apps werden nicht grösser. Ein Modul lässt sich auf Docker, Windows und Android laden, benutzen und löschen, ein abgebrochener Download hinterlässt nichts Halbes. Ein Flug quer durch die Schweiz zeigt nie fehlendes Gelände. Der Bot startet und landet auf allen Plätzen.
 
 ### Ausbau (später)
+**Ideen von Adrian (1.1.2027)**, noch ohne Meilenstein:
+- **Heliport Haltikon** (SZ) als weiterer Platz. Er gehört zur Grundkarte und ändert dort Kacheln, also mit der nächsten Erneuerung von `PHYSICS` zusammenlegen.
+- **Neue Flugzeuge und Helikopter**: Super Puma im Farbschema von Heliswiss International, Antonov An-2 mit Fallschirmspringern, PC-12, PC-24 und EC-635 der Schweizer Luftwaffe. Die Liste der Ausnahmen in `CLAUDE.md` (Marken, Vorbilder) wird dabei erweitert.
+- **Aufgabe Formationsflug**: mit dem F-5E Tiger in der Patrouille Suisse mitfliegen und die Position halten.
+
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
 
 **Performance (vertagt am 27.12.2026)**: Version 1.4.0 schafft auf dem Laptop im Seetal 48 Bilder/s statt 56 wie 1.1.0, Ziel sind 60 ohne Bild über 50 ms.
