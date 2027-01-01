@@ -14,7 +14,8 @@ const STALL_MS = 60_000;
 const MAGIC = 'SPIDIMAP1\n';
 /** longest list of files (bytes) */
 const MAX_HEAD = 8 * 1024 * 1024;
-const FILE = /^(?:[a-z0-9_]+\/){0,2}[a-z0-9_]+(?:\.[a-f0-9]{8})?\.(?:bin|json)$/;
+/** tiles west and north of the basic map have negative numbers */
+const FILE = /^(?:[a-z0-9]+\/){0,2}-?[a-z0-9]+(?:_-?[0-9]+)?(?:\.[a-f0-9]{8})?\.(?:bin|json)$/;
 
 export interface MapOptions {
   /** needed for every change; without one (or with a short one) nobody can change the maps … */

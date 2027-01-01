@@ -43,7 +43,7 @@ mkdirSync(release, { recursive: true });
 cpSync(game, join(build, 'assets/game'), { recursive: true });
 if (test) {
   // an empty map module, served by smoke.mjs to the emulator: it has to survive the whole way
-  const { pack, sha256 } = packMap([['module.json', Buffer.from('{"id":"probe","name":"Probe","terrain":{"levels":[],"raster":{}},"land":{"levels":[]}}')], ['terrain/10_0_0.00000000.bin', Buffer.alloc(3_000_000, 7)]]);
+  const { pack, sha256 } = packMap([['module.json', Buffer.from('{"id":"probe","name":"Probe","terrain":{"levels":[],"raster":{}},"land":{"levels":[]}}')], ['terrain/10/-1_0.00000000.bin', Buffer.alloc(3_000_000, 7)]]);
   writeFileSync(join(release, 'probe.spidimap'), pack);
   const entry = (id, sum) => ({ id, name: id, url: 'http://10.0.2.2:8094/probe.spidimap', size: pack.length, sha256: sum });
   writeFileSync(join(build, 'assets/game/maps.json'), JSON.stringify([entry('probe', sha256), entry('falsch', 'a'.repeat(64))]));

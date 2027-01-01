@@ -121,7 +121,7 @@ try {
   await until('Karte geladen', state('probe', 'm.loading === null && !!m.folder'));
   await until('Karte im Menü', `!!document.querySelector('[data-a="map-use"]')`);
   shot('karten');
-  await until('Datei der Karte', `fetch('/api/maps').then((r) => r.json()).then(({ maps }) => fetch('/maps/' + maps.find((m) => m.folder).folder + '/terrain/10_0_0.00000000.bin')).then((r) => r.arrayBuffer()).then((b) => b.byteLength === 3000000)`);
+  await until('Datei der Karte', `fetch('/api/maps').then((r) => r.json()).then(({ maps }) => fetch('/maps/' + maps.find((m) => m.folder).folder + '/terrain/10/-1_0.00000000.bin')).then((r) => r.arrayBuffer()).then((b) => b.byteLength === 3000000)`);
   await click('[data-a="map-use"]');
   await until('Spiel mit Karte', menu, 120);
   await evaluate(`location.assign('spidi-flight://map?action=remove&id=probe')`);

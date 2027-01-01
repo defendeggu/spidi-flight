@@ -35,7 +35,7 @@ final class Maps {
     private static final byte[] MAGIC = "SPIDIMAP1\n".getBytes(StandardCharsets.US_ASCII);
     private static final int MAX_HEAD = 8 * 1024 * 1024;
     private static final int STALL_MS = 60_000;
-    private static final Pattern FILE = Pattern.compile("(?:[a-z0-9_]+/){0,2}[a-z0-9_]+(?:\\.[a-f0-9]{8})?\\.(?:bin|json)");
+    private static final Pattern FILE = Pattern.compile("(?:[a-z0-9]+/){0,2}-?[a-z0-9]+(?:_-?[0-9]+)?(?:\\.[a-f0-9]{8})?\\.(?:bin|json)");
     private static final Pattern FOLDER = Pattern.compile("[a-z0-9]{2,20}-[a-f0-9]{8}");
     private static final Pattern ID = Pattern.compile("[a-z0-9]{2,20}");
     private static final Pattern SHA = Pattern.compile("[a-f0-9]{64}");

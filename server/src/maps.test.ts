@@ -17,7 +17,7 @@ function pack(files: [string, string][]) {
   size.writeUInt32LE(list.length);
   return Buffer.concat([Buffer.from('SPIDIMAP1\n'), size, list, ...files.map((f) => Buffer.from(f[1]))]);
 }
-const GOOD = pack([['module.json', '{"id":"bern"}'], ['terrain/10_3_4.0123abcd.bin', 'Berg'], ['landuse/real/5.0123abcd.bin', 'Haus']]);
+const GOOD = pack([['module.json', '{"id":"bern"}'], ['terrain/10/-3_-4.0123abcd.bin', 'Berg'], ['landuse/real/5_12.0123abcd.bin', 'Haus']]);
 /** a game that knows one module */
 function game(file = GOOD, change: { size?: number; sha256?: string } = {}) {
   const sha256 = createHash('sha256').update(file).digest('hex');
@@ -38,8 +38,8 @@ describe('MapStore', () => {
     expect(s.change({ id: 'bern', action: 'load' }, true)?.status).toBe(409);
     expect(await done(s)).toMatchObject({ folder, error: null });
     expect(maps()).toEqual([folder]);
-    expect(readFileSync(s.file(`/maps/${folder}/terrain/10_3_4.0123abcd.bin`)!, 'utf8')).toBe('Berg');
-    expect(readFileSync(s.file(`/maps/${folder}/landuse/real/5.0123abcd.bin`)!, 'utf8')).toBe('Haus');
+    expect(readFileSync(s.file(`/maps/${folder}/terrain/10/-3_-4.0123abcd.bin`)!, 'utf8')).toBe('Berg');
+    expect(readFileSync(s.file(`/maps/${folder}/landuse/real/5_12.0123abcd.bin`)!, 'utf8')).toBe('Haus');
     for (const bad of [`/maps/${folder}/../../profiles.json`, `/maps/${folder}/a/../module.json`, '/maps/profiles.json', `/maps/${folder}/`]) expect(s.file(bad)).toBeNull();
     expect(s.change({ id: 'bern', action: 'remove' }, true)).toBeNull();
     expect(maps()).toEqual([]);
