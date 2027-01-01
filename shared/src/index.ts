@@ -3,6 +3,7 @@ export * from './terrain/tiles';
 export * from './terrain/heightField';
 export * from './terrain/runway';
 export * from './terrain/landuse';
+export * from './terrain/maps';
 
 export const DEFAULT_PORT = 8093;
 export * from './aircraft/index';

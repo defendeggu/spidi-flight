@@ -26,15 +26,21 @@ interface Level extends LevelIndex {
   tiles: (Tile | null)[];
 }
 
+const depth = (b: Bounds, x: number, z: number) => Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z);
+
 /**
  * Heights for the physics: always the finest level there is, never the mesh on the screen (concept 7.3).
  * Tiles come and go; the game waits until `ready` says yes instead of assuming a height.
  */
 export class HeightField {
-  /** where one may fly */
+  /** box around everything one may fly in, with all map modules */
   readonly bounds: Bounds;
   readonly lakes: Lake[];
-  readonly runways: Runway[];
+  /** the basic map first, then the modules */
+  private areas: Bounds[];
+  private all: Runway[];
+  private own: Runway[];
+  private only = false;
   private levels: Level[];
   private n: number;
 
@@ -42,10 +48,36 @@ export class HeightField {
     const { cells, raster } = index;
     this.n = cells + 3;
     this.lakes = index.lakes;
-    this.runways = index.runways.map((r) => new Runway(r));
+    this.all = index.runways.map((r) => new Runway(r));
+    this.own = this.all.filter((r) => !r.spec.map);
     this.levels = index.levels.map((l) => ({ ...l, size: l.cell * cells, x: raster.x + l.x0 * l.cell * cells, z: raster.z + l.y0 * l.cell * cells, tiles: l.files.map(() => null) }));
-    const far = this.levels[this.levels.length - 1];
-    this.bounds = { x0: far.x + MARGIN, z0: far.z + MARGIN, x1: far.x + far.nx * far.size - MARGIN, z1: far.z + far.ny * far.size - MARGIN };
+    // size of the basic map: the coarsest tiles that are not from a module
+    const far = this.levels[this.levels.length - 1], base: Bounds = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+    far.files.forEach((f, i) => {
+      if (!f || far.extra?.[i]) return;
+      const x = far.x + (i % far.nx) * far.size, z = far.z + Math.floor(i / far.nx) * far.size;
+      base.x0 = Math.min(base.x0, x + MARGIN);
+      base.z0 = Math.min(base.z0, z + MARGIN);
+      base.x1 = Math.max(base.x1, x + far.size - MARGIN);
+      base.z1 = Math.max(base.z1, z + far.size - MARGIN);
+    });
+    this.areas = [base, ...(index.areas ?? [])];
+    this.bounds = { x0: Math.min(...this.areas.map((a) => a.x0)), z0: Math.min(...this.areas.map((a) => a.z0)), x1: Math.max(...this.areas.map((a) => a.x1)), z1: Math.max(...this.areas.map((a) => a.z1)) };
+  }
+
+  /**
+   * Only the basic map, as if there were no modules: for tasks, rankings and network games, where everybody
+   * (and the server) has to fly over the same ground.
+   */
+  set basic(on: boolean) {
+    this.only = on;
+  }
+  get basic() {
+    return this.only;
+  }
+
+  get runways() {
+    return this.only ? this.own : this.all;
   }
 
   setTile(level: number, i: number, tile: Tile | null) {
@@ -55,7 +87,8 @@ export class HeightField {
   /** Number of the tile of a level at a place, −1 where it has none. */
   tileAt(level: number, x: number, z: number) {
     const l = this.levels[level], tx = Math.floor((x - l.x) / l.size), tz = Math.floor((z - l.z) / l.size);
-    return tx >= 0 && tz >= 0 && tx < l.nx && tz < l.ny && l.files[tz * l.nx + tx] ? tz * l.nx + tx : -1;
+    const i = tz * l.nx + tx;
+    return tx >= 0 && tz >= 0 && tx < l.nx && tz < l.ny && l.files[i] && !(this.only && l.extra?.[i]) ? i : -1;
   }
 
   /** All tiles of the finest level around a place, as [level, tile]. */
@@ -83,7 +116,7 @@ export class HeightField {
       const fx = (x - l.x) / l.size, fz = (z - l.z) / l.size, tx = Math.floor(fx), tz = Math.floor(fz);
       if (tx < 0 || tz < 0 || tx >= l.nx || tz >= l.ny) continue;
       const t = l.tiles[tz * l.nx + tx];
-      if (!t) continue;
+      if (!t || (this.only && l.extra?.[tz * l.nx + tx])) continue;
       const u0 = (fx - tx) * this.index.cells + 1, v0 = (fz - tz) * this.index.cells + 1, c = Math.floor(u0), r = Math.floor(v0), u = u0 - c, v = v0 - r, i = r * this.n + c, a = t.heights;
       return ((a[i] * (1 - u) + a[i + 1] * u) * (1 - v) + (a[i + this.n] * (1 - u) + a[i + this.n + 1] * u) * v) / 10;
     }
@@ -160,7 +193,7 @@ export class HeightField {
       const fx = (x - l.x) / l.size, fz = (z - l.z) / l.size, tx = Math.floor(fx), tz = Math.floor(fz);
       if (tx < 0 || tz < 0 || tx >= l.nx || tz >= l.ny) continue;
       const t = l.tiles[tz * l.nx + tx];
-      if (!t) continue;
+      if (!t || (this.only && l.extra?.[tz * l.nx + tx])) continue;
       return { tile: t, i: Math.round((fz - tz) * this.index.cells + 1) * this.n + Math.round((fx - tx) * this.index.cells + 1) };
     }
     return null;
@@ -168,12 +201,21 @@ export class HeightField {
 
   /** Distance to the edge of the world (m), negative outside. */
   edge(x: number, z: number) {
-    const b = this.bounds;
-    return Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z);
+    let most = -Infinity;
+    for (const a of this.areas) {
+      most = Math.max(most, depth(a, x, z));
+      if (this.only) break;
+    }
+    return most;
   }
 
   clampInside(x: number, z: number) {
-    const b = this.bounds;
-    return { x: clamp(x, b.x0, b.x1), z: clamp(z, b.z0, b.z1) };
+    let best = { x, z }, near = Infinity;
+    for (const a of this.areas) {
+      const p = { x: clamp(x, a.x0, a.x1), z: clamp(z, a.z0, a.z1) }, d = Math.hypot(p.x - x, p.z - z);
+      if (d < near) [best, near] = [p, d];
+      if (this.only) break;
+    }
+    return best;
   }
 }

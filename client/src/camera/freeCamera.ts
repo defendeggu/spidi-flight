@@ -36,9 +36,7 @@ export class FreeCamera {
     p.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion), (k('KeyW') - k('KeyS') + (s?.moveY ?? 0)) * v);
     p.addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), (k('KeyD') - k('KeyA') + (s?.moveX ?? 0)) * v);
     p.y += (k('KeyR') - k('KeyF') + (s?.gas ?? 0) - (s?.slow ?? 0)) * v;
-    const b = this.field.bounds;
-    p.x = clamp(p.x, b.x0 + 50, b.x1 - 50);
-    p.z = clamp(p.z, b.z0 + 50, b.z1 - 50);
+    Object.assign(p, this.field.clampInside(p.x, p.z));
     p.y = clamp(p.y, this.field.heightAt(p.x, p.z) + 3, 6000);
   }
 

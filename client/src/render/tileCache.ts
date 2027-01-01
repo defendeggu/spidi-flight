@@ -7,6 +7,10 @@ import type { TileJob, TileResult } from './terrain.worker';
 const ROADS = lowGraphics ? 1 : 2;
 /** Places for tiles on the graphics card: 259² × (4 + 4 + 4 + 8) bytes each, 1.3 MB («Niedrig»: 0.9 MB). */
 export const SLOTS = lowGraphics ? 64 : 88;
+/** more than the tiles of a level, also with all map modules */
+const LEVEL = 1e6;
+/** files of the basic map are relative, those of a module start with its folder */
+export const fileUrl = (folder: string, file: string) => new URL(file.startsWith('/') ? file : `/${folder}/${file}`, location.href).href;
 const UPLOADS = 1;
 const PARALLEL = 6;
 
@@ -73,7 +77,7 @@ export class TileCache {
     return [this.heights, this.surface, this.cover, this.lines];
   }
 
-  private id = (level: number, tile: number) => level * 10000 + tile;
+  private id = (level: number, tile: number) => level * LEVEL + tile;
 
   /** Slot of a loaded tile (and marks it as needed), or −1; missing ones are ordered. Low `urgency` comes first. */
   slot(level: number, tile: number, urgency: number) {
@@ -119,11 +123,11 @@ export class TileCache {
     this.wanted.clear();
     for (const [id] of order) {
       if (this.pending.size >= PARALLEL * (all ? 4 : 1)) break;
-      const level = Math.floor(id / 10000), tile = id % 10000, { index } = this.field, l = index.levels[level], size = l.cell * index.cells;
+      const level = Math.floor(id / LEVEL), tile = id % LEVEL, { index } = this.field, l = index.levels[level], size = l.cell * index.cells;
       this.pending.set(id, true);
       const job: TileJob = {
-        id, url: new URL(`/terrain/${l.files[tile]}`, location.href).href, cells: index.cells, cell: l.cell, runways: index.runways, roadScale: ROADS,
-        land: this.land.levels[level].files[tile] ? new URL(`/landuse/${this.land.levels[level].files[tile]}`, location.href).href : null,
+        id, url: fileUrl('terrain', l.files[tile]), cells: index.cells, cell: l.cell, runways: index.runways, roadScale: ROADS,
+        land: this.land.levels[level].files[tile] ? fileUrl('landuse', this.land.levels[level].files[tile]) : null,
         x: index.raster.x + (l.x0 + (tile % l.nx)) * size, z: index.raster.z + (l.y0 + Math.floor(tile / l.nx)) * size,
       };
       this.workers[this.next++ % this.workers.length].postMessage(job);
@@ -143,7 +147,7 @@ export class TileCache {
 
   private store(r: TileResult) {
     this.pending.delete(r.id);
-    const slot = this.free(), level = Math.floor(r.id / 10000), tile = r.id % 10000;
+    const slot = this.free(), level = Math.floor(r.id / LEVEL), tile = r.id % LEVEL;
     // everything in use: drop it, it will be ordered again when needed
     if (slot < 0) return;
     const old = this.slots[slot];
