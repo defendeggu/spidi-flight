@@ -11,7 +11,9 @@ import { FlightSim } from './sim';
 /** Map modules lie in data-src/ and not in the repo: this runs where they were made, before they are packed (concept M12). */
 const REGIONS = ['bern'].filter((id) => existsSync(new URL('landuse/index.json', regionDir(id))));
 
-describe.skipIf(!REGIONS.length).each(REGIONS)('map module %s', (id) => {
+if (!REGIONS.length) it.skip('no map modules on this computer', () => {});
+
+describe.each(REGIONS)('map module %s', (id) => {
   const { field, index } = loadTestField(5, id), own = field.runways.filter((r) => r.spec.map === id), hard = own.filter((r) => !r.pad);
 
   it.each(hard.map((r) => [r.spec.id, r] as const))('takes off from %s and gets away from the mountains', (_, r) => {
