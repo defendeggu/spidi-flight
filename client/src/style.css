@@ -467,7 +467,13 @@ small.soon { font-size: 11px; background: var(--ice); color: #0a2040; padding: 1
 .touch-on .minimap { width: 104px; height: 104px; }
 /* beside the map: below it is the lever */
 .touch-on .rose { right: 128px; top: 14px; width: 66px; height: 66px; }
-.touch-on .flaps, .touch-on .gas, .touch-on .horizon, .touch-on .panelbar { display: none; }
+.gas.auto { display: none; }
+/* hints for a gamepad stand above the instruments in the middle */
+.touch-on .help { bottom: 108px; max-width: calc(100% - 400px); white-space: normal; text-align: center; }
+/* the lever on the screen springs back: the power stands beside the speed, also for a gamepad */
+.touch-on .flight:not(.inside) .gas { display: block; left: calc(50% - 130px); bottom: 8px; height: 64px; }
+.touch-on .gas small { left: 50%; bottom: 100%; transform: translateX(-50%); padding-bottom: 2px; white-space: nowrap; font-size: 11px; }
+.touch-on .flaps, .touch-on .horizon, .touch-on .panelbar { display: none; }
 
 /* ------------------------------------------------------------ profiles, ranking, network */
 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.6); vertical-align: -1px; }

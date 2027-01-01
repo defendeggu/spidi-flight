@@ -332,7 +332,7 @@ export class App {
     this.show('settings', html`<div class="panel"><h2>Einstellungen</h2>
       <div class="toggle"><span>Grafik (lädt neu)</span>${GRAPHICS.map(([id, name]) => html`<button data-a="graphics" data-id="${id}" class="${p.graphics === id ? 'on' : ''}">${name}</button>`)}</div>
       <div class="toggle"><span>Ruhige Kamera</span>${onOff('calm')}</div>
-      <div class="toggle"><span>Pilot: Stick hoch = steigen</span>${onOff('invert')}</div>
+      <div class="toggle"><span>Stick hoch = steigen</span>${onOff('invert')}</div>
       <div class="toggle"><span>Einfach: Landehilfe</span>${onOff('guide')}</div>
       <div class="toggle"><span>Einfach: Klappen</span>${([['auto', 'Automatisch'], ['hand', 'Von Hand']] as const).map(([v, name]) => html`<button data-a="flaps" data-id="${v}" class="${p.flaps === v ? 'on' : ''}">${name}</button>`)}</div>
       ${isTouchDevice() && html`<div class="toggle"><span>Lenken auf dem Handy</span>${([[false, 'Stick'], [true, 'Neigen']] as const).map(([v, name]) => html`<button data-a="tilt" data-id="${String(v)}" class="${p.tilt === v ? 'on' : ''}">${name}</button>`)}</div>`}

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { afloat, aircraftById, aircraftFor, type CrashCause, DROP_FULL, DropRun, type FlightMode, FlightSim, gearOut, JUMP_MIN, type Logbook, NO_INPUT, ownAircraft, PENALTIES, type PlayerInput, ROPE, runwayFor, stallSpeed, type Task, type TaskEvent, type TaskResult, TaskRun, taskWind, type Vec3, type Weather, weatherById } from '@spidi-flight/shared';
+import { aerobatic, afloat, aircraftById, aircraftFor, type CrashCause, DROP_FULL, DropRun, type FlightMode, type FigureKind, FlightSim, gearOut, highEnough, JUMP_MIN, type Logbook, NO_INPUT, ownAircraft, PENALTIES, type PlayerInput, ROPE, runwayFor, stallSpeed, type Task, type TaskEvent, type TaskResult, TaskRun, taskWind, TUNING, type Vec3, type Weather, weatherById } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FlightCamera } from '../camera/flightCamera';
 import { ALL_DEVICES, FlightInput, type DeviceSlot } from '../input/input';
@@ -160,6 +160,8 @@ export class Flight {
   private pos = new THREE.Vector3();
   private quat = new THREE.Quaternion();
   private last: PlayerInput | null = null;
+  /** seconds left to choose a figure with the stick */
+  private armed = 0;
 
   constructor(o: FlightSetup) {
     this.setup = o;
@@ -180,6 +182,9 @@ export class Flight {
     // the flaps keep their button if somebody needs it
     this.input.jumpButton = this.input.jumpers && (!!task || (prefs.mode === 'easy' && prefs.flaps === 'auto'));
     if (this.input.jumpers) o.touch?.jumpers();
+    // only without a task: nobody shall roll in the middle of a race, and the ranking replays nothing but the sticks
+    this.input.figures = !task && prefs.mode === 'easy' && aerobatic(spec);
+    if (this.input.figures) o.touch?.figures(prefs.flaps === 'auto');
     this.input.gearUp = this.sim.state.gear === 0;
     if (spec.glider) this.tow = new TowView(world.scene, (x, z) => field.heightAt(x, z));
     if (spec.jet?.mach) this.sonic = new SonicView(world.scene, spec);
@@ -273,6 +278,7 @@ export class Flight {
 
   restart() {
     this.sim.restart();
+    this.armed = 0;
     this.input.flaps = 0;
     this.input.gearUp = this.sim.state.gear === 0;
     this.camera.reset();
@@ -296,6 +302,7 @@ export class Flight {
       input.enabled = false;
       this.calls.pause();
     }
+    if (input.figures && !this.paused && ready) this.figure(this.last, dt);
     if (input.take('debug')) this.toggleDebug();
     // in a race nobody starts again on his own
     if (input.take('restart') && !this.paused && !(this.player && this.task)) this.restart();
@@ -345,7 +352,7 @@ export class Flight {
     this.tow?.update(this.pos, this.quat, state, this.paused ? 0 : dt);
     this.tanker?.update(this.pos, this.quat, state.crashed, t, this.paused ? 0 : dt, this.time);
     this.dust.update(this.paused ? 0 : dt);
-    this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.cam, input.look, this.prefs.calm, dt, sim.spec.rotor ? state.flaps * ROPE : this.jumpView?.below ? 3 : 0);
+    this.camera.update(this.pos, this.quat, new THREE.Vector3(state.vel.x, state.vel.y, state.vel.z), state.crashed ? 'chase' : this.cam, input.look, this.prefs.calm, dt, sim.spec.rotor ? state.flaps * ROPE : this.jumpView?.below ? 3 : 0, sim.figure?.kind === 'loop');
     this.rattle(dt);
     this.wake?.update(this.pos, this.quat, state.vel, !state.crashed && state.onGround && afloat(state, sim.spec, sim.field), this.splash, this.paused ? 0 : dt);
     if (!this.paused) this.splash = 0;
@@ -354,6 +361,23 @@ export class Flight {
     if (this.paused || !ready) audio.quiet();
     else audio.flight(sim, this.cam !== 'chase', this.player?.nr, this.player?.count);
     this.debug?.update(sim, dt);
+  }
+
+  /** «Einfach», high above the ground: the key, then the stick begins a loop or a roll. */
+  private figure(stick: PlayerInput, dt: number) {
+    const { sim, input } = this;
+    if (input.take('gear') && !sim.figure) {
+      if (sim.state.onGround || sim.state.tow) return;
+      if (!highEnough(sim.state, sim.spec, sim.env)) return this.hud.say(`Kunstflug erst ab ${this.hud.length(TUNING.figureHeight)} über Boden`, 3);
+      this.armed = 4;
+      this.hud.say('Kunstflug: ziehen = Looping · links oder rechts = Rolle', 4);
+    }
+    if (this.armed <= 0) return;
+    this.armed -= dt;
+    const kind: FigureKind | null = stick.pitch > 0.7 ? 'loop' : Math.abs(stick.roll) > 0.7 ? (stick.roll < 0 ? 'left' : 'right') : null;
+    if (!kind) return;
+    this.armed = 0;
+    if (sim.begin(kind)) this.hud.say(kind === 'loop' ? 'Looping!' : 'Rolle!', 2);
   }
 
   /** Mist and jolts near the speed of sound. */

@@ -1,4 +1,5 @@
 import { isBig, span, type AircraftSpec } from '../aircraft/spec';
+import { aerobatic, Figure, highEnough, type FigureKind } from '../flight/aerobatics';
 import { assist, type Lead, type PlayerInput } from '../flight/assist';
 import { hoverPower, isHeli } from '../flight/heli';
 import { airData, density, floatHeight, soundSpeed, stallSpeed, stepFlight, type Controls, type Env, type FlightState } from '../flight/model';
@@ -69,6 +70,8 @@ export class FlightSim {
   turned = 1e9;
   /** «Einfach»: help behind a tanker, set by its task */
   lead: ((input: PlayerInput) => Lead | null) | null = null;
+  /** «Einfach»: a loop or roll that is being flown */
+  figure: Figure | null = null;
   readonly env: Env;
 
   constructor(readonly spec: AircraftSpec, readonly mode: FlightMode, readonly place: StartPlace, readonly field: HeightField, readonly runway: Runway, private wind: Vec3 = vec3(), readonly nr = 0, private flow = false) {
@@ -82,6 +85,7 @@ export class FlightSim {
     this.prev = this.copy();
     this.throttle = this.place === 'runway' || (this.place === 'water' && this.spec.floats) ? 0 : isHeli(this.spec) ? hoverPower(this.spec, this.state.pos.y) : 0.6;
     this.turned = 1e9;
+    this.figure = null;
     this.log = [];
     this.flown = { ticks: 0, metres: 0 };
   }
@@ -103,7 +107,11 @@ export class FlightSim {
     this.drop = !!input.drop;
     // the assistant feels the air of this tick
     this.blow();
-    if (this.mode === 'easy') this.fly(assist(this.state, this.spec, this.env, input, this.lead?.(input)));
+    if (this.mode === 'easy') {
+      const figure = this.figure?.step(this.state, this.spec, this.env) ?? null;
+      if (!figure) this.figure = null;
+      this.fly(figure ?? assist(this.state, this.spec, this.env, input, this.lead?.(input)));
+    }
     else {
       const heli = isHeli(this.spec);
       // the tow plane has no lever: it pulls as soon as the glider is ready
@@ -111,6 +119,16 @@ export class FlightSim {
       else this.throttle = input.boost && !heli ? 1 : clamp(this.throttle + input.gas * 0.6 / 60, 0, 1);
       this.fly({ roll: input.roll, pitch: input.pitch, yaw: input.yaw, throttle: this.throttle, flaps: heli ? Number(input.boost) : input.flaps / 2, brake: input.brake, gear: !input.gearUp });
     }
+  }
+
+  /**
+   * Begins a loop or a roll with «Einfach»; false if this aircraft cannot or the ground is too close. Not part of the
+   * inputs, so only for flights without a task: a replay would not know about it.
+   */
+  begin(kind: FigureKind) {
+    if (this.mode !== 'easy' || this.figure || !aerobatic(this.spec) || this.state.onGround || this.state.tow || !highEnough(this.state, this.spec, this.env)) return false;
+    this.figure = new Figure(kind);
+    return true;
   }
 
   /** One tick with these rudders (players come through `step`). */
@@ -139,6 +157,7 @@ export class FlightSim {
     const { x, y, z, w } = st.q;
     st.q = { x: z, y: w, z: -x, w: -y };
     this.prev = this.copy();
+    this.figure = null;
     this.turned = 0;
   }
 

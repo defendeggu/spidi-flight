@@ -114,12 +114,15 @@ Im Spiel steht diese Übersicht im Hauptmenü und in der Pause unter «Steuerung
 | Klappen aus / ein | `K` / `J` | `X` / `Y` | □ oder Steuerkreuz | X oder Steuerkreuz |
 | Foto (nur Rundflug) | `B` | `G` | □ | X |
 | Fallschirmspringer (PC-6, A400M) | `B` halten | `G` halten | □ | X |
-| Fahrwerk (nur «Pilot») | `H` | `T` | L3 | linker Stick gedrückt |
+| Fahrwerk («Pilot»), Kunstflug («Einfach») | `H` | `T` | L3 | linker Stick gedrückt |
 | Kamera (Verfolger, Cockpit, Bug) | `,` | `V` | △ | Y |
 | Geografie-Modus ein / aus | `L` | `2` | R3 | rechter Stick gedrückt |
 | Umsehen | Maus ziehen | – | rechter Stick | rechter Stick |
 | Neustart | Rücktaste | `1` | Select | Back |
 | Pause | `Esc` | `Esc` | Start | Start |
+
+**Kunstflug bei «Einfach»**: im freien Flug ab 800 m über Boden `H` (links `T`, L3, auf dem Tablet «Kunstflug») drücken, dann ziehen für einen
+Looping oder links / rechts für eine Rolle. Das Flugzeug holt selbst Anlauf und fängt sich danach wieder. Mit allen ausser Helikopter, Verkehrsflugzeug, A400M und An-225.
 
 **Helikopter**: Der Stick (Pfeile, `W` `A` `S` `D`) fliegt vorwärts und dreht, Gas steigt und sinkt, das Seitenruder schiebt seitwärts, die
 Bremse hält an. Boost halten lässt das Seil der Winde hinunter, loslassen zieht es ein. Ohne Hände bleibt er bei «Einfach» in der Luft stehen.

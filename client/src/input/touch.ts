@@ -2,7 +2,7 @@ import { clamp } from '@spidi-flight/shared';
 import { androidVersion } from '../android';
 import { html, setHtml } from '../ui/html';
 
-export type TouchAction = 'flaps' | 'camera' | 'names' | 'pause';
+export type TouchAction = 'flaps' | 'figure' | 'camera' | 'names' | 'pause';
 
 /** Phones and tablets; a laptop with a touchscreen keeps its keyboard and the splitscreen. */
 export function isTouchDevice() {
@@ -37,6 +37,9 @@ export class TouchControls {
   /** stick: x right, y up; gas −1..1 */
   readonly state = { x: 0, y: 0, gas: 0, brake: false, flaps: false, jump: false };
   private pressed = new Set<TouchAction>();
+  /** moves the lever to this power */
+  private grip: (gas: number) => void;
+  private shown = 0;
   private root = document.createElement('div');
   /** tilt that counts as «stick released» */
   private zero: { beta: number; gamma: number } | null = null;
@@ -54,7 +57,7 @@ export class TouchControls {
     setHtml(this.root, html`
       ${tilt ? html`<button class="touch-mini touch-zero" data-t="zero">Nullstellen</button>` : html`<div class="touch-stick" data-t="stick"><i data-t="knob"></i></div>`}
       <div class="touch-right">
-        <div class="touch-pair"><button class="touch-btn hidden" data-t="jump">Absprung</button><button class="touch-btn" data-t="flaps">Klappen</button><button class="touch-btn" data-t="brake">Bremse</button></div>
+        <div class="touch-pair"><button class="touch-btn hidden" data-t="jump">Absprung</button><button class="touch-btn hidden" data-t="figure">Kunstflug</button><button class="touch-btn" data-t="flaps">Klappen</button><button class="touch-btn" data-t="brake">Bremse</button></div>
         <div class="touch-lever" data-t="lever"><small>schneller</small><i data-t="grip"></i><small>langsamer</small></div>
       </div>
       <div class="touch-top"><button class="touch-mini" data-t="camera">📷</button><button class="touch-mini" data-t="names" aria-label="Geografie-Modus">🚩</button><button class="touch-mini" data-t="pause">⏸</button></div>
@@ -84,9 +87,10 @@ export class TouchControls {
       });
     };
     const lever = q('lever'), grip = q('grip');
+    this.grip = (gas) => (grip.style.transform = `translateY(${-gas * 60}px)`);
     drag(lever, (_, y) => {
       this.state.gas = clamp(y * 1.25, -1, 1);
-      grip.style.transform = `translateY(${-this.state.gas * 60}px)`;
+      this.follow(this.state.gas);
     });
     if (tilt) {
       window.addEventListener('deviceorientation', this.onTilt);
@@ -110,7 +114,7 @@ export class TouchControls {
       });
       for (const end of ['pointerup', 'pointercancel']) button.addEventListener(end, () => hold(false));
     }
-    for (const a of ['flaps', 'camera', 'names', 'pause'] as const) q(a).addEventListener('pointerdown', () => this.pressed.add(a));
+    for (const a of ['flaps', 'figure', 'camera', 'names', 'pause'] as const) q(a).addEventListener('pointerdown', () => this.pressed.add(a));
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
     document.body.classList.add('touch-on');
   }
@@ -124,6 +128,19 @@ export class TouchControls {
   /** Parachutists on board: a button of their own, so that the flaps keep theirs. */
   jumpers() {
     this.root.querySelector('[data-t="jump"]')!.classList.remove('hidden');
+  }
+
+  /** Loops and rolls with «Einfach»; `flaps`: the flaps work by themselves and need no button. */
+  figures(flaps: boolean) {
+    this.root.querySelector('[data-t="figure"]')!.classList.remove('hidden');
+    if (flaps) this.root.querySelector('[data-t="flaps"]')!.classList.add('hidden');
+  }
+
+  /** Shows the power −1..1, also that of a gamepad. */
+  follow(gas: number) {
+    if (Math.abs(gas - this.shown) < 0.01) return;
+    this.shown = gas;
+    this.grip(gas);
   }
 
   /** The button of the flaps does something else. */

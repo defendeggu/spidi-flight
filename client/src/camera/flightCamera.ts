@@ -26,7 +26,7 @@ export class FlightCamera {
     this.camera.updateProjectionMatrix();
   }
 
-  update(pos: THREE.Vector3, q: THREE.Quaternion, vel: THREE.Vector3, mode: CameraMode, look: { x: number; y: number }, calm: boolean, dt: number, rope = 0) {
+  update(pos: THREE.Vector3, q: THREE.Quaternion, vel: THREE.Vector3, mode: CameraMode, look: { x: number; y: number }, calm: boolean, dt: number, rope = 0, steady = false) {
     const { camera } = this, a = attitude(q), speed = vel.length();
     const fov = 58 + (calm ? 0 : clamp((speed - 30) * 0.18, 0, 12));
     if (Math.abs(camera.fov - fov) > 0.05) {
@@ -44,9 +44,10 @@ export class FlightCamera {
     const heli = this.spec.rotor !== undefined, moving = speed > 6 && !heli;
     const wantYaw = moving ? Math.atan2(vel.x, -vel.z) : a.heading, wantClimb = moving ? Math.asin(clamp(vel.y / speed, -1, 1)) : heli ? clamp(vel.y / 70, -0.2, 0.2) : 0;
     const k = this.fresh ? 1 : 1 - Math.exp(-dt * 3.2), turn = Math.atan2(Math.sin(wantYaw - this.yaw), Math.cos(wantYaw - this.yaw));
-    this.yaw += turn * k;
+    // in a loop it stays behind instead of turning round at the top
+    if (!steady) this.yaw += turn * k;
     this.climb += (wantClimb - this.climb) * k;
-    this.roll += ((calm ? 0 : clamp(a.bank, -1.4, 1.4) * ROLL) - this.roll) * k;
+    this.roll += ((calm || steady ? 0 : clamp(a.bank, -1.4, 1.4) * ROLL) - this.roll) * k;
     this.fresh = false;
     // the rope of the winch and the target of parachutists are best seen from above
     this.above += ((rope > 2 ? 1 : 0) - this.above) * Math.min(1, dt * 1.6);

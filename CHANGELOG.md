@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0 – 1.1.2027
+
+- Steuerung bei «Einfach» wie bei «Pilot»: Ziehen (Stick oder Pfeil nach unten) steigt, drücken sinkt. Wer es umgekehrt mag, stellt in den Einstellungen «Stick hoch = steigen» ein, das gilt jetzt für beide. Beim Helikopter fliegt Stick hoch bei «Einfach» weiterhin vorwärts
+- Kunstflug bei «Einfach»: im freien Flug ab 800 m über Boden `H` (links `T`, am Gamepad L3, auf Handy und Tablet «Kunstflug») drücken, dann ziehen für einen Looping oder links / rechts für eine Rolle. Das Flugzeug holt selbst Anlauf und fängt sich danach wieder. Nicht mit Helikopter, Verkehrsflugzeug, A400M und An-225
+- Handy und Tablet: Das Gas steht neben dem Tempo, und der Gashebel bewegt sich auch mit einem verbundenen Gamepad. Die Hilfe für das Gamepad verdeckt Tempo und Höhe nicht mehr
+
 ## 1.11.0 – 1.1.2027
 
 - Verbindung zum Spidi Hub, freiwillig und nur mit Docker: Der Server meldet Landungen, Plätze, Rennen und Abzeichen aus dem Flugbuch. Drei Landungen geben so in Spidi Ski den Anzug «Flieger». Ohne Hub ändert sich nichts

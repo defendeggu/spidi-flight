@@ -9,6 +9,7 @@ export * from './aircraft/index';
 export * from './flight/tuning';
 export * from './flight/model';
 export * from './flight/assist';
+export * from './flight/aerobatics';
 export * from './flight/heli';
 export * from './flight/weather';
 export * from './sim/sim';

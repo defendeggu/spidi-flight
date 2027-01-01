@@ -98,11 +98,12 @@ Beide nutzen **dieselbe Physik**. «Einfach» ist ein Regler davor, kein zweites
 | | Einfach | Pilot |
 | --- | --- | --- |
 | Stick links/rechts | gewünschte Schräglage, höchstens 45° | Rollrate |
-| Stick hoch/runter | steigen/sinken, höchstens ±15° Nase | Nickrate (ziehen = steigen, umkehrbar) |
+| Stick ziehen/drücken | steigen/sinken, höchstens ±15° Nase (ab 1.12.0 ziehen = steigen, umkehrbar) | Nickrate (ziehen = steigen, umkehrbar) |
 | Stick loslassen | richtet sich waagrecht aus | hält die Lage |
 | Seitenruder | automatisch | selbst |
 | Gas | hält die Geschwindigkeit, Boost und Bremse auf Tasten | selbst |
 | Klappen | automatisch im Anflug | drei Stufen |
+| Kunstflug | Looping und Rolle auf Knopfdruck, ab 800 m über Boden (ab 1.12.0) | selbst |
 | Strömungsabriss | verhindert | möglich, mit Warnton und Rütteln |
 | Boden und Hindernisse | zieht rechtzeitig hoch, sonst Abpraller | Absturz, ab M3 «Game Over» |
 | Wind | schwach | nach Einstellung, auch Seitenwind |
@@ -196,7 +197,7 @@ Ab 90 Punkten drei Sterne, ab 70 zwei, ab 40 einer. Über 4 m/s Sinkrate gilt di
 | Gas mehr / weniger | R2 / L2 (RT / LT) | `.` / `-` | `R` / `F` |
 | Seitenruder | L1 / R1 (LB / RB) | `N` / `M` | `Q` / `E` |
 | Klappen aus / ein | □ (X) reihum, Steuerkreuz ↓ ↑ | `K` / `J` | `X` / `Y` |
-| Fahrwerk («Pilot», ab M10) | L3 | `H` | `T` |
+| Fahrwerk («Pilot», ab M10), Kunstflug («Einfach», ab 1.12.0) | L3 | `H` | `T` |
 | Fallschirmspringer (ab M10) | □ (X) halten | `B` halten | `G` halten |
 | Radbremse, in der Luft Luftbremse | ○ (B) | Leertaste | `C` |
 | Boost bei «Einfach», Winde beim Helikopter | ✕ (A) | Enter | Tab |
@@ -228,7 +229,7 @@ Der Blickwinkel weitet sich leicht mit der Geschwindigkeit. Ein Schalter «Ruhig
 
 ### 4.4 Anzeige
 
-- **Einfach**: Geschwindigkeit, Höhe über Boden, Pfeil zum nächsten Ziel.
+- **Einfach**: Geschwindigkeit, Höhe über Boden, Pfeil zum nächsten Ziel. Auf Handy und Tablet auch das Gas.
 - **Pilot**: zusätzlich künstlicher Horizont, Steigrate, Kurs, Gas, Klappen, Abrisswarnung.
 - Einheiten: km/h und Meter, umschaltbar auf Knoten und Fuss.
 - Kleine Karte mit Flugplätzen und Aufgaben.
@@ -640,6 +641,11 @@ Im Hauptmenü unter «Credits und Update», übernommen aus Spidi Ski. Er fragt 
 - **Android**: Link auf die APK im Browser. Android verlangt die Bestätigung und denselben Signaturschlüssel.
 - **Docker** (seit 1.11.0): Mit Passwort legt der Server eine leere Anfrage ab. Der Helfer auf dem Rechner (`scripts/update-docker.sh`) baut das neueste Release, startet neu und geht bei einem Fehler zurück. Ohne Helfer zeigt der Knopf nur, dass es eine neue Version gibt.
 - Profile und Bestzeiten bleiben bei einem Update erhalten.
+
+### Rückmeldungen von Spielern (1.12.0)
+- **Stick bei «Einfach»**: ziehen steigt, drücken sinkt, wie bei «Pilot». Die Einstellung «Stick hoch = steigen» kehrt beides um. Der Helikopter bleibt: bei «Einfach» fliegt Stick hoch vorwärts.
+- **Kunstflug bei «Einfach»** (`shared/src/flight/aerobatics.ts`): Taste drücken, dann ziehen für einen Looping oder zur Seite für eine Rolle. Der Regler holt Anlauf, fliegt die Figur mit denselben Rudern wie ein Pilot und übergibt wieder an den Assistenten. Ab 800 m über Boden, nur im freien Flug, nicht mit Helikopter, Verkehrsflugzeug, A400M und An-225.
+- **Gas auf Handy und Tablet**: steht neben dem Tempo, und der Hebel zeigt auch das Gas eines Gamepads.
 
 ### Ausbau (später)
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
