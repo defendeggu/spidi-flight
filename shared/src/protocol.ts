@@ -1,7 +1,7 @@
 import { aircraftById } from './aircraft/index';
 import type { FlightState } from './flight/model';
 import type { Quat, Vec3 } from './math';
-import { cleanName } from './names';
+import { cleanName, parseEmblem } from './names';
 import { parseLivery } from './profile';
 import { MAX_REPLAY_TICKS } from './replay';
 import type { FlightMode } from './sim/sim';
@@ -35,6 +35,8 @@ export interface NetPlayer {
   aircraft: string;
   mode: FlightMode;
   livery: number;
+  /** favourite badge of the Spidi Hub, shown next to the name */
+  emblem?: string;
 }
 
 export interface RoomSettings {
@@ -161,7 +163,8 @@ export function parseClientMsg(raw: string, courses: readonly string[]): ClientM
       const players = o.players.map((p, i): NetPlayer | null => {
         const x = obj(p);
         if (!x || typeof x.aircraft !== 'string' || !aircraftById(x.aircraft) || (x.mode !== 'easy' && x.mode !== 'pilot')) return null;
-        return { name: cleanName(x.name) || `Spieler ${i + 1}`, aircraft: x.aircraft, mode: x.mode, livery: parseLivery(x.livery) };
+        const emblem = parseEmblem(x.emblem);
+        return { name: cleanName(x.name) || `Spieler ${i + 1}`, aircraft: x.aircraft, mode: x.mode, livery: parseLivery(x.livery), ...(emblem && { emblem }) };
       });
       return players.every((p) => p !== null) ? { type: 'join', room: o.room, players } : null;
     }

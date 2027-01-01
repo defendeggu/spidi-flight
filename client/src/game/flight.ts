@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aerobatic, afloat, aircraftById, aircraftFor, type CrashCause, DROP_FULL, DropRun, type FlightMode, type FigureKind, FlightSim, gearOut, highEnough, JUMP_MIN, type Logbook, NO_INPUT, ownAircraft, PENALTIES, type PlayerInput, ROPE, runwayFor, stallSpeed, type Task, type TaskEvent, type TaskResult, TaskRun, taskWind, TUNING, type Vec3, type Weather, weatherById } from '@spidi-flight/shared';
+import { aerobatic, afloat, aircraftById, aircraftFor, withEmblem, type CrashCause, DROP_FULL, DropRun, type FlightMode, type FigureKind, FlightSim, gearOut, highEnough, JUMP_MIN, type Logbook, NO_INPUT, ownAircraft, PENALTIES, type PlayerInput, ROPE, runwayFor, stallSpeed, type Task, type TaskEvent, type TaskResult, TaskRun, taskWind, TUNING, type Vec3, type Weather, weatherById } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FlightCamera } from '../camera/flightCamera';
 import { ALL_DEVICES, FlightInput, type DeviceSlot } from '../input/input';
@@ -65,6 +65,8 @@ export interface Player {
   nr: number;
   count: number;
   name: string;
+  /** favourite badge, shown next to the name */
+  emblem?: string;
   colour: string;
   aircraft: string;
   mode: FlightMode;
@@ -194,7 +196,7 @@ export class Flight {
     this.dust = new Dust(world.scene);
     world.scene.add(this.model.root);
     if (player && player.count > 1) {
-      this.tag = nameTag(player.name, player.colour);
+      this.tag = nameTag(withEmblem(player.name, player.emblem), player.colour);
       this.model.root.add(this.tag);
     }
     this.hud = this.begin();

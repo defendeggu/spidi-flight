@@ -22,6 +22,8 @@ describe('protocol', () => {
   it('reads only what follows the protocol', () => {
     const p = { name: 'Mia', aircraft: 'piper', mode: 'easy', livery: 99 };
     expect(parse({ type: 'join', room: null, players: [p] })).toEqual({ type: 'join', room: null, players: [{ ...p, livery: 0 }] });
+    const joined = (emblem: unknown) => (parse({ type: 'join', room: null, players: [{ ...p, emblem }] }) as { players: { emblem?: string }[] }).players[0].emblem;
+    expect([joined('👨‍👩‍👧'), joined('Chef'), joined('<b>'), joined(5)]).toEqual(['👨‍👩‍👧', undefined, undefined, undefined]);
     expect(parse({ type: 'settings', settings: { course: 'lake' } })).not.toBeNull();
     expect(parse({ type: 'settings', settings: { course: '' } })).not.toBeNull();
     for (const bad of [

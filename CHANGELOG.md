@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.0 – 1.1.2027
+
+- Spidi-Badges: Was man in mehreren Spidi-Spielen schafft, gibt Badges in Bronze, Silber und Gold. Sie stehen im Profil, neue meldet das Hauptmenü. Der Lieblings-Badge, gewählt auf der Startseite des Spidi-Hubs, steht neben dem Namen: im Menü, zu zweit, im Netzwerk und über den Flugzeugen. Nur mit Docker und verbundenem Hub, in den Apps bleibt alles wie bisher
+
 ## 1.12.0 – 1.1.2027
 
 - Steuerung bei «Einfach» wie bei «Pilot»: Ziehen (Stick oder Pfeil nach unten) steigt, drücken sinkt. Wer es umgekehrt mag, stellt in den Einstellungen «Stick hoch = steigen» ein, das gilt jetzt für beide. Beim Helikopter fliegt Stick hoch bei «Einfach» weiterhin vorwärts

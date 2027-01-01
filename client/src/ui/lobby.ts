@@ -1,10 +1,11 @@
-import { AIRCRAFT, type Task } from '@spidi-flight/shared';
+import { AIRCRAFT, withEmblem, type Task } from '@spidi-flight/shared';
 import type { Profiles } from '../game/profiles';
 import { audio } from '../audio/audio';
 import type { Player } from '../game/flight';
 import { gamepads } from '../input/gamepads';
 import { isPlayStation, readPad, type PadState } from '../input/padMapping';
 import { availableDevices, deviceKey, deviceLabel, deviceOf, MAX_SEATS, type Device, type Seats } from '../input/seats';
+import { emblemOf } from './badges';
 import { html, type SafeHtml } from './html';
 import { savePrefs, type Prefs } from './prefs';
 
@@ -130,7 +131,7 @@ export class Lobby {
     const { seats, prefs } = this;
     if (seats.count < 2) return;
     const list = seats.players();
-    this.calls.start(list.map(({ seat, slot }, nr) => ({ nr, count: list.length, name: this.name(seat), colour: COLOURS[seat], slot, ...prefs.seats[seat], livery: this.profiles.get(prefs.seats[seat].profile)?.livery ?? 0 })), this.courses.find((t) => t.id === this.course.id) ?? null);
+    this.calls.start(list.map(({ seat, slot }, nr) => ({ nr, count: list.length, name: this.name(seat), emblem: emblemOf(prefs.seats[seat].profile), colour: COLOURS[seat], slot, ...prefs.seats[seat], livery: this.profiles.get(prefs.seats[seat].profile)?.livery ?? 0 })), this.courses.find((t) => t.id === this.course.id) ?? null);
   }
 
   private render() {
@@ -139,7 +140,7 @@ export class Lobby {
       const c = html`style="--c:${COLOURS[i]}"`;
       if (!d) return html`<div class="seat free" ${c}><b>Frei</b><small>Enter · Leertaste · ✕ / A</small>${seats.unused(devices) ? html`<button data-l="add">+ Spieler</button>` : ''}</div>`;
       const s = prefs.seats[i], gone = !devices.some((x) => deviceKey(x) === deviceKey(d));
-      return html`<div class="seat taken" ${c}><b>${this.name(i)}</b>
+      return html`<div class="seat taken" ${c}><b>${withEmblem(this.name(i), emblemOf(s.profile))}</b>
         ${this.profiles.all.length > 0 && html`<button class="seat-help" data-l="profile" data-seat="${i}">Profil wechseln</button>`}
         <button data-l="aircraft" data-seat="${i}">◀ ${AIRCRAFT.find((a) => a.id === s.aircraft)!.name} ▶</button>
         <button data-l="mode" data-seat="${i}">${s.mode === 'easy' ? 'Einfach' : 'Pilot'}</button>
