@@ -59,11 +59,14 @@ export interface Badge {
   earned: (l: Logbook) => boolean;
 }
 /** Each one stands for something a player can do or has seen; none can be lost again. */
+/** the airfields of the basic map; those of the map modules do not count for «Innerschweizer» */
+export const CENTRAL: ReadonlySet<string> = new Set(['buttwil', 'beromuenster', 'triengen', 'emmen', 'buochs', 'alpnach', 'kaegiswil', 'wangen', 'pfaffnau', 'schindellegi', 'erstfeld']);
+
 export const BADGES: readonly Badge[] = [
   { id: 'first', name: 'Erste Landung', info: 'Einmal auf einer Piste landen', earned: (l) => l.landings >= 1 },
   { id: 'regular', name: 'Stammgast', info: 'Eine Stunde in der Luft', earned: (l) => l.seconds >= 3600 },
   { id: 'both', name: 'Überlandflug', info: 'Auf zwei verschiedenen Plätzen landen', earned: (l) => l.places.length >= 2 },
-  { id: 'region', name: 'Innerschweizer', info: 'Auf acht verschiedenen Plätzen landen', earned: (l) => l.places.length >= 8 },
+  { id: 'region', name: 'Innerschweizer', info: 'Auf acht verschiedenen Plätzen der Innerschweiz landen', earned: (l) => l.places.filter((p) => CENTRAL.has(p)).length >= 8 },
   { id: 'ten', name: 'Zehn Landungen', info: 'Zehnmal auf einer Piste landen', earned: (l) => l.landings >= 10 },
   { id: 'school', name: 'Brevet', info: 'Sieben Lektionen der Flugschule schaffen', earned: (l) => starred(l, LESSONS, 1) >= 7 },
   { id: 'courses', name: 'Ringjäger', info: 'Alle drei Parcours fertig fliegen', earned: (l) => starred(l, COURSES, 1) === COURSES.length },
@@ -92,7 +95,7 @@ const count = (v: unknown, max: number) => (typeof v === 'number' && Number.isFi
 export function parseLog(v: unknown): Logbook {
   const o = obj(v), stars: Record<string, number> = {};
   for (const [k, n] of Object.entries(obj(o.stars)).slice(0, 200)) if (/^[a-z-]{1,30}:(easy|pilot)$/.test(k) && (n === 1 || n === 2 || n === 3)) stars[k] = n;
-  const places = Array.isArray(o.places) ? [...new Set(o.places.filter((p): p is string => typeof p === 'string' && /^[a-z-]{1,30}$/.test(p)))].slice(0, 50) : [];
+  const places = Array.isArray(o.places) ? [...new Set(o.places.filter((p): p is string => typeof p === 'string' && /^[a-z-]{1,30}$/.test(p)))].slice(0, 200) : [];
   return { seconds: count(o.seconds, 1e8), landings: Math.floor(count(o.landings, 1e6)), outside: Math.floor(count(o.outside, 1e6)), places, stars, points: Math.round(count(o.points, 100)), races: Math.floor(count(o.races, 1e6)) };
 }
 
