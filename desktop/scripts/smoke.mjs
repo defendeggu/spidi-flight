@@ -68,6 +68,7 @@ async function mainMenu(run) {
         buttons: document.querySelectorAll('#ui button').length,
         health: await fetch('/health').then((r) => r.text()),
         board: (await fetch('/api/ranking?task=lake&aircraft=trainer&mode=easy')).status,
+        maps: (await fetch('/api/maps').then((r) => r.json())).change,
         bridge: typeof window.spidiDesktop?.lanHost(), update: typeof window.spidiDesktop?.update, node: typeof require,
       }))()`);
       last = JSON.stringify(state);
@@ -131,14 +132,36 @@ async function tryUpdate() {
   return 'Der Installer hat die App nicht ersetzt oder nicht neu gestartet';
 }
 
+/** Loads the first map module from GitHub, reads one file of it and deletes it. Returns an error text or ''. */
+async function tryMap(page) {
+  const [map] = JSON.parse(readFileSync(join(import.meta.dirname, '../../client/public/maps.json'), 'utf8'));
+  const there = await fetch(map.url, { method: 'HEAD' }).catch((e) => ({ status: e.message }));
+  if (there.status !== 200) {
+    console.log(`::warning::Karte ${map.id} nicht geprüft: ${there.status}, das Release «karten» fehlt noch`);
+    return '';
+  }
+  const result = await evaluate(page, `(async () => {
+    const ask = async (action) => (await (await fetch('/api/maps', action ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: '${map.id}', action }) } : {})).json()).maps.find((m) => m.id === '${map.id}');
+    let now = await ask('load');
+    while (now.loading !== null) { await new Promise((r) => setTimeout(r, 500)); now = await ask(); }
+    const file = now.folder && (await (await fetch('/maps/' + now.folder + '/module.json')).json()).id;
+    const after = await ask('remove');
+    return { file, error: now.error, left: after.folder };
+  })()`, 240_000);
+  if (result?.file !== map.id || result.left) return `Karte: ${JSON.stringify(result)}`;
+  console.log(`Die Karte «${map.name}» lässt sich laden, lesen und löschen.`);
+  return '';
+}
+
 const run = start();
-const { state, last } = await mainMenu(run);
+const { page, state, last } = await mainMenu(run);
 const ok = !run.failed && state?.health === 'ok' && state.board === 200 && state.node === 'undefined'
-  && state.bridge !== 'undefined' && state.update === 'function';
+  && state.bridge !== 'undefined' && state.update === 'function' && state.maps === 'free';
+let error = ok ? await tryMap(page).catch((e) => `Karte: ${e.message}`) : '';
 stop(run.game);
 console.log(ok ? `Das Hauptmenü ist da: ${last}` : `FEHLER: ${last}`);
-let error = '';
-if (ok && ownInstall) {
+if (error) console.log(`FEHLER: ${error}`);
+if (ok && !error && ownInstall) {
   await pause(3000);
   error = await tryUpdate();
   if (error) console.log(`FEHLER: ${error}`);
