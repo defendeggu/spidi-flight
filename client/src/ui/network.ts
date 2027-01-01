@@ -1,4 +1,4 @@
-import { aircraftById, NAME_LENGTH, cleanName, NET, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-flight/shared';
+import { aircraftById, NAME_LENGTH, cleanName, NET, withEmblem, type NetResult, type RoomInfo, type RoomSettings, type ServerMsg } from '@spidi-flight/shared';
 import { isBundled } from '../android';
 import { desktopHost } from '../desktop';
 import type { Player } from '../game/flight';
@@ -90,12 +90,12 @@ export class NetworkSession {
     const join = (room: string | null) => {
       keepName();
       this.notice = '';
-      this.net.send({ type: 'join', room, players: this.players().map(({ name, aircraft, mode, livery }) => ({ name, aircraft, mode, livery })) });
+      this.net.send({ type: 'join', room, players: this.players().map(({ name, aircraft, mode, livery, emblem }) => ({ name, aircraft, mode, livery, emblem })) });
     };
     app.show('net-rooms', html`<div class="panel wide"><h2>Netzwerk · Raum wählen</h2>
       <p class="hint">${host ? html`Die anderen Geräte öffnen <b>http://${host}</b> im Browser.` : 'Alle Geräte öffnen die gleiche Adresse im Browser.'} Jemand eröffnet einen Raum, die anderen treten bei: höchstens ${NET.maxPilots} Flugzeuge, pro Gerät ein oder zwei Spieler.</p>
       ${this.note()}
-      <div class="toggle"><span>Hier</span>${all.map((p) => html`<b class="pilot">${p.name}<small>${aircraftById(p.aircraft)!.name} · ${p.mode === 'easy' ? 'Einfach' : 'Pilot'}</small></b>`)}
+      <div class="toggle"><span>Hier</span>${all.map((p) => html`<b class="pilot">${withEmblem(p.name, p.emblem)}<small>${aircraftById(p.aircraft)!.name} · ${p.mode === 'easy' ? 'Einfach' : 'Pilot'}</small></b>`)}
         ${!isTouchDevice() && (this.two ? html`<button data-a="one">Allein an diesem Gerät</button>` : html`<button data-a="two">Zu zweit an diesem Gerät</button>`)}</div>
       ${!this.two && !app.profiles.active && html`<label class="opts">Name <input class="name" maxlength="${NAME_LENGTH}" value="${app.prefs.name}" placeholder="Gast" /></label>`}
       <div class="cards"><button class="card" data-a="new" autofocus><b>+ Neuer Raum</b><span></span><small>Du wählst das Rennen und startest es</small></button>
@@ -119,7 +119,7 @@ export class NetworkSession {
     let idx = 0;
     const courses = this.app.tasks.filter((t) => t.kind === 'rings');
     this.app.show('net-room', html`<div class="panel wide"><h2>Raum ${m.id}</h2>${this.note()}
-      <div class="net-clients">${m.clients.map((c) => html`<div>${c.players.map((p) => html`<b><i class="dot" style="background:${pilotColour(idx++)}"></i> ${p.name}<small>${aircraftById(p.aircraft)?.name} · ${p.mode === 'easy' ? 'Einfach' : 'Pilot'}</small></b>`)}
+      <div class="net-clients">${m.clients.map((c) => html`<div>${c.players.map((p) => html`<b><i class="dot" style="background:${pilotColour(idx++)}"></i> ${withEmblem(p.name, p.emblem)}<small>${aircraftById(p.aircraft)?.name} · ${p.mode === 'easy' ? 'Einfach' : 'Pilot'}</small></b>`)}
         <span>${c.racing ? 'fliegt gerade' : c.id === m.hostId ? 'Host' : c.ready ? 'Bereit ✔' : 'noch nicht bereit'}</span></div>`)}</div>
       ${host ? html`<div class="toggle"><span>Was</span>${['', ...courses.map((t) => t.id)].map((id) => html`<button data-a="course" data-id="${id}" class="${id === m.settings.course ? 'on' : ''}">${this.course(id)}</button>`)}</div>` : html`<p><b>${this.course(m.settings.course)}</b> <span class="hint">(wählt der Host)</span></p>`}
       ${m.phase === 'race' && html`<p class="hint">Es läuft gerade ein Flug. Beim nächsten seid ihr dabei.</p>`}
@@ -170,10 +170,10 @@ export class NetworkSession {
   private showResults() {
     const { app, results: list, race } = this;
     if (!list || !race) return;
-    const own = new Set(race.own.map((s) => s.idx));
+    const own = new Set(race.own.map((s) => s.idx)), emblem = (idx: number) => [...race.own, ...race.others].find((s) => s.idx === idx)?.emblem;
     app.ui.classList.add('dim');
     app.show('net-results', html`<div class="menu"><div class="panel over"><h2>${list[0].out ? 'Niemand im Ziel' : `${list[0].name} gewinnt`}</h2><p><b>${this.course(race.course)}</b></p>
-      <table class="score">${list.map((r, i) => html`<tr class="${own.has(r.idx) ? 'own' : ''}"><td>${i + 1}. <i class="dot" style="background:${pilotColour(r.idx)}"></i> ${r.name}</td><td>${r.missed ? `${r.missed} verfehlt` : ''}</td><td>${r.out ? 'nicht im Ziel' : clock(r.ticks)}</td></tr>`)}</table>
+      <table class="score">${list.map((r, i) => html`<tr class="${own.has(r.idx) ? 'own' : ''}"><td>${i + 1}. <i class="dot" style="background:${pilotColour(r.idx)}"></i> ${withEmblem(r.name, emblem(r.idx))}</td><td>${r.missed ? `${r.missed} verfehlt` : ''}</td><td>${r.out ? 'nicht im Ziel' : clock(r.ticks)}</td></tr>`)}</table>
       <div class="menu"><button class="big" data-a="back" autofocus>Zurück zum Raum</button></div></div></div>`, { back: () => this.back() });
   }
 

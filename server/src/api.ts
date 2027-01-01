@@ -6,9 +6,11 @@ import { Board } from './board';
 import { sameOrigin } from './hub';
 import { JsonFile } from './jsonFile';
 import { ServerUpdater, type UpdateOptions } from './kit/updateServer';
-import type { SpidiLink } from './spidiLink';
+import { fromApp, type SpidiLink, type SpidiState } from './spidiLink';
 import type { ServerTerrain } from './terrain';
 import { Verifier } from './verify';
+
+type Link = Pick<SpidiLink, 'changed' | 'state'>;
 
 /** the longest flight with a stick that never rests */
 const MAX_BODY = 1024 * 1024;
@@ -38,7 +40,7 @@ export function createApi({ dataDir, profiles: profilesOn, ip, terrain, update }
   const profiles = new JsonFile<Profile[]>(join(dataDir, 'profiles.json'), (raw) => (Array.isArray(raw) ? raw.map(parseProfile).filter((p) => p !== null) : []));
 
   /** to the Spidi Hub, only in Docker and only if one is set up */
-  let link: Pick<SpidiLink, 'changed'> | null = null;
+  let link: Link | null = null;
 
   /** changes left per address and when they were counted */
   const budget = new Map<string, { left: number; at: number }>();
@@ -73,6 +75,9 @@ export function createApi({ dataDir, profiles: profilesOn, ip, terrain, update }
       throw new HttpError(400, 'Kein gültiges JSON');
     }
   }
+
+  /** The badges over all games; the apps get nothing of it. */
+  const spidi = (req: IncomingMessage): SpidiState => (link && !fromApp(req.headers['user-agent']) ? link.state() : { on: false });
 
   async function answer(req: IncomingMessage, url: URL): Promise<unknown> {
     const get = (k: string) => url.searchParams.get(k) ?? '';
@@ -118,6 +123,8 @@ export function createApi({ dataDir, profiles: profilesOn, ip, terrain, update }
         link?.changed();
         return { ok: true };
       }
+      case 'GET /api/spidi':
+        return spidi(req);
       case 'GET /api/update':
         return updater.info();
       case 'POST /api/update': {
@@ -150,8 +157,8 @@ export function createApi({ dataDir, profiles: profilesOn, ip, terrain, update }
     /** The profiles as they are now. */
     profiles: (): readonly Profile[] => (profilesOn ? profiles.value : []),
 
-    /** From now on the hub hears of changed profiles. */
-    connect(to: Pick<SpidiLink, 'changed'>) {
+    /** From now on the hub hears of changed profiles, and the browsers of badges. */
+    connect(to: Link) {
       link = to;
     },
 

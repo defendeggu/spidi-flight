@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIRCRAFT, aircraftFor, badgesOf, createTasks, encodeInputs, fits, jumpPoints, ownAircraft, PHYSICS, ranked, runwayFor, startState, timed, WEATHERS, weatherById, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun, type Weather } from '@spidi-flight/shared';
+import { AIRCRAFT, aircraftFor, badgesOf, createTasks, encodeInputs, fits, jumpPoints, ownAircraft, PHYSICS, ranked, runwayFor, startState, timed, WEATHERS, weatherById, withEmblem, type CrashCause, type FlightMode, type LandingPart, type LandingScore, type Task, type TaskKind, type TaskRun, type Weather } from '@spidi-flight/shared';
 import { audio } from '../audio/audio';
 import { FreeCamera } from '../camera/freeCamera';
 import { Flight, type Crash, type Outcome, type Player } from '../game/flight';
@@ -23,6 +23,7 @@ import { clock, polaroid, scoreText, units } from './hud';
 import { COLOURS, Lobby } from './lobby';
 import { MenuNav } from './menuNav';
 import { MiniMap } from './minimap';
+import { emblemOf, newBadges, refreshBadges } from './badges';
 import { showBoard } from './board';
 import { showControls } from './controls';
 import { showPlaces } from './places';
@@ -94,6 +95,8 @@ export class App {
   map: MiniMap | null = null;
   private scale = new RenderScale(targetFps);
   screen: Screen = 'main';
+  /** new badges, shown in the main menu */
+  private news = '';
   private nav: MenuNav;
 
   constructor() {
@@ -167,7 +170,19 @@ export class App {
     if (screen !== 'none') this.nav.focusFirst(screen);
   }
 
+  /** Badges from the server, in the background; new ones are announced in the main menu, never in flight. */
+  private async badges() {
+    const changed = await refreshBadges();
+    if (this.screen !== 'main') return;
+    const news = newBadges(this.profiles.all);
+    if (news.length) this.news = news.join(' ');
+    if (changed || news.length) this.menu();
+  }
+
   menu() {
+    // read once the menu is left
+    if (this.screen !== 'main') this.news = '';
+    void this.badges();
     this.free?.dispose();
     this.session?.dispose();
     this.session = null;
@@ -182,11 +197,12 @@ export class App {
     this.show('main', html`<div class="menu main">
       ${LOGO}
       <div class="tagline">Über der ganzen Innerschweiz</div>
+      ${this.news && html`<div class="notice">${this.news}</div>`}
       <button class="big" data-a="fly" autofocus>Losfliegen<small>${this.plane().name} · ${MODES.find(([m]) => m === this.prefs.mode)![1]}</small></button>
       <button class="big" data-a="tasks">Aufgaben<small>Flugschule, Air Race, Rettung, Fallschirmspringer</small></button>
       <div class="pair">${!isTouchDevice() && html`<button class="big" data-a="lobby">Zu zweit<small>Geteilter Bildschirm</small></button>`}
         <button class="big" data-a="network">Netzwerk<small>Bis zu acht Flugzeuge im Heimnetz</small></button></div>
-      <div class="toggle"><span>Spieler</span><button data-a="profiles" class="who">${this.profiles.active ? html`<b>${this.profiles.active.name}</b> · ${badgesOf(this.profiles.active.log).length} Abzeichen` : 'Profil wählen'}</button><button data-a="board">Rangliste</button></div>
+      <div class="toggle"><span>Spieler</span><button data-a="profiles" class="who">${this.profiles.active ? html`<b>${withEmblem(this.profiles.active.name, emblemOf(this.profiles.active.id))}</b> · ${badgesOf(this.profiles.active.log).length} Abzeichen` : 'Profil wählen'}</button><button data-a="board">Rangliste</button></div>
       ${this.planes()}
       <div class="hint shade">${this.plane().info}</div>
       ${this.modes()}
@@ -399,7 +415,7 @@ export class App {
           crash: () => {
             if (!task) return flight.restart();
             if (net) return flight.say('Ausgeschieden', 1e6);
-            this.finished[i] = { name: player.name, ticks: null, missed: flight.run!.missed };
+            this.finished[i] = { name: withEmblem(player.name, player.emblem), ticks: null, missed: flight.run!.missed };
             flight.say('Ausgeschieden', 1e6);
           },
           done: () => {
@@ -427,7 +443,7 @@ export class App {
   netPlayers(two: boolean): Player[] {
     if (two && this.players.length) return this.players;
     const p = this.profiles.active;
-    return [{ nr: 0, count: 1, name: p?.name ?? (this.prefs.name || 'Gast'), colour: COLOURS[0], aircraft: this.prefs.aircraft, mode: this.prefs.mode, slot: ALL_DEVICES, livery: p?.livery ?? 0, profile: p?.id ?? null }];
+    return [{ nr: 0, count: 1, name: p?.name ?? (this.prefs.name || 'Gast'), emblem: emblemOf(p?.id), colour: COLOURS[0], aircraft: this.prefs.aircraft, mode: this.prefs.mode, slot: ALL_DEVICES, livery: p?.livery ?? 0, profile: p?.id ?? null }];
   }
 
   startNet(net: NetRace, players: Player[]) {
@@ -498,7 +514,7 @@ export class App {
     this.flights.forEach((f, i) => {
       const r = f.run?.result;
       if (!r || this.finished[i]) return;
-      this.finished[i] = { name: f.player!.name, ticks: r.ticks, missed: r.missed };
+      this.finished[i] = { name: withEmblem(f.player!.name, f.player!.emblem), ticks: r.ticks, missed: r.missed };
       f.say(`Im Ziel: ${clock(r.ticks)}`, 1e6);
     });
     if (this.finished.some((f) => !f)) return;

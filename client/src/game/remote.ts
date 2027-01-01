@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aircraftById, RemoteAircraft, unpackState, type HeightField, type NetSlot } from '@spidi-flight/shared';
+import { aircraftById, RemoteAircraft, unpackState, type HeightField, type NetSlot, withEmblem } from '@spidi-flight/shared';
 import { createModel, type Model } from '../render/model';
 import { dropTag, nameTag } from '../render/nameTag';
 
@@ -17,7 +17,7 @@ export class RemoteFlight {
 
   constructor(readonly slot: NetSlot, readonly colour: string, private scene: THREE.Scene, private field: HeightField) {
     this.model = createModel(aircraftById(slot.aircraft)!, slot.livery);
-    this.tag = nameTag(slot.name, colour);
+    this.tag = nameTag(withEmblem(slot.name, slot.emblem), colour);
     this.model.root.add(this.tag);
     this.model.root.visible = false;
     scene.add(this.model.root);

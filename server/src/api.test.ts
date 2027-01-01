@@ -95,7 +95,11 @@ describe('profiles', () => {
     expect(data.profiles).toEqual([{ ...p, name: 'Mia 2', log: { ...p.log, places: ['buttwil', 'beromuenster'] } }]);
     expect((await call('/api/profiles', { id: 'x' })).status).toBe(400);
     let reports = 0;
-    app.api.connect({ changed: () => reports++ });
+    const state = { on: true as const, players: [], looks: {} };
+    expect((await call('/api/spidi')).data).toEqual({ on: false });
+    app.api.connect({ changed: () => reports++, state: () => state });
+    expect((await call('/api/spidi')).data).toEqual(state);
+    expect(await (await fetch(`${base}/api/spidi`, { headers: { 'user-agent': 'Mozilla/5.0 SpidiFlightApp/1.0' } })).json()).toEqual({ on: false });
     await call('/api/profiles', p);
     expect(app.api.profiles()[0].log.places).toHaveLength(2);
     await call('/api/profiles', { id: p.id }, { method: 'DELETE' });
