@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BADGES, badgesOf, emptyLog, hubFacts, LIVERIES, mergeLogs, parseProfile } from './profile';
+import { loadTestField } from './terrain/testField';
+import { BADGES, badgesOf, CENTRAL, emptyLog, hubFacts, LIVERIES, mergeLogs, parseProfile } from './profile';
 
 const id = 'abcdef0123456789';
 describe('profiles', () => {
@@ -29,4 +30,11 @@ describe('profiles', () => {
 it('reports whole figures to the Spidi Hub, counting tasks once', () => {
   const log = { ...emptyLog(), seconds: 12.7, landings: 3, places: ['buttwil', 'emmen'], stars: { 'rescue-hike:easy': 1, 'rescue-hike:pilot': 2, 'crosswind:pilot': 1 } };
   expect(hubFacts(log)).toEqual({ landings: 3, places: 2, races: 0, seconds: 12, badges: 3, rescues: 1, tours: 0, crosswind: 1 });
+});
+
+it('«Innerschweizer» counts only the airfields of the basic map', () => {
+  expect([...CENTRAL].sort()).toEqual(loadTestField(0).field.runways.map((r) => r.spec.id).sort());
+  const has = (places: string[]) => badgesOf({ ...emptyLog(), places }).some((b) => b.id === 'region');
+  expect(has([...CENTRAL].slice(0, 8))).toBe(true);
+  expect(has([...[...CENTRAL].slice(0, 7), 'belp', 'thun', 'grenchen'])).toBe(false);
 });

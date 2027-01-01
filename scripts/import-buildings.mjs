@@ -1,9 +1,11 @@
 /**
  * Liest die Gebäude aus swissBUILDINGS3D 3.0 (© swisstopo) und legt sie vereinfacht in data-src/ ab.
  *
- *   node scripts/import-buildings.mjs      (vor import-landuse.mjs, das die Häuser daraus baut)
+ *   node scripts/import-buildings.mjs            (vor import-landuse.mjs, das die Häuser daraus baut)
+ *   node scripts/import-buildings.mjs <region>   für ein Kartenmodul, nach import-terrain.mjs <region>
  *
- * Kacheln und Jahrgänge stehen in buildings-tiles.json. Die Rohdaten (3,3 GB als CityGML) bleiben in
+ * Kacheln und Jahrgänge stehen in buildings-tiles.json (Regionen: buildings-tiles-<region>.json, beim ersten Mal
+ * bei swisstopo erfragt). Die Rohdaten (3,3 GB als CityGML) bleiben in
  * data-src/swissbuildings3d/ liegen. Ergebnis in data-src/swissbuildings3d/shapes/, pro Kachel eine Datei:
  *   { houses: [[x, z, halbe Länge, halbe Breite, Winkel, Dachform, Traufe, First, Fläche, Art, Turm?]], real: [...] }
  * Längen in m, Höhen in m ü. M.; `real` enthält die Dreiecke der Gebäude in den Gebieten mit echten Modellen.
@@ -18,6 +20,8 @@ import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { gzipSync } from 'node:zlib';
 import { ShapeUtils, Vector2 } from 'three';
 import { shapeOf, towerOf } from './building-shape.mjs';
+import { findTiles, tileList } from './building-tiles.mjs';
+import { regionFromArgs } from './regions.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), CACHE = join(ROOT, 'data-src/swissbuildings3d'), OUT = join(CACHE, 'shapes');
 const { origin: ORIGIN } = JSON.parse(readFileSync(join(ROOT, 'client/public/terrain/index.json'), 'utf8'));
@@ -101,20 +105,28 @@ async function convert(zip, out) {
 
 if (!isMainThread) parentPort.on('message', async ({ zip, out }) => parentPort.postMessage(await convert(zip, out)));
 else {
-  const tiles = JSON.parse(readFileSync(join(ROOT, 'scripts/buildings-tiles.json'), 'utf8')), jobs = [], code = Math.max(...['import-buildings.mjs', 'building-shape.mjs'].map((f) => statSync(join(ROOT, 'scripts', f)).mtimeMs));
+  const region = regionFromArgs();
+  if (region && !existsSync(tileList(region))) await findTiles(region);
+  const tiles = JSON.parse(readFileSync(tileList(region), 'utf8')), jobs = [], code = Math.max(...['import-buildings.mjs', 'building-shape.mjs'].map((f) => statSync(join(ROOT, 'scripts', f)).mtimeMs));
   mkdirSync(OUT, { recursive: true });
-  for (const [tile, year] of Object.entries(tiles)) {
+  const load = async ([tile, year]) => {
     const name = `swissbuildings3d_3_0_${year}_${tile}`, file = `${name}_2056_5728.citygml.zip`, zip = join(CACHE, file), out = join(OUT, `${tile}.json.gz`);
+    // schon gelesen, und seither hat sich das Verfahren nicht geändert
+    if (existsSync(out) && statSync(out).mtimeMs >= code) return;
     if (!existsSync(zip)) {
-      console.log(`Lade ${file} …`);
       const res = await fetch(`https://data.geo.admin.ch/ch.swisstopo.swissbuildings3d_3_0/${name}/${file}`, { headers: { 'user-agent': 'terrain-import' } });
       if (!res.ok) throw new Error(`swisstopo: HTTP ${res.status} für ${file}`);
       await pipeline(res.body, createWriteStream(`${zip}.part`));
       renameSync(`${zip}.part`, zip);
+      if (++loaded % 25 === 0) console.log(`${loaded} Kacheln geladen`);
     }
-    // schon gelesen, und seither hat sich das Verfahren nicht geändert
-    if (!existsSync(out) || statSync(out).mtimeMs < code) jobs.push({ zip, out, size: statSync(zip).size });
-  }
+    jobs.push({ zip, out, size: statSync(zip).size });
+  };
+  const queue = Object.entries(tiles);
+  let loaded = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let t; (t = queue.shift()); ) await load(t);
+  }));
   jobs.sort((a, b) => b.size - a.size);
   const total = { houses: 0, real: 0, arts: {} }, all = jobs.length;
   let ready = 0;

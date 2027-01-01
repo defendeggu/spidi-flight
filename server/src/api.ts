@@ -6,6 +6,7 @@ import { Board } from './board';
 import { sameOrigin } from './hub';
 import { JsonFile } from './jsonFile';
 import { ServerUpdater, type UpdateOptions } from './kit/updateServer';
+import type { MapStore } from './maps';
 import { fromApp, type SpidiLink, type SpidiState } from './spidiLink';
 import type { ServerTerrain } from './terrain';
 import { Verifier } from './verify';
@@ -25,6 +26,7 @@ export interface ApiOptions {
   /** null without a built client: flights cannot be checked then */
   terrain: ServerTerrain | null;
   update?: UpdateOptions;
+  maps: MapStore;
 }
 
 class HttpError extends Error {
@@ -33,8 +35,11 @@ class HttpError extends Error {
   }
 }
 
+/** From the same computer, without a proxy in between. */
+const isLocal = (req: IncomingMessage) => /^(?:127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress ?? '') && !req.headers['x-forwarded-for'];
+
 /** Permanent data under /api/: ranking, ghosts and profiles (concept 6.4). */
-export function createApi({ dataDir, profiles: profilesOn, ip, terrain, update }: ApiOptions) {
+export function createApi({ dataDir, profiles: profilesOn, ip, terrain, update, maps }: ApiOptions) {
   const updater = new ServerUpdater(dataDir, version, update);
   const board = new Board(dataDir), verifier = terrain && new Verifier(board, terrain);
   const profiles = new JsonFile<Profile[]>(join(dataDir, 'profiles.json'), (raw) => (Array.isArray(raw) ? raw.map(parseProfile).filter((p) => p !== null) : []));
@@ -125,6 +130,13 @@ export function createApi({ dataDir, profiles: profilesOn, ip, terrain, update }
       }
       case 'GET /api/spidi':
         return spidi(req);
+      case 'GET /api/maps':
+        return maps.info(isLocal(req));
+      case 'POST /api/maps': {
+        const no = maps.change(await change(req), isLocal(req));
+        if (no) throw new HttpError(no.status, no.error);
+        return maps.info(isLocal(req));
+      }
       case 'GET /api/update':
         return updater.info();
       case 'POST /api/update': {

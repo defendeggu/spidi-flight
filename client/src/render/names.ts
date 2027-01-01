@@ -109,7 +109,8 @@ export class Names {
   private marks: Omit<Mark, 'x' | 'y' | 'score' | 'shown' | 'wanted'>[] = [];
   private fog = { value: 0 };
 
-  constructor(private field: HeightField) {
+  /** `folders`: map modules, each with its own names */
+  constructor(private field: HeightField, private folders: string[] = []) {
     this.group.visible = false;
   }
 
@@ -117,7 +118,13 @@ export class Names {
   private load() {
     if (this.asked) return;
     this.asked = true;
-    fetch('/names.json').then((r) => (r.ok ? (r.json() as Promise<NameData>) : Promise.reject(new Error(`Namen: HTTP ${r.status}`)))).then((d) => this.build(d), (e: unknown) => {
+    const get = async (folder: string) => {
+      const res = await fetch(`${folder}/names.json`);
+      if (!res.ok) throw new Error(`Namen: HTTP ${res.status}`);
+      return (await res.json()) as NameData;
+    };
+    // a module without names must not take those of the others away
+    Promise.all([get(''), ...this.folders.map((f) => get(f).catch((): NameData => ({ towns: [], peaks: [], waters: [] })))]).then((all) => this.build({ towns: all.flatMap((d) => d.towns), peaks: all.flatMap((d) => d.peaks), waters: all.flatMap((d) => d.waters) }), (e: unknown) => {
       console.warn(e);
       // try again later
       setTimeout(() => (this.asked = false), 10_000);

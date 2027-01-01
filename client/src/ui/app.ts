@@ -26,6 +26,7 @@ import { MiniMap } from './minimap';
 import { emblemOf, newBadges, refreshBadges } from './badges';
 import { showBoard } from './board';
 import { showControls } from './controls';
+import { showMaps } from './maps';
 import { showPlaces } from './places';
 import { showProfiles } from './profiles';
 import { NetworkSession } from './network';
@@ -37,7 +38,7 @@ import { loadPrefs, savePrefs, type DayTime, type GraphicsLevel } from './prefs'
 const LOGO = html`<h1 class="logo">SPIDI<span>FLIGHT</span></h1>`;
 const GRAPHICS: [GraphicsLevel, string][] = [['auto', 'Auto'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']];
 
-export type Screen = 'main' | 'settings' | 'controls' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'lobby' | 'none' | 'profiles' | 'profile' | 'board' | 'net' | 'net-rooms' | 'net-room' | 'net-menu' | 'net-results' | 'server' | 'places';
+export type Screen = 'main' | 'settings' | 'controls' | 'pause' | 'credits' | 'report' | 'over' | 'tasks' | 'result' | 'lobby' | 'none' | 'profiles' | 'profile' | 'board' | 'net' | 'net-rooms' | 'net-room' | 'net-menu' | 'net-results' | 'server' | 'places' | 'maps';
 /** Buttons of a screen: data-a → what happens. */
 export type Actions = Record<string, (id: string, el: HTMLElement) => void>;
 
@@ -124,7 +125,7 @@ export class App {
       this.ui.querySelector<HTMLElement>('.loading .bar i')?.style.setProperty('width', `${s * 100}%`);
     }, this.prefs.start).then((w) => {
       this.world = w;
-      this.tasks = createTasks(w.terrain.runways);
+      this.tasks = createTasks(w.terrain.runways.filter((r) => !r.spec.map));
       void this.profiles.sync().then((news) => news && this.screen === 'main' && this.menu());
       this.light();
       audio.setVolume(this.prefs.volume);
@@ -217,6 +218,7 @@ export class App {
       <div class="pair"><button class="big secondary" data-a="settings">Einstellungen</button>
         <button class="big secondary" data-a="controls">Steuerung</button>
         <button class="big secondary" data-a="free">Landschaft ansehen</button>
+        <button class="big secondary" data-a="maps">Karten</button>
         <button class="big secondary" data-a="credits">Credits und Update</button>
         ${androidVersion() && html`<button class="big secondary" data-a="server">Server</button>`}</div>
       <div class="hint shade">Version ${__APP_VERSION__}</div>
@@ -366,6 +368,7 @@ export class App {
     this.remotes.clear();
     this.flights.forEach((f) => f.dispose());
     this.flights = [];
+    this.world!.terrain.field.basic = false;
     this.touch?.dispose();
     this.touch = this.countdown = null;
     audio.reset();
@@ -392,6 +395,8 @@ export class App {
     const { players, task } = this;
     this.land();
     this.unpark();
+    // tasks and network flights are the same for everybody, with or without modules
+    this.world!.terrain.field.basic = !!task || !!net;
     this.show('none', html``);
     this.ui.classList.remove('dim');
     this.net = net;
@@ -534,6 +539,7 @@ export class App {
     if (this.rival && this.rival.task !== this.task?.id) this.rival = null;
     this.land();
     this.unpark();
+    this.world!.terrain.field.basic = !!this.task;
     this.light(this.air);
     this.show('none', html``);
     this.ui.classList.remove('dim');
@@ -628,7 +634,8 @@ export class App {
     } else if (a === 'aircraft') change({ aircraft: id }, here);
     else if (a === 'mode') change({ mode: id as FlightMode }, here);
     else if (a === 'start') change({ start: id }, () => this.menu());
-    else if (a === 'places') showPlaces(this, this.world!.terrain.runways);
+    else if (a === 'places') showPlaces(this, this.world!.terrain.runways, this.world!.terrain.modules);
+    else if (a === 'maps') showMaps(this, this.world!.terrain.modules);
     else if (a === 'time') change({ time: id as DayTime }, () => {
       this.menu();
     });

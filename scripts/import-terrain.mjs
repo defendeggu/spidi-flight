@@ -1,7 +1,8 @@
 /**
  * Erzeugt die Geländekacheln aus swissALTIRegio (swisstopo, 10 m Raster, LV95).
  *
- *   node scripts/import-terrain.mjs
+ *   node scripts/import-terrain.mjs            Grundkarte
+ *   node scripts/import-terrain.mjs <region>   Kartenmodul (regions.mjs), nach data-src/maps/<region>/terrain/
  *
  * Die Gesamtdatei ist ein cloud-optimiertes GeoTIFF von 10 GB mit verkleinerten Fassungen. Geladen werden nur die
  * nötigen Ausschnitte (HTTP-Range), sie bleiben in data-src/ liegen. Gleiche Eingabe ergibt gleiche Dateien.
@@ -14,11 +15,15 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { regionFromArgs } from './regions.mjs';
+import { swissOsm } from './swiss-osm.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'data-src/swissaltiregio');
-const OUT = join(ROOT, 'client/public/terrain');
+const BASIC = join(ROOT, 'client/public/terrain');
+const REGION = regionFromArgs();
+const OUT = REGION ? join(ROOT, 'data-src/maps', REGION.id, 'terrain') : BASIC;
 const SRC = 'https://data.geo.admin.ch/ch.swisstopo.swissaltiregio/swissaltiregio/swissaltiregio_2056_5728.tif';
 
 /** Gemeinsamer Rasterursprung aller Stufen (LV95, Nordwestecke, Mitte einer Zelle). */
@@ -31,7 +36,12 @@ const BASE = 10;
  * Gebiete in Kacheln der jeweiligen Stufe. In den Stufen 10 und 20 m fehlen Kacheln, die niemand braucht: 20 m gibt es
  * in den sechs Kantonen der Innerschweiz, 10 m in ihren Tälern, um die Flugplätze und im ersten Kern (CORE).
  */
-const LEVELS = [
+const LEVELS = REGION ? [10, 20, 40, 80, 160].map((cell) => {
+  // die gröbste Stufe reicht 20 km über das Fluggebiet hinaus
+  const more = cell === 160 ? 20000 : 0, [e0, e1, n0, n1] = REGION.area, two = cell === 10 ? 2 : 1, s = cell * CELLS * two, x0 = Math.floor((e0 - more - RASTER.e) / s), y0 = Math.floor((RASTER.n - n1 - more) / s);
+  // die Stufe 10 m deckt genau die Stufe 20 m
+  return { cell, x0: x0 * two, y0: y0 * two, nx: (Math.ceil((e1 + more - RASTER.e) / s) - x0) * two, ny: (Math.ceil((RASTER.n - n0 + more) / s) - y0) * two };
+}) : [
   { cell: 10, x0: 12, y0: 14, nx: 36, ny: 36 },
   { cell: 20, x0: 6, y0: 7, nx: 18, ny: 18 },
   { cell: 40, x0: 3, y0: 3, nx: 9, ny: 10 },
@@ -41,18 +51,18 @@ const LEVELS = [
 /** Seetal, Luzern und Pilatus: lückenlos fein (Kacheln zu 10 m) */
 const CORE = { x0: 20, y0: 14, x1: 28, y1: 32 };
 /** Orte in den Bergen, die auch fein sein sollen (LV95): Andermatt, Engelberg, Göschenen, Einsiedeln, Muotathal, Oberiberg */
-const PLACES = [[2688500, 1165500], [2674000, 1185800], [2688200, 1169300], [2699500, 1220500], [2700000, 1203500], [2702600, 1210600]];
+const PLACES = REGION?.places ?? [[2688500, 1165500], [2674000, 1185800], [2688200, 1169300], [2699500, 1220500], [2700000, 1203500], [2702600, 1210600]];
 /** Höher oben ist ein Tal kein Talboden mehr (m ü. M.). */
 const VALLEY = 900;
 /** So weit vor dem Rand gleitet eine Stufe in die nächste gröbere über (Zellen). */
 const FADE = 24;
 /** Namen für die automatisch gefundenen Seen: ein Punkt darin */
-const LAKE_NAMES = { Hallwilersee: [2658757, 1237270], Baldeggersee: [2662290, 1227966], Sempachersee: [2654500, 1221500], Zugersee: [2679000, 1218000], Vierwaldstättersee: [2671000, 1208500], Ägerisee: [2690500, 1218500], Zürichsee: [2688000, 1236000], Sarnersee: [2658500, 1191500], Lauerzersee: [2688000, 1210000], Sihlsee: [2702500, 1221000], Lungerersee: [2654900, 1184300], Göscheneralpsee: [2681400, 1166700] };
+const LAKE_NAMES = REGION?.lakes ?? { Hallwilersee: [2658757, 1237270], Baldeggersee: [2662290, 1227966], Sempachersee: [2654500, 1221500], Zugersee: [2679000, 1218000], Vierwaldstättersee: [2671000, 1208500], Ägerisee: [2690500, 1218500], Zürichsee: [2688000, 1236000], Sarnersee: [2658500, 1191500], Lauerzersee: [2688000, 1210000], Sihlsee: [2702500, 1221000], Lungerersee: [2654900, 1184300], Göscheneralpsee: [2681400, 1166700] };
 /**
  * Enden der Pisten aus OpenStreetMap (WGS84), Länge wie publiziert. In welcher Richtung geflogen wird, bestimmt das
  * Gelände: dort, wo der Anflug freier ist, ausser bei `fixed`. `pad`: Heliport, Mitte des Landeplatzes.
  */
-const RUNWAYS = [
+const RUNWAYS = REGION?.runways ?? [
   { id: 'buttwil', name: 'Flugplatz Buttwil', a: [47.2679333, 8.3008729], b: [47.2617204, 8.304146], length: 675, width: 40, surface: 'grass', fixed: true },
   { id: 'beromuenster', name: 'Flugplatz Beromünster', a: [47.1921996, 8.2034129], b: [47.1877931, 8.2060656], length: 510, width: 30, surface: 'grass', fixed: true },
   { id: 'triengen', name: 'Flugplatz Triengen', a: [47.2278294, 8.0768804], b: [47.2245668, 8.0797739], width: 15, surface: 'asphalt' },
@@ -235,8 +245,11 @@ async function overpass(name, query) {
     if (got.remark || !got.elements.length) throw new Error(`Overpass: ${got.remark ?? 'keine Daten'}`);
     writeFileSync(file, text);
   }
-  /** pro Fläche ihre Linien in lokalen Metern; für «ungerade = innen» müssen die Ringe nicht zusammengesetzt werden */
-  return JSON.parse(readFileSync(file, 'utf8')).elements.map((el) => (el.type === 'way' ? [el.geometry] : el.members.filter((m) => m.type === 'way' && m.geometry).map((m) => m.geometry)).map((g) => g.filter(Boolean).map(({ lat, lon }) => local([lat, lon]))));
+  return outlines(JSON.parse(readFileSync(file, 'utf8')).elements);
+}
+/** pro Fläche ihre Linien in lokalen Metern; für «ungerade = innen» müssen die Ringe nicht zusammengesetzt werden */
+function outlines(elements) {
+  return elements.map((el) => (el.type === 'way' ? [el.geometry] : el.members.filter((m) => m.type === 'way' && m.geometry).map((m) => m.geometry)).map((g) => g.filter(Boolean).map(({ lat, lon }) => local([lat, lon]))));
 }
 /** Rasterpunkte in mindestens einer der Flächen, Zeile für Zeile; g: { e, n, cell, w, h } */
 function maskOf(areas, g) {
@@ -258,10 +271,29 @@ function maskOf(areas, g) {
   }
   return mask;
 }
-const cantons = await overpass('cantons.json', '[out:json][timeout:90];rel[boundary=administrative][admin_level=4]["ISO3166-2"~"^CH-(LU|SZ|UR|NW|OW|ZG)$"];out geom;');
-const rivers = await overpass('rivers.json', '[out:json][timeout:150][bbox:46.55,7.8,47.43,9.05];(wr[natural=water][water~"^(river|canal)$"];wr[waterway=riverbank];);out geom qt;');
+const swiss = REGION && swissOsm();
+const cantons = swiss ? outlines(swiss.cantons.filter((c) => REGION.cantons.includes(c.tags['ISO3166-2']))) : await overpass('cantons.json', '[out:json][timeout:90];rel[boundary=administrative][admin_level=4]["ISO3166-2"~"^CH-(LU|SZ|UR|NW|OW|ZG)$"];out geom;');
+const rivers = swiss ? outlines(swiss.rivers) : await overpass('rivers.json', '[out:json][timeout:150][bbox:46.55,7.8,47.43,9.05];(wr[natural=water][water~"^(river|canal)$"];wr[waterway=riverbank];);out geom qt;');
 
 // ------------------------------------------------------------ Raster aller Stufen
+
+/** Kacheln der Grundkarte: in einer Region gehören sie nicht zum Modul, und das Modul schliesst an ihre Höhen an */
+const basic = REGION && JSON.parse(readFileSync(join(BASIC, 'index.json'), 'utf8')).levels;
+const isBasic = (k, x, y) => {
+  const l = basic?.[k];
+  return !!l && x >= l.x0 && y >= l.y0 && x < l.x0 + l.nx && y < l.y0 + l.ny && !!l.files[(y - l.y0) * l.nx + x - l.x0];
+};
+/** setzt die Höhen der Grundkarte in das Raster einer Stufe ein */
+function takeBasic(k, g) {
+  for (let ty = 0; ty < g.ny; ty++) for (let tx = 0; tx < g.nx; tx++) {
+    if (!isBasic(k, tx + g.x0, ty + g.y0)) continue;
+    const l = basic[k], b = gunzipSync(readFileSync(join(BASIC, l.files[(ty + g.y0 - l.y0) * l.nx + tx + g.x0 - l.x0])));
+    for (let r = 0, i = 0; r < CELLS + 3; r++) for (let c = 0, left = 0; c < CELLS + 3; c++, i++) {
+      left = (left + b.readUInt16LE(i * 2)) & 0xffff;
+      if (r && c && r < CELLS + 2 && c < CELLS + 2) g.a[(ty * CELLS + r) * g.w + tx * CELLS + c] = left / 10;
+    }
+  }
+}
 
 mkdirSync(CACHE, { recursive: true });
 const sample = await openTiff();
@@ -281,7 +313,8 @@ for (const l of LEVELS) {
   const near = [...PLACES, ...RUNWAYS.map(({ a, b, pad }) => { const p = local(pad ?? a), q = local(pad ?? b); return [ORIGIN.e + (p.x + q.x) / 2, ORIGIN.n - (p.z + q.z) / 2]; })];
   fine.has = Array.from({ length: fine.nx * fine.ny }, (_, i) => {
     const tx = i % fine.nx, ty = Math.floor(i / fine.nx), x = tx + fine.x0, y = ty + fine.y0;
-    if (x >= CORE.x0 && x < CORE.x1 && y >= CORE.y0 && y < CORE.y1) return true;
+    if (isBasic(0, x, y)) return false;
+    if (!REGION && x >= CORE.x0 && x < CORE.x1 && y >= CORE.y0 && y < CORE.y1) return true;
     // höchstens 3 km neben einem Platz
     const e0 = RASTER.e + x * 2560, n0 = RASTER.n - y * 2560;
     if (near.some(([e, n]) => Math.hypot(Math.max(e0 - e, 0, e - e0 - 2560), Math.max(n - n0, 0, n0 - 2560 - n)) < 1800)) return true;
@@ -297,12 +330,24 @@ for (const l of LEVELS) {
   });
   mid.has = Array.from({ length: mid.nx * mid.ny }, (_, i) => {
     const tx = i % mid.nx, ty = Math.floor(i / mid.nx);
+    if (isBasic(1, tx + mid.x0, ty + mid.y0)) return false;
     for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) if (fine.has[(ty * 2 + j) * fine.nx + tx * 2 + k]) return true;
     let all = 0;
     for (let r = 0; r <= 32; r++) for (let c = 0; c <= 32; c++) all += inside[(ty * 32 + r) * (mid.nx * 32 + 1) + tx * 32 + c];
     return all > 60;
   });
-  for (const g of [fine, mid]) {
+  if (REGION) grids.slice(2).forEach((g, k) => {
+    // 40 m nur, wo die Kantone sind; die groben Stufen überall
+    const own = g.cell === 40 ? maskOf(cantons, { cell: 320, w: g.nx * 32 + 1, h: g.ny * 32 + 1, e: g.e + 40, n: g.n - 40 }) : null;
+    g.has = Array.from({ length: g.nx * g.ny }, (_, i) => {
+      const tx = i % g.nx, ty = Math.floor(i / g.nx);
+      if (isBasic(k + 2, tx + g.x0, ty + g.y0)) return false;
+      if (!own) return true;
+      for (let r = 0; r <= 32; r++) for (let c = 0; c <= 32; c++) if (own[(ty * 32 + r) * (g.nx * 32 + 1) + tx * 32 + c]) return true;
+      return false;
+    });
+  });
+  for (const g of REGION ? grids : [fine, mid]) {
     console.log(`${g.cell} m: ${g.has.filter(Boolean).length} Kacheln`);
     for (let y = 0; y < g.ny; y++) console.log(g.has.slice(y * g.nx, y * g.nx + g.nx).map((v) => (v ? '#' : '·')).join(''));
   }
@@ -313,6 +358,7 @@ const bilinear = (g, e, n) => {
   return (g.a[i] * (1 - u) + g.a[i + 1] * u) * (1 - v) + (g.a[i + g.w] * (1 - u) + g.a[i + g.w + 1] * u) * v;
 };
 // Am Rand ihres Gebiets und vor jeder Lücke gleitet eine Stufe in die nächste über, sonst gäbe es dort eine Kante.
+if (REGION) takeBasic(LEVELS.length - 1, grids.at(-1));
 for (let k = LEVELS.length - 2; k >= 0; k--) {
   const g = grids[k], next = grids[k + 1], there = (x, y) => x >= 0 && y >= 0 && x < g.nx && y < g.ny && (!g.has || g.has[y * g.nx + x]);
   for (let ty = -1; ty <= g.ny; ty++)
@@ -332,11 +378,12 @@ for (let k = LEVELS.length - 2; k >= 0; k--) {
     g.a[i] = bilinear(next, g.e + c * g.cell, g.n - r * g.cell) * (1 - f) + g.a[i] * f;
   }
   delete g.gap;
+  if (REGION) takeBasic(k, g);
 }
 
 // ------------------------------------------------------------ Seen: grosse, völlig ebene Flächen
 
-const far = grids.at(-1), LC = 40, lw = far.nx * CELLS * 4 + 3, lh = far.ny * CELLS * 4 + 3, le = RASTER.e - LC, ln = RASTER.n + LC;
+const far = grids.at(-1), LC = 40, lw = far.nx * CELLS * 4 + 3, lh = far.ny * CELLS * 4 + 3, le = RASTER.e + far.x0 * CELLS * far.cell - LC, ln = RASTER.n - far.y0 * CELLS * far.cell + LC;
 const lakeGrid = await sample(le, ln, LC, lw, lh), lakeId = new Uint16Array(lw * lh), lakes = [];
 const flat = (i) => Math.abs(lakeGrid[i] - lakeGrid[i + 1]) < 0.02 && Math.abs(lakeGrid[i] - lakeGrid[i + lw]) < 0.02;
 const seen = new Uint8Array(lw * lh);

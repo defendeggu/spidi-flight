@@ -14,6 +14,7 @@ const { server, api } = createApp({
   profiles: process.env.PROFILES !== 'off',
   trustProxy: (process.env.TRUST_PROXY ?? '').split(',').map((x) => x.trim()).filter(Boolean),
   update: updateOptions(process.env),
+  maps: { password: process.env.UPDATE_PASSWORD },
 });
 
 // Spidi Hub: here only, so the apps (which start createApp themselves) never get it

@@ -54,7 +54,7 @@ async function start() {
   Menu.setApplicationMenu(null);
   // the game needs no camera, microphone, location or notifications
   session.defaultSession.setPermissionRequestHandler((_page, permission, answer) => answer(permission === 'fullscreen'));
-  const { server, api } = createApp({ staticDir, dataDir: join(app.getPath('userData'), 'data') });
+  const { server, api } = createApp({ staticDir, dataDir: join(app.getPath('userData'), 'data'), maps: { local: true, get: (url, init) => net.fetch(url, init) } });
   // pending changes must not get lost when the app closes
   app.on('before-quit', () => api.flushSync());
   const port = await listen(server, DEFAULT_PORT);

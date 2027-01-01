@@ -288,7 +288,7 @@ scripts/import-terrain.mjs
 - An den Rändern der Zonen und an jeder Lücke gleitet das feine Gelände über 24 Zellen in das gröbere, damit keine Stufe entsteht.
 - Seen erkennt das Skript selbst an ebenen Flächen in den Höhendaten.
 - Der Prozess ist wiederholbar: gleiche Eingabe, gleiche Dateien.
-- Das Spiel lädt zur Laufzeit **nichts aus dem Internet**, nur vom eigenen Server. Ausnahme seit 1.10.0: Der Update-Knopf fragt auf Druck bei GitHub nach.
+- Das Spiel lädt zur Laufzeit **nichts aus dem Internet**, nur vom eigenen Server. Zwei Ausnahmen, beide nur auf Knopfdruck: Der Update-Knopf fragt bei GitHub nach (seit 1.10.0), und das Menü «Karten» lädt Kartenmodule von dort (seit 1.15.0, siehe M12).
 - Die GeoTIFFs sind cloud-optimiert und LZW-komprimiert, die Gesamtdatei von swissALTIRegio ist 10 GB gross. Das Skript lädt deshalb nur die nötigen Ausschnitte (HTTP-Range) und legt sie in `data-src/` ab. Es muss nichts von Hand heruntergeladen werden.
 
 **Koordinaten**: Lokales System in Metern wie in Spidi Ski, x = Ost, z = Süd, y = m ü. M. Ursprung in der Mitte des Kerns. Die Erdkrümmung wird vernachlässigt.
@@ -538,7 +538,7 @@ Jeder Meilenstein ist ein eigener Pull Request mit Tests und Eintrag im `CHANGEL
 | M9 | 1.3.0 | Innerschweiz: sechs Kantone mit allen Flugplätzen |
 | M10 | 1.4.0 | Grosse Flotte: Jets, A400M, PC-21, Air Race in Emmen, Fallschirmspringer |
 | M11 | 1.13.0 | Echte Gebäude aus swissBUILDINGS3D, echte Modelle für Luzerner Altstadt, Emmen/Emmenbrücke und Hochdorf |
-| M12 | geplant 1.14.0 | Ganze Schweiz: Kartenmodule zum Nachladen, Standard bleibt die heutige Karte |
+| M12 | Etappe 1: 1.15.0 | Ganze Schweiz: Kartenmodule zum Nachladen, Standard bleibt die heutige Karte |
 
 ### M0 – Gerüst und Geländeprobe (0.1.0)
 Struktur aus Spidi Ski kopiert und umbenannt. Netzwerk, Rangliste, Profile und Apps kommen erst in M5/M6 dazu. `import-terrain.mjs` für ein Gebiet von 15 × 15 km (LV95 E 2657,0–2672,4, N 1225,9–1241,2). Darin liegen Buttwil, Beromünster, der Hallwilersee und fast der ganze Baldeggersee. Einfache Ansicht mit freier Kamera.
@@ -665,7 +665,7 @@ Grundlage ist **swissBUILDINGS3D 3.0** von swisstopo: Gebäude mit echten Dachfo
 
 **Ergebnis**: 220 650 Häuser und 373 Kirchtürme von swisstopo, dazu 6631 Häuser aus OpenStreetMap, die swisstopo fehlen. Echte Modelle für rund 8600 Gebäude mit 575 000 Dreiecken. Landnutzung und Häuser zusammen 13,5 MB statt 9,2 MB, davon 4 MB für die Modelle. Firsthöhen in Hochdorf: 96 % von 1398 geneigten Dächern höchstens 14 cm neben dem Wert in den Rohdaten. Gezeichnete Dreiecke bei Grafik «Mittel»: über Luzern 263 000 statt 199 000, über Emmen 202 000 statt 176 000, auf dem Land gleich viele. Messflug über Hochdorf, Emmen und Luzern: 58,0 Bilder/s (Abschnitt 9). Offen: Vergleich mit dem 3D-Viewer.
 
-### M12 – Ganze Schweiz als Kartenmodule (geplant, 1.14.0)
+### M12 – Ganze Schweiz als Kartenmodule (Etappe 1: 1.15.0)
 Die **heutige Karte bleibt der Standard** und ist immer dabei. Weitere Regionen lädt man bei Bedarf nach.
 - **Module** (Vorschlag): Bern und Mittelland, Nordwestschweiz, Zürich und Ostschweiz, Graubünden, Tessin, Wallis, Westschweiz. Ein Modul enthält Gelände, Landnutzung, Strassen, Häuser wie in M11, Namen und Flugplätze. Echte Gebäudemodelle gibt es dort vorerst nicht.
 - **Menü «Karten»**: zeigt Regionen mit Grösse und Stand, mit Laden, Aktualisieren und Löschen. Ohne Modul fliegt man dort wie heute über das grobe Gelände.
@@ -677,9 +677,25 @@ Die **heutige Karte bleibt der Standard** und ist immer dabei. Weitere Regionen 
 - **Umfang** (geschätzt): heute 5600 km² mit 20-m-Gelände und 57 MB, die ganze Schweiz hat 41 000 km² und dürfte 350 bis 450 MB brauchen.
 
 **Etappen**, je ein Pull Request: 1. Modulsystem mit **einer** Region als Probe, 2. alle übrigen Regionen mit ihren Flugplätzen, 3. Feinschliff nach dem Probefliegen.
+
+**Stand Etappe 1** (Region «Bern und Mittelland», Kantone Bern und Solothurn):
+- Ein Modul hat denselben Aufbau wie die Grundkarte: dieselben Stufen, derselbe Rasterursprung. Beim Start setzt `joinMaps` (`shared/src/terrain/maps.ts`) beides zu einem Index zusammen. Wo beide eine Kachel haben, gilt die der Grundkarte, sie bleibt Byte für Byte gleich.
+- An jeder Grenze gleitet das feine Gelände in die nächstgröbere Stufe, auf beiden Seiten gleich. Deshalb gibt es keine Stufe, und die Module brauchen einander nicht zu kennen.
+- `field.basic` schaltet auf die Grundkarte allein. Das gilt für Aufgaben, Ranglisten und **vorerst auch für alle Netzwerkflüge**. Gemeinsame Flüge über Regionen, die alle haben, kommen mit Etappe 2.
+- Ein Modul ist eine einzige Datei mit eigenem, einfachem Aufbau (`scripts/spidimap.mjs`). Grösse und SHA-256 stehen in `client/public/maps.json` und sind damit Teil des Spiels. Entpackt wird in einen Nebenordner, erst am Schluss wird umbenannt.
+- Docker und Windows: `server/src/maps.ts`. Bei Docker braucht es das Passwort des Update-Knopfs, in der Windows-App geht es nur am Rechner selbst. Android: `Maps.java` mit denselben Regeln. Die App beantwortet `/api/maps` selbst, das Menü ist überall dasselbe.
+- **Gemessen**: 863 Kacheln (458 davon mit 10 m), 384 071 Häuser, 690 Gemeinden, 376 Berge und elf Flugplätze (Bern-Belp, Grenchen, Langenthal, Thun, Biel-Kappelen, Courtelary, Olten, Reichenbach, Zweisimmen, Saanen, Meiringen) ergeben 70 MB. Das ist etwas mehr als die Grundkarte.
+- **Geprüft** (`shared/src/sim/regions.test.ts`, läuft nur auf dem Rechner mit den Daten): Jedes Flugzeug, für das die Piste reicht, startet bei «Einfach» auf jedem der elf Plätze und landet dort mit der Landehilfe. An keiner Kachelgrenze ist die Stufe grösser als 0,5 m.
+- Die Dateien liegen beim Release `karten` auf GitHub. Es darf nie als «latest» gelten, sonst findet der Update-Knopf keine neue Version mehr.
+
 **Abnahme**: Ohne Module verhält sich das Spiel wie vorher, und die Apps werden nicht grösser. Ein Modul lässt sich auf Docker, Windows und Android laden, benutzen und löschen, ein abgebrochener Download hinterlässt nichts Halbes. Ein Flug quer durch die Schweiz zeigt nie fehlendes Gelände. Der Bot startet und landet auf allen Plätzen.
 
 ### Ausbau (später)
+**Ideen von Adrian (1.1.2027)**, noch ohne Meilenstein:
+- **Heliport Haltikon** (SZ) als weiterer Platz. Er gehört zur Grundkarte und ändert dort Kacheln, also mit der nächsten Erneuerung von `PHYSICS` zusammenlegen.
+- **Neue Flugzeuge und Helikopter**: Super Puma im Farbschema von Heliswiss International, Antonov An-2 mit Fallschirmspringern, PC-12, PC-24 und EC-635 der Schweizer Luftwaffe. Die Liste der Ausnahmen in `CLAUDE.md` (Marken, Vorbilder) wird dabei erweitert.
+- **Aufgabe Formationsflug**: mit dem F-5E Tiger in der Patrouille Suisse mitfliegen und die Position halten.
+
 FPV-Drohne mit Hindernisparcours, vier Spieler, Nachtflug, Flugtag mit Formationen, zweite Welt in den Alpen, Fantasiewelt im Stil von Spidi Run.
 
 **Performance (vertagt am 27.12.2026)**: Version 1.4.0 schafft auf dem Laptop im Seetal 48 Bilder/s statt 56 wie 1.1.0, Ziel sind 60 ohne Bild über 50 ms.
@@ -734,7 +750,7 @@ Spidi Race, Spidi Run und Spidi Ski (github.com/defendeggu/). Konzept: docs/KONZ
 - Koordinaten: x = Ost, z = Süd, y = m ü. M., Ursprung siehe terrain/index.json.
 - Bei Änderungen an Physik oder Gelände: Referenz-Hash bewusst erneuern und PHYSICS erhöhen.
 - Splitscreen: ein Renderer, Scissor-Viewports. Keine zweite WebGL-Instanz.
-- Zur Laufzeit nichts aus dem Internet laden (Ausnahme: Update-Knopf). Rohdaten (data-src/) nicht committen.
+- Zur Laufzeit nichts aus dem Internet laden (Ausnahmen: Update-Knopf und Kartenmodule). Rohdaten (data-src/) nicht committen.
 - Keine neuen Laufzeit-Abhängigkeiten ohne Rückfrage.
 - Nur eigene oder CC0-Assets. Keine Marken, Kennzeichen oder echten Personen (Ausnahmen: Piper L-4 HB-ODH, PC-6 «Felix»).
 - Quellen in CREDITS.md und im Spiel: swisstopo und OpenStreetMap.

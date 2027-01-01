@@ -2,7 +2,8 @@
  * Erzeugt Landnutzung und Strassen aus OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL 1.0) und die Häuser aus
  * swissBUILDINGS3D 3.0 (© swisstopo). Wozu ein Haus dient, steht in OpenStreetMap; was swisstopo nicht kennt, kommt von dort.
  *
- *   node scripts/import-landuse.mjs      (nach import-terrain.mjs und import-buildings.mjs)
+ *   node scripts/import-landuse.mjs            (nach import-terrain.mjs und import-buildings.mjs)
+ *   node scripts/import-landuse.mjs <region>   Kartenmodul, nach data-src/maps/<region>/landuse/
  *
  * Die Rohdaten kommen einmalig als Auszug von Geofabrik und bleiben in data-src/osm/ liegen. Gleiche Eingabe ergibt
  * gleiche Dateien. Pro Geländekachel der Stufen 10, 20 und 40 m eine Datei (gzip):
@@ -18,14 +19,18 @@ import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { ROOF } from './building-shape.mjs';
+import { tileList } from './building-tiles.mjs';
 import { readOsm } from './osm-pbf.mjs';
+import { regionFromArgs } from './regions.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'data-src/osm');
-const TARGET = join(ROOT, 'client/public/landuse');
+const REGION = regionFromArgs();
+const TERRAIN = REGION ? join(ROOT, 'data-src/maps', REGION.id, 'terrain') : join(ROOT, 'client/public/terrain');
+const TARGET = REGION ? join(ROOT, 'data-src/maps', REGION.id, 'landuse') : join(ROOT, 'client/public/landuse');
 /** erst am Schluss an den richtigen Ort: das Spiel und die Tests sehen nie einen halben Satz */
-const OUT = join(CACHE, 'landuse-neu');
-const terrain = JSON.parse(readFileSync(join(ROOT, 'client/public/terrain/index.json'), 'utf8'));
+const OUT = join(CACHE, `landuse-neu${REGION ? `-${REGION.id}` : ''}`);
+const terrain = JSON.parse(readFileSync(join(TERRAIN, 'index.json'), 'utf8'));
 const { origin: ORIGIN, raster: RASTER, cells: CELLS } = terrain;
 const N = CELLS + 3;
 
@@ -37,7 +42,7 @@ const ROADS = { motorway: 13, trunk: 12, primary: 10, secondary: 9, tertiary: 8,
 /** Auszug der Schweiz von Geofabrik; ein anderer Stand ergibt andere Dateien */
 const EXTRACT = 'switzerland-261226.osm.pbf';
 /** Gebiet der Stufe 40 m (Süd, West, Nord, Ost) */
-const BOX = [46.45, 7.8, 47.42, 9.09];
+const BOX = REGION?.box ?? [46.45, 7.8, 47.42, 9.09];
 const COVER = new Set(['forest', 'residential', 'industrial', 'commercial', 'retail', 'farmland', 'orchard', 'vineyard', 'railway', 'quarry']);
 
 if (!existsSync(join(CACHE, EXTRACT))) {
@@ -181,7 +186,7 @@ function ground(x, z) {
   const fx = (x - tileX) / size, fz = (z - tileZ) / size, tx = Math.floor(fx), tz = Math.floor(fz), k = tz * core.nx + tx;
   if (tx < 0 || tz < 0 || tx >= core.nx || tz >= core.ny || !core.files[k]) return null;
   if (!heights.has(k)) {
-    const b = gunzipSync(readFileSync(join(ROOT, 'client/public/terrain', core.files[k]))), h = new Uint16Array(N * N);
+    const b = gunzipSync(readFileSync(join(TERRAIN, core.files[k]))), h = new Uint16Array(N * N);
     for (let r = 0, j = 0; r < N; r++) for (let c = 0, left = 0; c < N; c++, j++) h[j] = left = (left + b.readUInt16LE(j * 2)) & 0xffff;
     heights.set(k, h);
   }
@@ -231,7 +236,7 @@ function collect(clsAt) {
   }
   const osmAt = (x, z) => squares.get(square(x, z))?.find((o) => inside(o.pts, x, z));
   const boxes = new Map();
-  for (const name of Object.keys(JSON.parse(readFileSync(join(ROOT, 'scripts/buildings-tiles.json'), 'utf8')))) {
+  for (const name of Object.keys(JSON.parse(readFileSync(tileList(REGION), 'utf8')))) {
     const { houses: rows, real } = JSON.parse(gunzipSync(readFileSync(join(SHAPES, `${name}.json.gz`))));
     const models = new Map(real.map((m) => [m.house, m]));
     for (const [row, [x, z, long, wide, angle, roof, eaves, ridge, area, art, tower]] of rows.entries()) {

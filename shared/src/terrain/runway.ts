@@ -15,6 +15,8 @@ export interface RunwaySpec {
   surface: 'grass' | 'asphalt' | 'pad';
   /** heights along it: a + b·t + c·t², t = −1..1 from one end to the other (fitted by import-terrain.mjs) */
   profile: [number, number, number];
+  /** map module it belongs to; none: basic map */
+  map?: string;
 }
 
 /** Around a runway (a helipad): level across for `SHOULDER` m, then blended into the terrain over `BLEND` m */

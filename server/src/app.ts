@@ -8,6 +8,7 @@ import { WebSocketServer } from 'ws';
 import { createApi } from './api';
 import { clientIp, Hub, LIMITS, sameOrigin } from './hub';
 import type { UpdateOptions } from './kit/updateServer';
+import { MapStore, type MapOptions } from './maps';
 import { fromLan } from './lan';
 import { ServerTerrain } from './terrain';
 
@@ -48,23 +49,27 @@ export interface AppOptions {
   trustProxy?: string[];
   /** update from the credits (Docker only) */
   update?: UpdateOptions;
+  /** who may load map modules */
+  maps?: MapOptions;
 }
 
 /** HTTP server (static client, health check, API) with the network races, not yet listening. Taken from Spidi Ski. */
-export function createApp({ staticDir, dataDir, profiles = true, trustProxy = [], update }: AppOptions) {
-  const terrain = ServerTerrain.open(staticDir), api = createApi({ dataDir, profiles, ip: (req) => clientIp(req, trustProxy), terrain, update });
+export function createApp({ staticDir, dataDir, profiles = true, trustProxy = [], update, maps }: AppOptions) {
+  const store = new MapStore(staticDir, dataDir, maps);
+  const terrain = ServerTerrain.open(staticDir), api = createApi({ maps: store, dataDir, profiles, ip: (req) => clientIp(req, trustProxy), terrain, update });
 
   function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
-    let file = normalize(join(staticDir, pathname));
+    const module = store.file(pathname);
+    let file = module ?? normalize(join(staticDir, pathname));
     // the resolved file must stay inside the static folder (no sibling folders with the same prefix)
-    const rel = relative(staticDir, file);
+    const rel = module ? '' : relative(staticDir, file);
     if (rel.startsWith('..') || isAbsolute(rel)) {
       res.writeHead(403, SECURITY_HEADERS).end();
       return;
     }
     if (!existsSync(file) || statSync(file).isDirectory()) {
       // a missing build file is a real 404: an old tab after an update must not get HTML as JavaScript
-      if (/^\/(?:(?:assets|terrain|landuse)\/|names\.json$)/.test(pathname)) {
+      if (/^\/(?:(?:assets|terrain|landuse|maps)\/|names\.json$)/.test(pathname)) {
         res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('Nicht gefunden');
         return;
       }

@@ -11,6 +11,8 @@ export interface LevelIndex {
   ny: number;
   /** files row by row, empty where this level has no tile: a coarser one takes over */
   files: string[];
+  /** tiles that come from a map module (joinMaps) */
+  extra?: boolean[];
 }
 
 /** Terrain as written by scripts/import-terrain.mjs (concept 5.3). */
@@ -24,6 +26,8 @@ export interface TerrainIndex {
   cells: number;
   lakes: Lake[];
   runways: RunwaySpec[];
+  /** where map modules allow to fly, besides the basic map */
+  areas?: { x0: number; z0: number; x1: number; z1: number }[];
   /** finest level first */
   levels: LevelIndex[];
 }

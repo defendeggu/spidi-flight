@@ -6,8 +6,9 @@
  *   node android/build.mjs --test   release/Spidi-Flight-<version>-test.apk: throwaway key, DevTools allowed
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { packMap } from '../scripts/spidimap.mjs';
 
 const MIN_SDK = 24, TARGET_SDK = 35;
 const KEY_ALIAS = 'spidi-flight';
@@ -40,6 +41,13 @@ rmSync(build, { recursive: true, force: true });
 for (const d of ['assets', 'gen', 'classes', 'dex']) mkdirSync(join(build, d), { recursive: true });
 mkdirSync(release, { recursive: true });
 cpSync(game, join(build, 'assets/game'), { recursive: true });
+if (test) {
+  // an empty map module, served by smoke.mjs to the emulator: it has to survive the whole way
+  const { pack, sha256 } = packMap([['module.json', Buffer.from('{"id":"probe","name":"Probe","terrain":{"levels":[],"raster":{}},"land":{"levels":[]}}')], ['terrain/10/-1_0.00000000.bin', Buffer.alloc(3_000_000, 7)]]);
+  writeFileSync(join(release, 'probe.spidimap'), pack);
+  const entry = (id, sum) => ({ id, name: id, url: 'http://10.0.2.2:8094/probe.spidimap', size: pack.length, sha256: sum });
+  writeFileSync(join(build, 'assets/game/maps.json'), JSON.stringify([entry('probe', sha256), entry('falsch', 'a'.repeat(64))]));
+}
 
 // resources, manifest and game
 run(tool('aapt2'), ['compile', '--dir', join(here, 'res'), '-o', join(build, 'res.zip')]);

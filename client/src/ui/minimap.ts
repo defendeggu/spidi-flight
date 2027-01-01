@@ -32,6 +32,8 @@ export class MiniMap {
     for (let j = 0, i = 0; j < h; j++)
       for (let k = 0; k < w; k++, i += 4) {
         const x = b.x0 + (k + 0.5) * POINT, z = b.z0 + (j + 0.5) * POINT;
+        // no map there
+        if (field.edge(x, z) < 0) continue;
         if (field.isWater(x, z)) {
           img.data.set([58, 140, 200, 255], i);
           continue;

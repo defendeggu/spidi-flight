@@ -1,7 +1,9 @@
 /**
  * Erzeugt die Beschriftung des Geografie-Modus aus OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL 1.0).
  *
- *   node scripts/import-names.mjs      (nach import-landuse.mjs, das den Auszug lädt)
+ *   node scripts/import-names.mjs [region]   (nach import-landuse.mjs, das den Auszug lädt)
+ *
+ * Mit Region entsteht data-src/maps/<region>/names.json mit dem, was die Grundkarte noch nicht anschreibt.
  *
  * client/public/names.json, alle Lagen in lokalen Metern (x = Ost, z = Süd), Höhen in m ü. M.:
  *   towns   [Name, x, z, Boden, Einwohner]            Gemeinden, am Ort des Dorfkerns
@@ -13,17 +15,19 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { readOsm } from './osm-pbf.mjs';
+import { regionFromArgs } from './regions.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const TERRAIN = join(ROOT, 'client/public/terrain');
-const terrain = JSON.parse(readFileSync(join(TERRAIN, 'index.json'), 'utf8'));
-const { origin: ORIGIN, raster: RASTER, cells: CELLS, levels: LEVELS } = terrain;
+const REGION = regionFromArgs(), BASIC = join(ROOT, 'client/public'), OUT = REGION ? join(ROOT, 'data-src/maps', REGION.id) : BASIC;
+/** Gelände: die Grundkarte, darunter das der Region. Wie im Spiel gilt zuerst die Grundkarte */
+const MAPS = [...new Set([BASIC, OUT])].map((dir) => ({ dir: join(dir, 'terrain'), ...JSON.parse(readFileSync(join(dir, 'terrain/index.json'), 'utf8')) }));
+const { origin: ORIGIN, raster: RASTER, cells: CELLS, levels: LEVELS } = MAPS[0];
 const N = CELLS + 3;
 const EXTRACT = join(ROOT, 'data-src/osm/switzerland-261226.osm.pbf');
 /** gefilterter Auszug: das Lesen des ganzen dauert über eine Minute. Nach Änderungen am Filter löschen */
-const CACHE = join(ROOT, 'data-src/osm/names-261226.json');
+const CACHE = join(ROOT, `data-src/osm/names-${REGION ? `${REGION.id}-` : ''}261226.json`);
 /** alles, worüber man fliegen kann (Süd, West, Nord, Ost) */
-const BOX = [46.36, 7.7, 47.5, 9.35];
+const BOX = REGION?.box ?? [46.36, 7.7, 47.5, 9.35];
 /** kleinste Schartenhöhe eines Berges (m); mit eigenem Wikipedia-Artikel genügt weniger */
 const PROMINENCE = 90, KNOWN = 25;
 /** kleinster See (m²), kürzester Bach (m) */
@@ -49,7 +53,10 @@ function local({ lat, lon }) {
 }
 const far = LEVELS.at(-1), EDGE = 20000, SIZE = far.cell * CELLS;
 const bounds = { x0: RASTER.x + far.x0 * SIZE + EDGE, z0: RASTER.z + far.y0 * SIZE + EDGE, x1: RASTER.x + (far.x0 + far.nx) * SIZE - EDGE, z1: RASTER.z + (far.y0 + far.ny) * SIZE - EDGE };
-const inside = ([x, z]) => x > bounds.x0 && x < bounds.x1 && z > bounds.z0 && z < bounds.z1;
+const within = (b) => ([x, z]) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1;
+const known = within(bounds), area = REGION && within({ x0: REGION.area[0] - ORIGIN.e, x1: REGION.area[1] - ORIGIN.e, z0: ORIGIN.n - REGION.area[3], z1: ORIGIN.n - REGION.area[2] });
+/** was angeschrieben wird: das Fluggebiet; bei einer Region ohne das der Grundkarte */
+const inside = area ? (p) => area(p) && !known(p) : known;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** Feste Reihenfolge, unabhängig von der Sprache des Rechners */
 const byName = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]);
@@ -57,21 +64,28 @@ const byName = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]);
 // ------------------------------------------------------------ Gelände
 
 const tiles = new Map();
-function tile(k, i) {
-  const key = `${k}:${i}`;
-  if (!tiles.has(key)) {
-    const b = gunzipSync(readFileSync(join(TERRAIN, LEVELS[k].files[i]))), h = new Uint16Array(N * N);
+/** Höhen der Kachel (x, y im Raster der Stufe) oder null */
+function tile(k, x, y) {
+  const key = `${k}:${x}:${y}`;
+  if (tiles.has(key)) return tiles.get(key);
+  let h = null;
+  for (const { dir, levels } of MAPS) {
+    const l = levels[k], tx = x - l.x0, ty = y - l.y0, file = tx >= 0 && ty >= 0 && tx < l.nx && ty < l.ny && l.files[ty * l.nx + tx];
+    if (!file) continue;
+    const b = gunzipSync(readFileSync(join(dir, file)));
+    h = new Uint16Array(N * N);
     for (let r = 0, j = 0; r < N; r++) for (let c = 0, left = 0; c < N; c++, j++) h[j] = left = (left + b.readUInt16LE(j * 2)) & 0xffff;
-    tiles.set(key, h);
+    break;
   }
-  return tiles.get(key);
+  tiles.set(key, h);
+  return h;
 }
 /** Boden aus der feinsten Kachel, wie HeightField.groundAt */
 function ground(x, z) {
   for (let k = 0; k < LEVELS.length; k++) {
-    const l = LEVELS[k], s = l.cell * CELLS, fx = (x - RASTER.x) / s - l.x0, fz = (z - RASTER.z) / s - l.y0, tx = Math.floor(fx), tz = Math.floor(fz);
-    if (tx < 0 || tz < 0 || tx >= l.nx || tz >= l.ny || !l.files[tz * l.nx + tx]) continue;
-    const a = tile(k, tz * l.nx + tx), u0 = (fx - tx) * CELLS + 1, v0 = (fz - tz) * CELLS + 1, c = Math.floor(u0), r = Math.floor(v0), u = u0 - c, v = v0 - r, i = r * N + c;
+    const s = LEVELS[k].cell * CELLS, fx = (x - RASTER.x) / s, fz = (z - RASTER.z) / s, tx = Math.floor(fx), tz = Math.floor(fz), a = tile(k, tx, tz);
+    if (!a) continue;
+    const u0 = (fx - tx) * CELLS + 1, v0 = (fz - tz) * CELLS + 1, c = Math.floor(u0), r = Math.floor(v0), u = u0 - c, v = v0 - r, i = r * N + c;
     return ((a[i] * (1 - u) + a[i + 1] * u) * (1 - v) + (a[i + N] * (1 - u) + a[i + N + 1] * u) * v) / 10;
   }
   return 400;
@@ -109,11 +123,12 @@ towns.sort(byName);
 // ------------------------------------------------------------ Berge
 
 /** Schartenhöhe: das Gelände vom höchsten Punkt an fluten; wo zwei Inseln sich berühren, endet die niedrigere. */
-const L = LEVELS.findIndex((l) => l.cell === 80), M = LEVELS[L], W = M.nx * CELLS, H = M.ny * CELLS, relief = new Uint16Array(W * H);
-M.files.forEach((_, i) => {
-  const a = tile(L, i), tx = i % M.nx, tz = Math.floor(i / M.nx);
-  for (let r = 0; r < CELLS; r++) for (let c = 0; c < CELLS; c++) relief[(tz * CELLS + r) * W + tx * CELLS + c] = a[(r + 1) * N + c + 1];
-});
+const L = LEVELS.findIndex((l) => l.cell === 80), parts = MAPS.map((m) => m.levels[L]), X0 = Math.min(...parts.map((l) => l.x0)), Y0 = Math.min(...parts.map((l) => l.y0));
+const M = { cell: 80, x0: X0, y0: Y0, nx: Math.max(...parts.map((l) => l.x0 + l.nx)) - X0, ny: Math.max(...parts.map((l) => l.y0 + l.ny)) - Y0 }, W = M.nx * CELLS, H = M.ny * CELLS, relief = new Uint16Array(W * H);
+for (let i = 0; i < M.nx * M.ny; i++) {
+  const tx = i % M.nx, tz = Math.floor(i / M.nx), a = tile(L, tx + M.x0, tz + M.y0);
+  if (a) for (let r = 0; r < CELLS; r++) for (let c = 0; c < CELLS; c++) relief[(tz * CELLS + r) * W + tx * CELLS + c] = a[(r + 1) * N + c + 1];
+}
 const count = new Uint32Array(65537);
 for (const h of relief) count[65535 - h + 1]++;
 for (let i = 1; i < count.length; i++) count[i] += count[i - 1];
@@ -284,8 +299,12 @@ function spread({ w0 }, d, from, cost) {
   }
   return { sum, prev };
 }
+/** Seen, die die Grundkarte schon anschreibt: [Name, x, z] */
+const written = REGION ? JSON.parse(readFileSync(join(BASIC, 'names.json'), 'utf8')).waters.filter((w) => !w[1]).map((w) => [w[0], w[3][0], w[3][1]]) : [];
 for (const lake of lakes) {
-  const { name, at, step } = lake, d = shore(lake);
+  const { name, at, step } = lake, mid = [(lake.x0 + lake.x1) / 2, (lake.z0 + lake.z1) / 2];
+  if (area && (!area(mid) || written.some(([n, x, z]) => n === name && dist([x, z], mid) < 20000))) continue;
+  const d = shore(lake);
   let deep = 0;
   d.forEach((v, i) => v > d[deep] && (deep = i));
   // Mittellinie zwischen den zwei Enden, die übers Wasser am weitesten auseinander liegen
@@ -381,5 +400,5 @@ for (const [name, ways] of byRiver) {
 waters.sort((a, b) => byName([a[0], a[3][0]], [b[0], b[3][0]]) || a[3][1] - b[3][1]);
 
 const rows = (list) => `[\n${list.map((r) => JSON.stringify(r)).join(',\n')}\n]`, text = `{"source":"© OpenStreetMap-Mitwirkende, ODbL 1.0","towns":${rows(towns)},"peaks":${rows(peaks)},"waters":${rows(waters)}}\n`;
-writeFileSync(join(ROOT, 'client/public/names.json'), text);
+writeFileSync(join(OUT, 'names.json'), text);
 console.log(`${towns.length} Gemeinden, ${peaks.length} Berge, ${lakes.length} Seen, ${waters.length} Schriftzüge am Boden, ${(text.length / 1e6).toFixed(2)} MB`);
