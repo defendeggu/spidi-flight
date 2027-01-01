@@ -78,7 +78,7 @@ export class TerrainView {
   update(camera: THREE.Camera, forward: THREE.Vector3, view = 0) {
     const { field } = this.terrain, first = this.views[0];
     if (!this.views[view]) {
-      this.views[view] = { trees: new Trees(field, first?.trees), houses: new Houses(field, first?.houses) };
+      this.views[view] = { trees: new Trees(field, first?.trees), houses: new Houses(field, this.terrain.real, first?.houses) };
       this.group.add(this.views[view].trees.group, this.views[view].houses.group);
     }
     this.views.forEach((v, i) => (v.trees.group.visible = v.houses.group.visible = i === view));
