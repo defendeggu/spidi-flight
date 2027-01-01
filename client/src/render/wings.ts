@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { lowGraphics } from '../renderer';
-import { between, both, endCap, hingeAt, planform, ribAt, wing, type Cut, type Rib, type Row } from './loft';
+import { between, both, endCap, hingeAt, planform, ribAt, wing, type Cut, type Rib, type Row } from '../kit/loft';
 import { Brush, canvas, keep, lacquer, type Kit, type Pt, type Swap } from './skin';
 
 /** Wings and tails with moving surfaces, the same for light aircraft and jets. */

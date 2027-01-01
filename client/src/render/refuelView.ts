@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ATLAS, podPlace, tankerQuat, type AircraftSpec, type Controls, type RefuelRun, type Vec3 } from '@spidi-flight/shared';
 import { createModel } from './model';
-import { rod } from './loft';
+import { rod } from '../kit/loft';
 import { colored, joined } from './skin';
 
 /** pieces of the hose */

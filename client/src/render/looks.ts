@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { S, fuselage, planform, rod, smoothStations, turnedBody, wing, type Rib, type Station } from './loft';
-import { person, type Finish, type Kit, type Pt, type Shell, type Swap } from './skin';
+import { S, fuselage, planform, rod, smoothStations, turnedBody, type Station } from '../kit/loft';
+import { M, blade, person, type Finish, type Kit, type Pt, type Shell, type Swap } from './skin';
 import type { FinShape, StabShape, WingShape } from './wings';
 
 /**
@@ -44,12 +44,6 @@ function pant(k: Kit, x: number, ground: number, z: number, r: number, color: st
   const st = smoothStations([S(-r * 1.55, r * 0.16, r * 0.26, -r * 0.12), S(-r * 0.9, r * 0.44, r * 0.82, -r * 0.42), S(0, r * 0.52, r * 1.08, -r * 0.5), S(r * 1.2, r * 0.36, r * 0.8, -r * 0.3), S(r * long, r * 0.05, r * 0.3, r * 0.12)], 4);
   k.put(fuselage(st, [r * 0.12, 0.01], 20).translate(x, ground + r, z), color);
 }
-/** Small wing-like part that stands or lies fixed. */
-export function blade(k: Kit, ribs: Rib[], color: string, turn?: THREE.Matrix4, finish: Finish = 'gloss', to?: THREE.Object3D) {
-  const w = wing(ribs, 0, 1, 0);
-  for (const g of [w.upper, w.lower]) k.put(turn ? g.applyMatrix4(turn) : g, color, finish, to);
-}
-export const M = (x: number, y: number, z: number, rz = 0) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationZ(rz));
 /** Pod: small streamlined body. */
 export const pod = (st: Station[], round: Pt = [0.03, 0.02]) => fuselage(smoothStations(st, 3), round, 18);
 export const aerial = (k: Kit, z: number, y: number, h: number, color = '#e9ebec', c = 0.14) => blade(k, planform([[0, 0, c], [h, c * 0.6, c * 1.05]], { thick: 0.12 }), color, M(0, y, z, Math.PI / 2));
