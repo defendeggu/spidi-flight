@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BADGES, badgesOf, emptyLog, LIVERIES, mergeLogs, parseProfile } from './profile';
+import { BADGES, badgesOf, emptyLog, hubFacts, LIVERIES, mergeLogs, parseProfile } from './profile';
 
 const id = 'abcdef0123456789';
 describe('profiles', () => {
@@ -24,4 +24,9 @@ describe('profiles', () => {
     const a = { ...emptyLog(), seconds: 100, places: ['buttwil'], stars: { 'lake:easy': 1 } }, b = { ...emptyLog(), landings: 3, outside: 2, places: ['beromuenster'], stars: { 'lake:easy': 2, 'ridge:easy': 1 } };
     expect(mergeLogs(a, b)).toEqual({ seconds: 100, landings: 3, outside: 2, places: ['buttwil', 'beromuenster'], stars: { 'lake:easy': 2, 'ridge:easy': 1 }, points: 0, races: 0 });
   });
+});
+
+it('reports whole figures to the Spidi Hub, counting tasks once', () => {
+  const log = { ...emptyLog(), seconds: 12.7, landings: 3, places: ['buttwil', 'emmen'], stars: { 'rescue-hike:easy': 1, 'rescue-hike:pilot': 2, 'crosswind:pilot': 1 } };
+  expect(hubFacts(log)).toEqual({ landings: 3, places: 2, races: 0, seconds: 12, badges: 3, rescues: 1, tours: 0, crosswind: 1 });
 });

@@ -1,15 +1,29 @@
 import { networkInterfaces } from 'node:os';
 import { join, resolve } from 'node:path';
-import { DEFAULT_PORT } from '@spidi-flight/shared';
+import { DEFAULT_PORT, hubFacts } from '@spidi-flight/shared';
+import { version } from '../package.json';
 import { createApp } from './app';
+import { linkConfig, SpidiLink } from './spidiLink';
 
 const PORT = Number(process.env.PORT) || DEFAULT_PORT;
+const dataDir = resolve(process.env.DATA_DIR ?? join(process.cwd(), 'data'));
 const { server, api } = createApp({
   staticDir: resolve(process.env.STATIC_DIR ?? join(process.cwd(), 'client/dist')),
-  dataDir: resolve(process.env.DATA_DIR ?? join(process.cwd(), 'data')),
+  dataDir,
   profiles: process.env.PROFILES !== 'off',
   trustProxy: (process.env.TRUST_PROXY ?? '').split(',').map((x) => x.trim()).filter(Boolean),
 });
+
+// Spidi Hub: here only, so the apps (which start createApp themselves) never get it
+const hub = linkConfig(process.env);
+if (hub) {
+  const link = new SpidiLink({
+    ...hub, game: 'flight', version, items: {}, file: join(dataDir, 'spidi-link.json'),
+    profiles: () => api.profiles().map((p) => ({ id: p.id, name: p.name, facts: hubFacts(p.log) })),
+  });
+  api.connect(link);
+  link.start();
+}
 
 // pending changes must not get lost when the container stops
 for (const sig of ['SIGTERM', 'SIGINT'] as const)
