@@ -76,6 +76,13 @@ export const TUNING = {
   soarGain: 0.025,
   /** … and its path with the air brakes out */
   soarSink: 5 * DEG,
+  /** figures with «Einfach»: lowest height above the ground (m), speeds as multiples of the stall speed, dive for more speed, pull of a loop (g), climb before a roll */
+  figureHeight: 800,
+  loopSpeed: 2.3,
+  rollSpeed: 1.6,
+  figureDive: 22 * DEG,
+  loopLoad: 5,
+  rollClimb: 12 * DEG,
   /** winch (m/s) */
   ropeDown: 8,
   ropeUp: 9,

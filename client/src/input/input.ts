@@ -50,6 +50,8 @@ export class FlightInput {
   jumpers = false;
   /** … and so does the button of the flaps on a gamepad; the screen has a button of its own */
   jumpButton = false;
+  /** «Einfach»: the key of the wheels announces a loop or a roll */
+  figures = false;
   /** lever of the retractable wheels («Pilot») */
   gearUp = false;
   /** on the screen there is no lever: what it would be */
@@ -170,13 +172,16 @@ export class FlightInput {
         else this.flaps = (this.flaps + 1) % 3;
       }
       for (const a of ['camera', 'names', 'pause'] as const) if (t.take(a)) this.fired.add(a);
+      if (t.take('figure')) this.fired.add('gear');
     }
     if (this.fired.delete('flapsOut')) this.flaps = Math.min(2, this.flaps + 1);
     if (this.fired.delete('flapsIn')) this.flaps = Math.max(0, this.flaps - 1);
-    if (this.fired.delete('gear')) this.gearUp = !this.gearUp;
+    // the lever on the screen shows the power of the other devices too
+    t?.follow(clamp(gas, -1, 1));
+    if (!this.figures && this.fired.delete('gear')) this.gearUp = !this.gearUp;
     if (this.device === 'touch') this.gearUp = this.gearAuto;
-    // «Pilot»: pulling the stick (down) raises the nose, unless reversed in the settings
-    if (pilot && !this.prefs.invert) pitch = -pitch;
+    // pulling the stick (down) raises the nose, unless reversed in the settings; up flies a helicopter with «Einfach» ahead
+    if ((pilot || !this.winch) && !this.prefs.invert) pitch = -pitch;
     const c = (v: number) => clamp(v, -1, 1);
     this.slow = gas < -0.3 || brake;
     return { roll: c(roll), pitch: c(pitch), yaw: c(yaw), gas: c(gas), boost, brake, flaps: this.flaps, manual: this.prefs.flaps === 'hand', guide: this.prefs.guide, ...(pilot && this.gearUp && { gearUp: true }), ...(drop && { drop: true }) };

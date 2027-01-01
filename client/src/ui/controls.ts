@@ -17,7 +17,7 @@ export const ROWS: [name: string, note: string, keys: Codes[], ps: string[], xbo
   ['Bremse', 'in der Luft Luftbremse, Segler klinkt aus', [brake], ['○'], ['B']],
   ['Boost', 'nur «Einfach»; Helikopter: Winde, halten', [boost], ['✕'], ['A']],
   ['Klappen aus / ein', '□ und X schalten reihum', [ACTIONS.flapsOut, ACTIONS.flapsIn], ['□', 'Steuerkreuz ↓ ↑'], ['X', 'Steuerkreuz ↓ ↑']],
-  ['Fahrwerk', 'nur «Pilot»; L3 und LS: linken Stick drücken', [ACTIONS.gear], ['L3'], ['LS']],
+  ['Fahrwerk oder Kunstflug', '«Pilot»: Fahrwerk. «Einfach»: im freien Flug ab 800 m über Boden, danach ziehen = Looping, links oder rechts = Rolle. L3 und LS: linken Stick drücken', [ACTIONS.gear], ['L3'], ['LS']],
   ['Foto oder Absprung', 'Rundflug: Foto; PC-6 und A400M: halten, bis alle draussen sind', [ACTIONS.photo], ['□'], ['X']],
   ['Kamera wechseln', 'Verfolger, Cockpit, Bug', [ACTIONS.camera], ['△'], ['Y']],
   ['Geografie-Modus', 'Namen von Gemeinden, Bergen, Seen und Flüssen; R3 und RS: rechten Stick drücken', [ACTIONS.names], ['R3'], ['RS']],
@@ -51,8 +51,8 @@ export function controlsTable(pads: { id: string; ps: boolean }[], touch: boolea
         <td class="${ps ? 'own' : ''}">${caps(a)}</td><td class="${xbox ? 'own' : ''}">${caps(b)}</td></tr>`)}
     </table>
     <p class="hint">${pads.length ? html`Verbunden: ${pads.map((p) => p.id.replace(/\s*\(.*$/, '') || 'Gamepad').join(', ')}. ` : 'Kein Controller verbunden: anschliessen und eine Taste drücken. '}Wer allein fliegt, kann beide Tastensätze benutzen.</p>
-    <p class="hint"><b>Stick bei «Einfach»:</b> nach oben steigt. <b>Bei «Pilot»:</b> ziehen (nach unten) hebt die Nase, umstellbar in den Einstellungen; das Gas bleibt stehen, wo du es hinstellst.</p>
-    ${touch && html`<p class="hint"><b>Handy und Tablet:</b> links der Stick oder Neigen, rechts der Gashebel, daneben Klappen und Bremse, mit Springern an Bord der Absprung, oben Kamera, Geografie-Modus und Pause.</p>`}`;
+    <p class="hint"><b>Stick:</b> ziehen (nach unten) hebt die Nase, drücken (nach oben) senkt sie, bei «Einfach» und bei «Pilot»; umstellbar in den Einstellungen. Bei «Pilot» bleibt das Gas stehen, wo du es hinstellst.</p>
+    ${touch && html`<p class="hint"><b>Handy und Tablet:</b> links der Stick oder Neigen, rechts der Gashebel, daneben Kunstflug oder Klappen und Bremse, mit Springern an Bord der Absprung, oben Kamera, Geografie-Modus und Pause.</p>`}`;
 }
 
 /** `back`: where the button «Zurück» leads. */

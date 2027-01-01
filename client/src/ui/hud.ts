@@ -49,7 +49,7 @@ export class Hud {
       ${pilot && html`<div class="horizon"><div class="ball" data-h="ball"></div><i></i></div>`}
       ${(pilot || glider) && html`<div class="panelbar"><span>Kurs <b data-h="course"></b>°</span><span>Steigen <b data-h="climb"></b> ${u.climbUnit}</span>
           <span>Höhe <b data-h="alt"></b> ${u.heightUnit}</span></div>`}
-      ${pilot && !glider && html`<div class="gas"><i data-h="gas"></i><small data-h="burner">Gas</small></div>`}
+      ${!glider && html`<div class="gas ${pilot ? '' : 'auto'}"><i data-h="gas"></i><small data-h="burner">Gas</small></div>`}
       ${pilot && sim.spec.gearDrag !== undefined && html`<div class="wheels" data-h="wheels"><i></i><i></i><i></i><small>Fahrwerk <b data-h="gear"></b></small></div>`}
       ${!run && jump && html`<div class="task"><b>Fallschirmspringer</b><span data-h="rings"></span></div>`}
       ${sim.spec.cdFlaps > 0 && (pilot || prefs.flaps === 'hand') && html`<div class="flaps ${pilot ? 'pilot' : ''}" data-h="flapbox"><i></i><i></i><i></i><small>Klappen <b data-h="flaps"></b></small></div>`}
@@ -112,7 +112,7 @@ export class Hud {
     }
     if (this.el.gas) {
       const burn = !!sim.spec.jet && sim.spec.jet.full > sim.spec.jet.dry && st.power > TUNING.burner + 0.01;
-      this.el.gas.style.height = `${sim.throttle * 100}%`;
+      this.el.gas.style.height = `${(pilot ? sim.throttle : sim.controls.throttle) * 100}%`;
       this.el.gas.classList.toggle('burn', burn);
       this.set('burner', burn ? 'Nachbrenner' : 'Gas');
     }
@@ -206,18 +206,18 @@ export class Hud {
   }
 }
 
-function help(sim: FlightSim, { device, slot }: FlightInput, prefs: Prefs) {
+function help(sim: FlightSim, { device, slot, figures }: FlightInput, prefs: Prefs) {
   if (device === 'touch') return '';
   if (sim.spec.glider) return gliderHelp(sim, device === 'pad', slot.keys === 1 && !slot.allKeys);
   if (sim.spec.rotor) return heliHelp(sim, device === 'pad', slot.keys === 1 && !slot.allKeys);
   // player 2 on the left side of the keyboard
   if (slot.keys === 1 && !slot.allKeys && device === 'keys')
-    return sim.mode === 'easy' ? (sim.state.onGround ? 'Tabulator halten: losrollen und abheben' : 'WASD: fliegen · Tabulator schneller · F langsamer und landen') : `WASD · R/F Gas · Q/E Seitenruder · X/Y Klappen${sim.spec.gearDrag === undefined ? '' : ' · T Fahrwerk'} · C Bremse · V Kamera`;
+    return sim.mode === 'easy' ? (sim.state.onGround ? 'Tabulator halten: losrollen und abheben' : `WASD: fliegen · Tabulator schneller · F langsamer und landen${figures ? ' · T Kunstflug' : ''}`) : `WASD · R/F Gas · Q/E Seitenruder · X/Y Klappen${sim.spec.gearDrag === undefined ? '' : ' · T Fahrwerk'} · C Bremse · V Kamera`;
   const pad = device === 'pad', ground = sim.state.onGround, flaps = !sim.spec.cdFlaps ? '' : pad ? ' · □ Klappen' : ' · K/J Klappen aus/ein';
   const gear = sim.spec.gearDrag === undefined ? '' : pad ? ' · L3 Fahrwerk' : ' · H Fahrwerk';
   if (sim.mode === 'easy') {
     if (ground) return pad ? 'R2 halten: losrollen und abheben' : 'Enter halten: losrollen und abheben';
-    return (pad ? 'Linker Stick: fliegen · R2 schneller · L2 langsamer und landen' : 'Pfeiltasten: fliegen · Enter schneller · F oder - langsamer und landen') + (prefs.flaps === 'hand' ? flaps : '');
+    return (pad ? 'Linker Stick: fliegen · R2 schneller · L2 langsamer und landen' : 'Pfeiltasten: fliegen · Enter schneller · F oder - langsamer und landen') + (prefs.flaps === 'hand' ? flaps : '') + (figures ? ` · ${pad ? 'L3' : 'H'} Kunstflug` : '');
   }
   if (ground) return pad ? 'R2 Vollgas, dann Stick sanft ziehen · L1/R1 lenken' : 'R oder . halten für Gas, dann sanft ziehen (Pfeil ↓) · N/M lenken';
   return pad ? `Stick · R2/L2 Gas · L1/R1 Seitenruder${flaps}${gear} · ○ Bremse` : `Pfeile · R/F Gas · N/M Seitenruder${flaps}${gear} · Leertaste Bremse · , Kamera`;

@@ -118,7 +118,7 @@ export function createTasks(runways: readonly Runway[]): Task[] {
     {
       ...base, id: 'climb', kind: 'lesson', name: 'Steigen und Sinken', info: 'Hinauf und hinunter, Ring für Ring',
       ...path(lakeStart, lake([[700, 0, 600], [1450, 0, 650], [2200, 0, 700], [2950, 0, 640], [3700, 0, 580]]), 42),
-      hint: { easy: 'Pfeil nach oben steigt, Pfeil nach unten sinkt.', pilot: 'Zum Steigen Gas geben und sanft ziehen, zum Sinken Gas wegnehmen.' },
+      hint: { easy: 'Ziehen (Pfeil nach unten) steigt, drücken (Pfeil nach oben) sinkt.', pilot: 'Zum Steigen Gas geben und sanft ziehen, zum Sinken Gas wegnehmen.' },
     },
     {
       ...base, id: 'rings', kind: 'lesson', name: 'Ringe', info: 'Kurven und Höhe zusammen, die Ringe sind kleiner',
