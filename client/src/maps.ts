@@ -13,9 +13,14 @@ export const mapsInfo = () => ask();
 /** Loads or removes a module; loading goes on after the answer. */
 export async function changeMap(id: string, action: 'load' | 'remove', password?: string): Promise<MapsInfo> {
   if (!isBundled()) return ask({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, action, password }) });
+  const of = (i: MapsInfo | null) => i?.maps.find((m) => m.id === id), failed = of(await ask().catch(() => null))?.error;
   location.assign(`spidi-flight://map?action=${action}&id=${encodeURIComponent(id)}`);
-  // the app takes the address a moment later
-  await new Promise((r) => setTimeout(r, 400));
+  // the app takes the address a moment later, on a slow device after seconds: only an answer that shows it counts
+  for (const end = performance.now() + 15_000; performance.now() < end; ) {
+    await new Promise((r) => setTimeout(r, 300));
+    const info = await ask().catch(() => null), m = of(info);
+    if (info && m && (action === 'remove' ? !m.folder && !m.old : m.loading !== null || m.folder || (m.error && !failed))) return info;
+  }
   return ask();
 }
 
