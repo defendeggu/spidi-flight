@@ -1,9 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { aircraftById, MAX_PROFILES, mergeLogs, parseProfile, parseSubmission, type Profile } from '@spidi-flight/shared';
+import { version } from '../package.json';
 import { Board } from './board';
 import { sameOrigin } from './hub';
 import { JsonFile } from './jsonFile';
+import { ServerUpdater, type UpdateOptions } from './kit/updateServer';
 import type { SpidiLink } from './spidiLink';
 import type { ServerTerrain } from './terrain';
 import { Verifier } from './verify';
@@ -20,6 +22,7 @@ export interface ApiOptions {
   ip: (req: IncomingMessage) => string;
   /** null without a built client: flights cannot be checked then */
   terrain: ServerTerrain | null;
+  update?: UpdateOptions;
 }
 
 class HttpError extends Error {
@@ -29,7 +32,8 @@ class HttpError extends Error {
 }
 
 /** Permanent data under /api/: ranking, ghosts and profiles (concept 6.4). */
-export function createApi({ dataDir, profiles: profilesOn, ip, terrain }: ApiOptions) {
+export function createApi({ dataDir, profiles: profilesOn, ip, terrain, update }: ApiOptions) {
+  const updater = new ServerUpdater(dataDir, version, update);
   const board = new Board(dataDir), verifier = terrain && new Verifier(board, terrain);
   const profiles = new JsonFile<Profile[]>(join(dataDir, 'profiles.json'), (raw) => (Array.isArray(raw) ? raw.map(parseProfile).filter((p) => p !== null) : []));
 
@@ -113,6 +117,14 @@ export function createApi({ dataDir, profiles: profilesOn, ip, terrain }: ApiOpt
         profiles.save();
         link?.changed();
         return { ok: true };
+      }
+      case 'GET /api/update':
+        return updater.info();
+      case 'POST /api/update': {
+        const { password } = ((await change(req)) ?? {}) as { password?: unknown };
+        const { status, body } = updater.ask(password);
+        if ('error' in body) throw new HttpError(status, body.error);
+        return body;
       }
       default:
         throw new HttpError(404, 'Nicht gefunden');

@@ -8,12 +8,18 @@ services:
       # nur IPv4: über IPv6 sähe der Server statt des Besuchers die Adresse von Docker, die Sperre fürs Internet griffe nicht
       - "0.0.0.0:${SPIDI_FLIGHT_PORT:-8093}:8093"
     environment:
+      # Update-Knopf in den Credits: Passwort (mind. 8 Zeichen, leer: ausgeschaltet).
+      # Braucht den Helfer auf dem Host: scripts/update-docker.sh install
+      UPDATE_PASSWORD: ${UPDATE_PASSWORD:-}
+      UPDATE_DIR: /app/update
       # Spidi Hub (github.com/defendeggu/spidi-kit), freiwillig. Leer: das Spiel läuft für sich allein
       SPIDI_HUB_URL: ${SPIDI_HUB_URL:-}
       SPIDI_HUB_KEY: ${SPIDI_HUB_KEY:-}
     volumes:
       # permanente Daten (Rangliste, Geister und Profile; git-ignoriert)
       - ./data:/app/data
+      # Stand des Updates, schreibt nur der Helfer auf dem Host
+      - ./update:/app/update:ro
     # Härtung: nur ./data ist beschreibbar, keine Linux-Capabilities, keine Rechteausweitung
     read_only: true
     tmpfs:

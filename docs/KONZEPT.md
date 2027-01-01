@@ -634,10 +634,11 @@ Zeigt, was man überfliegt. Ein- und ausschaltbar im Hauptmenü, in der Pause un
 
 ### Update-Knopf (1.10.0)
 Im Hauptmenü unter «Credits und Update», übernommen aus Spidi Ski. Er fragt GitHub nach dem neuesten Release, nur auf Knopfdruck.
-- **Regeln** (`shared/src/update.ts`): nur fertige Releases, nur Dateien aus dem eigenen Repo mit Prüfsumme.
-- **Windows** (`desktop/src/updater.ts`): Die App sucht selbst nach, prüft Grösse und SHA-256, installiert still und startet neu. Die Seite kann das Update nur anstossen.
+- Seit 1.11.0 kommt der ganze Ablauf als Kopie aus dem Spidi Kit (`kit/` in client, server, desktop und scripts) und ist in allen Spidi-Spielen gleich.
+- **Regeln** (`updateRules.ts`): nur fertige Releases, nur Dateien aus dem eigenen Repo mit Prüfsumme.
+- **Windows** (`updater.ts`): Die App sucht selbst nach, prüft Grösse und SHA-256, installiert still und startet neu. Die Seite kann das Update nur anstossen.
 - **Android**: Link auf die APK im Browser. Android verlangt die Bestätigung und denselben Signaturschlüssel.
-- **Docker**: zeigt nur an, dass es eine neue Version gibt. Aktualisiert wird auf dem Rechner.
+- **Docker** (seit 1.11.0): Mit Passwort legt der Server eine leere Anfrage ab. Der Helfer auf dem Rechner (`scripts/update-docker.sh`) baut das neueste Release, startet neu und geht bei einem Fehler zurück. Ohne Helfer zeigt der Knopf nur, dass es eine neue Version gibt.
 - Profile und Bestzeiten bleiben bei einem Update erhalten.
 
 ### Ausbau (später)
