@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.11.0 – Unveröffentlicht
+## 1.11.0 – 1.1.2027
 
 - Verbindung zum Spidi Hub, freiwillig und nur mit Docker: Der Server meldet Landungen, Plätze, Rennen und Abzeichen aus dem Flugbuch. Drei Landungen geben so in Spidi Ski den Anzug «Flieger». Ohne Hub ändert sich nichts
 - Update-Knopf: Mit Docker lässt sich jetzt auch der Server aus den Credits aktualisieren, geschützt mit einem Passwort. Einmal einrichten mit `scripts/update-docker.sh install`. Der Ablauf ist jetzt in allen Spidi-Spielen gleich und kommt als Kopie aus dem Spidi Kit
