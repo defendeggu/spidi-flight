@@ -492,6 +492,8 @@ Voreinstellungen: ruhig, sommerlich, windig, Föhn, Hochnebel. Der Hochnebel üb
 
 **Mit 1.12.0** auf demselben Laptop im kleineren Fenster (1536 × 701), Strecke Uri: 55,8 Bilder/s, langsamstes 1 % 29,9, längstes Bild 34 ms, 0 von 18 375 Bildern über 50 ms, 555 000 Dreiecke, 107 Zeichenaufrufe, 113 MB, Rechenzeit 4,9 ms, nie fehlendes Gelände. Mit 1.4.0 waren es dort 49,0 Bilder/s, aber mit 64 % mehr Bildpunkten, also nicht direkt vergleichbar.
 
+**Mit 1.13.0** (M11) im gleichen Fenster, Strecke Seetal: 58,0 Bilder/s, langsamstes 1 % 29,4, längstes Bild 100 ms, 2 von 15 829 Bildern über 50 ms, höchstens 737 000 Dreiecke, 123 Zeichenaufrufe, 113 MB, Rechenzeit 5,8 ms, nie fehlendes Gelände. Auf dieser Strecke fehlt ein Messflug mit 1.12.0 im gleichen Fenster.
+
 **Mehrere Ansichten in 0.6.0** (gezählt im Headless-Browser, Grafik Mittel, 1280 × 720, Strecke ab 0 % und ab 35 % für jeweils knapp eine Minute). Dreiecke und Aufrufe hängen nicht von der Grafikkarte ab, die Bildrate schon:
 
 | Ansichten | Dreiecke, höchstens | Zeichenaufrufe, höchstens |
@@ -661,7 +663,7 @@ Grundlage ist **swissBUILDINGS3D 3.0** von swisstopo: Gebäude mit echten Dachfo
 
 **Abnahme**: Stichproben an bekannten Häusern in allen drei Orten stimmen in Höhe, Dachform und Firstrichtung mit dem 3D-Viewer von swisstopo überein. Messflug über Luzern und Emmen auf dem Laptop höchstens 5 % langsamer als vorher. Datenmenge gemessen und hier nachgetragen. swisstopo als Quelle der Gebäude in `CREDITS.md` und im Spiel.
 
-**Ergebnis**: 220 650 Häuser und 373 Kirchtürme von swisstopo, dazu 6631 Häuser aus OpenStreetMap, die swisstopo fehlen. Echte Modelle für rund 8600 Gebäude mit 575 000 Dreiecken. Landnutzung und Häuser zusammen 13,5 MB statt 9,2 MB, davon 4 MB für die Modelle. Firsthöhen in Hochdorf: 96 % von 1398 geneigten Dächern höchstens 14 cm neben dem Wert in den Rohdaten. Gezeichnete Dreiecke bei Grafik «Mittel»: über Luzern 263 000 statt 199 000, über Emmen 202 000 statt 176 000, auf dem Land gleich viele. Offen: Vergleich mit dem 3D-Viewer und Messflug auf dem Laptop.
+**Ergebnis**: 220 650 Häuser und 373 Kirchtürme von swisstopo, dazu 6631 Häuser aus OpenStreetMap, die swisstopo fehlen. Echte Modelle für rund 8600 Gebäude mit 575 000 Dreiecken. Landnutzung und Häuser zusammen 13,5 MB statt 9,2 MB, davon 4 MB für die Modelle. Firsthöhen in Hochdorf: 96 % von 1398 geneigten Dächern höchstens 14 cm neben dem Wert in den Rohdaten. Gezeichnete Dreiecke bei Grafik «Mittel»: über Luzern 263 000 statt 199 000, über Emmen 202 000 statt 176 000, auf dem Land gleich viele. Messflug über Hochdorf, Emmen und Luzern: 58,0 Bilder/s (Abschnitt 9). Offen: Vergleich mit dem 3D-Viewer.
 
 ### M12 – Ganze Schweiz als Kartenmodule (geplant, 1.14.0)
 Die **heutige Karte bleibt der Standard** und ist immer dabei. Weitere Regionen lädt man bei Bedarf nach.
